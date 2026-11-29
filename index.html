@@ -456,7 +456,20 @@
       <!-- AI로 바로 정리: 설정 > AI의 키로 (사진은 Claude·Gemini). app.js runMyAi -->
       <div class="card my-ai">
         <div class="label">사진으로 올리기</div>
-        <p class="muted">모르는 단어에 동그라미·밑줄을 친 지문이나 손글씨 노트를 찍으면 AI가 단어·지문 문장·뜻을 정리해 줘요.</p>
+        <p class="muted">지문을 찍으면 <b>형광펜</b>(색 상관없이)이나 <b>초록 네모·동그라미</b>를 친 단어만 뽑아요. 문제 풀며 친 밑줄·동그라미·체크는 빼요. 손글씨 노트를 찍으면 적힌 단어를 다 넣어요.</p>
+        <details class="my-note-guide">
+          <summary>노트에는 이렇게 적어요</summary>
+          <ul class="muted">
+            <li>맨 위에 <b>날짜와 출처</b> 한 줄. 출처가 바뀌면 다시 한 줄</li>
+            <li>한 줄에 <b>단어 하나</b>, 옆에 <b>그 단어가 든 지문 문장</b>. 길면 단어 앞뒤 부분만 적어도 돼요</li>
+            <li>단어는 지문에 나온 모양 그대로(studied) 적어도 돼요. 원형은 AI가 찾아요</li>
+            <li>뜻은 안 적어도 돼요. 적으면 그 문장에 맞는지 보고 써요</li>
+            <li>영어는 또박또박, 줄 사이를 띄워서</li>
+          </ul>
+          <pre class="my-note-ex">12/28 · 고2 11월 모의 31번
+studied — Scientists have studied the effects of sleep on memory.
+give up — she refused to give up her dream</pre>
+        </details>
         <div class="row two my-ai-row">
           <button class="btn secondary" id="btn-my-cam">사진 찍기</button>
           <button class="btn secondary" id="btn-my-pics">사진 고르기</button>
@@ -472,7 +485,7 @@
       <details class="card my-alt">
         <summary>Claude 채팅에서 받은 글 붙여넣기</summary>
         <div class="label mt">1. Claude에게 정리 부탁하기</div>
-        <p class="muted">노트 사진과 같이 이 문구를 Claude 채팅에 보내면 올릴 수 있는 형식으로 정리해 줘요.</p>
+        <p class="muted">지문이나 노트 사진과 같이 이 문구를 Claude 채팅에 보내면 올릴 수 있는 형식으로 정리해 줘요. 표시 규칙(형광펜 · 초록 네모·동그라미)도 들어 있어요.</p>
         <button class="btn secondary" id="btn-my-prompt">부탁 문구 복사</button>
         <div class="label mt">2. 받은 글 붙여넣기</div>
         <textarea id="my-text" class="type-input my-text" rows="7" placeholder="Claude가 준 코드 블록을 그대로 붙여넣어요" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>

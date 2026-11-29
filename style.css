@@ -1451,6 +1451,10 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .my-ai .my-shots .shot { padding: 0; border: 0; background: none; cursor: pointer; line-height: 0; }
 .my-ai .my-shots img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line, rgba(127,127,127,.3)); }
 .my-ai .my-ai-status { margin-top: 8px; font-size: 13px; }
+.my-note-guide { margin-top: 8px; }
+.my-note-guide > summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 4px 0; }
+.my-note-guide ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; }
+.my-note-guide .my-note-ex { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--fill, rgba(127,127,127,.12)); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .my-alt { margin-top: 14px; }
 .my-alt > summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 4px 0; }
 .btn.danger-text { color: var(--bad); }

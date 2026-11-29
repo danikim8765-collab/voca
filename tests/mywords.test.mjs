@@ -24,6 +24,11 @@ ${MY_COLS.join(',')}
 test('부탁 문구에 형식이 다 들어 있음', () => {
   assert.ok(CLAUDE_PROMPT.includes(MY_HEADER));
   assert.ok(CLAUDE_PROMPT.includes(MY_COLS.join(',')));
+  // 지문 사진은 형광펜·초록 네모·동그라미만, 노트 사진은 적힌 단어 다 (앱 안 AI 정리와 같은 규칙)
+  assert.match(CLAUDE_PROMPT, /형광펜/);
+  assert.match(CLAUDE_PROMPT, /초록색 펜으로 네모나 동그라미/);
+  assert.match(CLAUDE_PROMPT, /풀이 표시라서 빼/);
+  assert.match(CLAUDE_PROMPT, /손글씨 노트 사진이면/);
 });
 
 test('내 단어 글 읽기: 코드 블록째, 날짜 모양, 빈 줄·한글 단어는 걸러 냄', () => {
@@ -254,6 +259,9 @@ test('AI 정리 부탁: 형식·오늘 날짜·목록을 담고, 받은 글의 �
   assert.ok(!p.system.includes('2026-12-30')); // 지시문은 늘 같게 (캐시)
   assert.match(p.user, /2026-12-30/);
   assert.match(p.user, /사진 2장/);
+  const { PHOTO_RULES } = await import('../js/mywords.js');
+  assert.ok(p.system.includes(PHOTO_RULES));
+  assert.doesNotMatch(p.system, /동그라미·밑줄·형광펜·체크로 표시한 단어/); // 풀이 표시까지 뽑던 옛 규칙
   assert.equal((p.user.match(/<\/list>/g) || []).length, 1); // 목록 안의 태그는 지움
   assert.equal(aiNote(FILE), '');
   assert.equal(aiNote('빈 칸이 흐려서 1개는 못 읽었어요.\n' + FILE), '빈 칸이 흐려서 1개는 못 읽었어요.');
