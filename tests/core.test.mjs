@@ -1277,3 +1277,42 @@ test('4지선다: 같이 나오면 안 되는 묶음(신고) · 단어 → 뜻 �
   const all = [t, { word: 'deadly', meaning: '죽음을 부르는' }, { word: 'a', meaning: '행복한' }, { word: 'b', meaning: '슬픈' }, { word: 'c', meaning: '빠른' }, { word: 'd', meaning: '조용한' }];
   for (let i = 0; i < 20; i++) assert.ok(!pickMeaningDistractors(t, all, 3).some(w => w.word === 'deadly'));
 });
+
+test('총정리 끝(end) 뒤 시험 전날까지는 감 유지: 복습일 된 문제 + 약한 단어 하루 KEEP_SIZE개쯤 (약한 쪽 모드만, 약한 것부터)', async () => {
+  const { pickBothSweep, dayForecast, sweepKey, KEEP_SIZE, withLoads } = await import('../js/core.js');
+  const T = d => new Date(`${d}T12:00:00`).getTime();
+  const words = Array.from({ length: 30 }, (_, i) => ({ id: `26|k${i}` }));
+  // 두 모드 다 잘 아는 단어(st 4) 25개 + 약한 단어 5개 (k25~k29: 단어 모드 단계 0~1, 예문은 잘 앎)
+  const e = {}, w = {};
+  for (const x of words) e[x.id] = { st: 4, c: 4, w: 0, due: '2026-12-30', s: T('2026-12-01'), f: '2026-11-01' };
+  for (const x of words.slice(0, 25)) w[x.id] = { st: 4, c: 4, w: 0, due: '2026-12-30', s: T('2026-12-01'), f: '2026-11-01' };
+  words.slice(25).forEach((x, i) => { w[x.id] = { st: i % 2, c: 1, w: 3 - (i % 2), due: '2026-12-30', s: T('2026-12-01'), f: '2026-11-01' }; });
+  w['26|k0'] = { ...w['26|k0'], due: '2026-12-07' }; // 복습일 된 문제 하나 (단어 모드)
+  const opt = { goal: '2026-12-01', exam: '2026-12-10', end: '2026-12-07' }; // 총정리 12/1~6, 감 유지 12/7~9
+  // 총정리 안: end까지만 나눔 (6일)
+  const s = pickBothSweep(words, words, { e, w }, { ...opt, today: '2026-12-02' });
+  assert.equal(s.phase, 'final');
+  assert.equal(s.days, 6);
+  // 감 유지 날: 약한 단어 5개의 단어 문제만 + 복습일 된 k0 단어 문제
+  const k = pickBothSweep(words, words, { e, w }, { ...opt, today: '2026-12-07' });
+  assert.equal(k.phase, 'keep');
+  assert.equal(k.days, 3);
+  assert.deepEqual(k.items.filter(x => !x.due).map(x => x.m), ['w', 'w', 'w', 'w', 'w']);
+  assert.ok(k.items.some(x => x.due && sweepKey(x.m, x.id) === 'w:26|k0'));
+  // 약한 것부터 (단계 0인 k25·k27·k29가 단계 1인 k26·k28보다 앞)
+  assert.deepEqual(k.items.filter(x => !x.due).slice(0, 3).map(x => x.id).sort(), ['26|k25', '26|k27', '26|k29']);
+  // 약한 단어가 많아도 하루 KEEP_SIZE개까지, 가볍게면 절반
+  const many = Array.from({ length: 80 }, (_, i) => ({ id: `26|m${i}` }));
+  const k2 = pickBothSweep(many, many, { e: {}, w: {} }, { ...opt, today: '2026-12-07' });
+  assert.equal(k2.words.length, KEEP_SIZE);
+  const light = withLoads([], { '2026-12-07': 0.5 });
+  assert.equal(pickBothSweep(many, many, { e: {}, w: {} }, { ...opt, today: '2026-12-07', rest: light }).words.length, KEEP_SIZE / 2);
+  // end를 안 정했거나 이상하면 예전처럼 시험 전날까지 총정리
+  assert.equal(pickBothSweep(words, words, { e, w }, { ...opt, end: '', today: '2026-12-07' }).phase, 'final');
+  assert.equal(pickBothSweep(words, words, { e, w }, { ...opt, end: '2026-12-01', today: '2026-12-07' }).phase, 'final');
+  // 날짜 칸: 감 유지 날은 'keep'
+  const f = dayForecast({ today: '2026-12-01', exam: '2026-12-10', goal: '2026-12-01', end: '2026-12-07', total: 30, weak: 5 });
+  assert.deepEqual(f.filter(x => x.kind === 'keep').map(x => x.day), ['2026-12-07', '2026-12-08', '2026-12-09']);
+  assert.equal(f.find(x => x.kind === 'keep').problems, 5);
+  assert.ok(!f.some(x => x.kind === 'lap2' && x.day >= '2026-12-07'));
+});

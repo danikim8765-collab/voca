@@ -133,7 +133,7 @@
       <!-- 총정리 기간에 모드 홈(예문·단어)에서: 오늘 몫은 총정리 홈에 있다고 알려 줌 (누르면 총정리 홈) -->
       <button class="card sweep-banner" id="sweep-banner" type="button">
         <svg class="sb-fire" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.2 2.6 4.9 4.3 6.8 1.6 1.8 2.7 3.6 2.7 6.1A7 7 0 0 1 12 22a7 7 0 0 1-7-6.6c0-2.6 1.3-4.3 2.6-5.7.2 1.6.9 2.9 2.1 3.5-.3-3.9.9-7.6 2.3-10.7Z" fill="#ffe066"/><path d="M12 12.2c.4 1.7 1.6 2.6 2.4 3.6.6.7 1 1.5 1 2.5a3.4 3.4 0 0 1-6.8 0c0-1.5.8-2.6 1.6-3.4.1.7.5 1.3 1 1.6-.1-1.6.2-3 .8-4.3Z" fill="#fff9db"/></svg>
-        <span class="sb-text"><b>총정리 기간이에요</b><small id="sweep-banner-sub">오늘 몫은 총정리 홈에서</small></span>
+        <span class="sb-text"><b id="sweep-banner-title">총정리 기간이에요</b><small id="sweep-banner-sub">오늘 몫은 총정리 홈에서</small></span>
         <i class="chev" aria-hidden="true">›</i>
       </button>
 
@@ -144,6 +144,7 @@
           <div class="swp-row"><span>범위</span><b id="swp-range"></b></div>
           <div class="swp-row"><span>시험</span><b id="swp-exam"></b></div>
           <div class="swp-row"><span>총정리</span><b id="swp-span"></b></div>
+          <div class="swp-row" id="swp-keep-row" hidden><span>시험 주간</span><b id="swp-keep"></b></div>
         </div>
         <div id="swp-kinds-slot"></div>
         <button class="btn ghost small swp-more" id="btn-swp-more" type="button">범위·시험일·목표일 바꾸기 ›</button>
@@ -267,7 +268,11 @@
       </div>
       <!-- 총정리 문제 방식(두 모드가 같이 씀): 목표일·시험일이 있을 때만 보임 (app.js renderHome) -->
       <div id="sweep-kinds" hidden>
-        <div class="sub-label">총정리 문제<small class="x-desc">목표일부터 시험 전날까지 단어마다 두 문제를 풀어요. 위 문제 방식 대신 이걸 따라요</small></div>
+        <div class="sub-label">총정리 문제<small class="x-desc">목표일부터 총정리 끝까지 단어마다 두 문제를 풀어요. 위 문제 방식 대신 이걸 따라요</small></div>
+        <!-- 총정리 끝: 그 뒤 시험 전날까지는 시험 주간 · 감 유지 (app.js renderSweepEnd) -->
+        <div class="set-row" id="row-sweep-end"><span class="t">총정리 끝<small class="d">그 뒤 시험 전날까지는 복습과 약한 단어만 조금</small></span>
+          <select id="sel-sweep-end" aria-label="총정리 끝나는 날"></select>
+        </div>
         <div class="set-row"><span class="t">먼저 풀 문제<small class="d">20단어씩 번갈아</small></span>
           <div class="seg" id="seg-sweep-first">
             <button data-v="e">예문 빈칸</button>
