@@ -59,6 +59,7 @@ const ICON = {
   lines: svgIcon('<path d="M4 6h4M11 6h9M4 12h4M11 12h6M4 18h4M11 18h8"/>'),
   heat: svgIcon('<rect x="3.5" y="3.5" width="4" height="4" rx="1"/><rect x="10" y="3.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="16.5" y="3.5" width="4" height="4" rx="1"/><rect x="3.5" y="10" width="4" height="4" rx="1" fill="currentColor"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16.5" y="10" width="4" height="4" rx="1" fill="currentColor"/><rect x="3.5" y="16.5" width="4" height="4" rx="1"/><rect x="10" y="16.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="16.5" y="16.5" width="4" height="4" rx="1"/>'),
   down: svgIcon('<path d="m6 9 6 6 6-6"/>'),
+  flag: svgIcon('<path d="M5 21V4.5"/><path d="M5 4.5c4-2 7 2 11 0v9c-4 2-7-2-11 0"/>'), // 신고
   mark: svgIcon('<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'),
   // 아래 탭
   tabHome: svgIcon('<path d="M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-6h-5.6v6H5A1.5 1.5 0 0 1 3.5 19z"/>'),
@@ -4462,9 +4463,11 @@ function renderSynQuestion(w) {
   $('#btn-hint').hidden = !mEl.textContent;
   setLabel($('#btn-hint'), '힌트'); $('#btn-hint').classList.remove('say');
   $('#btn-idk').hidden = false;
+  $('#btn-qreport').hidden = false;
   const actions = $('#q-actions');
   unpinChoices();
   actions.innerHTML = '';
+  clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
   $('#quiz').classList.remove('kb-mode', 'phone-choices');
@@ -4489,10 +4492,14 @@ function renderSynQuestion(w) {
 
 // 위 진행 막대 · 숫자: 문제 수로 셈 (지금까지 푼 문제 / 이번 학습에서 풀 문제 전부, 다시 나올 문제 포함).
 // 예전엔 '한 번이라도 맞힌 단어 / 단어 수'라서, 틀려서 다시 나올 문제가 남았는데도 막대가 다 차고 10/10이 됐음 (2026-11-29 사용자 신고)
+// 숫자는 홈 '이어서 학습하기'와 같은 '끝낸 단어 / 이번 학습 단어 수' (예전엔 다시 나온 문제까지 센 문제 수라 홈과 달랐음, 2026-11-29 사용자 신고)
+// 단어를 다 끝냈어도 다시 나올 문제가 남았으면 막대를 다 채우지 않고 '· 다시 n'을 붙임 (마지막 문제를 풀어야 다 참)
 function quizProgress() {
-  const all = Math.max(1, session.queue.length), at = Math.min(all, session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
-  $('#quiz-bar').style.width = `${(at / all) * 100}%`;
-  $('#quiz-count').textContent = `${at}/${all}`;
+  const total = Math.max(1, session.total), done = Math.min(total, session.done.length);
+  const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
+  const fill = left ? Math.min(done, total - 0.5) / total : 1;
+  $('#quiz-bar').style.width = `${fill * 100}%`;
+  $('#quiz-count').textContent = `${done}/${total}${left && done >= total ? ` · 다시 ${left}` : ''}`;
 }
 // 이번 학습에서 다시 나오게 큐에 넣음 (설정의 '다시 나오기'). 반환: 정답 화면 꼬리말
 function againLater(id, kind) {
@@ -4563,6 +4570,7 @@ function showSynFeedback(correct, given, kind, label) {
   box.appendChild(synCard(sq, w, true));
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
+  $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
   // 보기 풀이: 정답은 왜 정답인지, 다른 보기는 무슨 뜻인지
   const card = el('div', 'fb-card opts');
   card.appendChild(el('b', null, '보기 풀이'));
@@ -4617,6 +4625,7 @@ function renderQuestion() {
   showQKind(m);
   if (m === 'w') return renderWordQuestion(w, key);
   $('#btn-idk').hidden = true;
+  $('#btn-qreport').hidden = false;
   const b1 = w.ex1 ? makeBlanks(w.ex1, w.blank, w.word) : null;
   const b2 = w.ex2 ? makeBlanks(w.ex2, w.blank, w.word) : null;
   q = { w, key, m, b1, b2, kind: kindFor(w, m, key), answered: false, letterHint: false, revealed: false, usedHint: hintedId() === key };
@@ -4649,6 +4658,7 @@ function renderQuestion() {
   const actions = $('#q-actions');
   unpinChoices();
   actions.innerHTML = '';
+  clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
   $('#quiz').classList.remove('kb-mode', 'phone-choices');
@@ -4757,6 +4767,13 @@ window.addEventListener('resize', () => {
   if (!$('#feedback').hidden) fitFbWord();
 });
 
+// 앞 4지선다 문제의 2×2 자리(fit · data-layout)가 남으면 다음 직접 입력 문제까지 두 칸으로 갈라짐
+// (입력창 | 채점 안내 / 확인 버튼, 2026-11-29 사용자 신고). 문제를 새로 그릴 때마다 지우고, 4지선다면 다시 붙임
+function clearChoiceGrid(actions) {
+  actions.classList.remove('fit');
+  delete actions.dataset.layout;
+}
+
 // 컴퓨터: 선지가 창 아래로 넘치면(낮은 창, 긴 예문) 2×2로 줄여서 한 화면에
 // 한 번 2×2로 줄였으면 그 학습이 끝날 때까지 2×2 그대로 (예전엔 문제마다 예문 길이에 따라 한 줄 ↔ 2×2로 오락가락했음, 2026-11-29 사용자 신고)
 let fitSession = null;
@@ -4805,9 +4822,11 @@ function renderWordQuestion(w, key = w.id) {
   $('#btn-hint').hidden = !mEl.textContent;
   setLabel($('#btn-hint'), '힌트'); $('#btn-hint').classList.remove('say');
   $('#btn-idk').hidden = false;
+  $('#btn-qreport').hidden = false;
   const actions = $('#q-actions');
   unpinChoices();
   actions.innerHTML = '';
+  clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
   $('#quiz').classList.remove('kb-mode', 'phone-choices');
@@ -5552,6 +5571,7 @@ function showFeedback(correct, given, kind, label) {
   }
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
+  $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
   if (q.kind === 'type') {
     unpinChoices();
     $('#q-actions').innerHTML = '';
@@ -5640,7 +5660,8 @@ function reportCtx() {
   const opts = q.syn ? q.syn.options : q.choices;
   const text = o => (q.syn ? o.text : qWord() ? o.meaning : displayAnswer(o));
   const ctx = {
-    word: w.word, id: w.id, day: w.day, mode, how, label: q.fbLabel, given: q.fbGiven || q.userAnswer || '',
+    word: w.word, id: w.id, day: w.day, mode, how, label: q.answered ? q.fbLabel : '답하기 전 (푸는 중에 신고)', given: q.fbGiven || q.userAnswer || '',
+    pending: !q.answered,
     strict: mode === 'word' && how === 'type' ? `채점 ${{ easy: '느슨', mid: '보통', hard: '엄격' }[gradeStrict()] || '보통'}` : '',
     meaning: w.meaning, ex1: w.ex1, ex1ko: bold(w.ex1ko), ex2: w.ex2, ex2ko: bold(w.ex2ko), marked: w.koMark || '',
   };
@@ -5686,7 +5707,9 @@ function openReport(ctx) {
   const build = () => reportText({ reasons: [...picked], note: note.value, ctx, app: reportApp(), errors: load(ERR_KEY, []) });
   const refresh = () => { const r = build(); pre.textContent = `${r.title}\n\n${r.body}`; };
   $('#rp-title').textContent = ctx ? '이 문제 신고하기' : '이상한 점 알려 주기';
-  $('#rp-sub').textContent = ctx ? `${ctx.word} · ${ctx.day ? `DAY ${ctx.day}` : '내 단어'} — 무엇이 이상했나요?` : '무엇이 이상했나요? 학습 기록과 키는 보내지 않아요.';
+  // 예문 문제를 푸는 중이면 단어가 곧 정답이라 창 위에 쓰지 않음
+  const where = ctx ? [ctx.pending && ctx.mode === 'ex' ? '' : ctx.word, ctx.day ? `DAY ${ctx.day}` : '내 단어'].filter(Boolean).join(' · ') : '';
+  $('#rp-sub').textContent = ctx ? `${where} — 무엇이 이상했나요?` : '무엇이 이상했나요? 학습 기록과 키는 보내지 않아요.';
   box.innerHTML = '';
   for (const r of reportReasons(ctx)) {
     const b = el('button', 'chip', r);
@@ -7835,6 +7858,8 @@ function bind() {
   $('#btn-quit').addEventListener('click', quitQuiz);
   $('#btn-hint').addEventListener('click', useHint);
   $('#btn-idk').addEventListener('click', giveUp);
+  // 푸는 중에도 그 문제 신고 (해석 강조처럼 답하기 전에 보이는 것). 답한 걸로 치지 않고 문제는 그대로
+  $('#btn-qreport').addEventListener('click', () => { if (current === 'quiz' && q && !q.answered) openReport(reportCtx()); });
   $('#fb-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFbTab(b.dataset.t); });
   setupSheetDrag();
   $('#btn-next').addEventListener('click', next);
