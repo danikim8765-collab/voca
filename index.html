@@ -126,6 +126,8 @@
             <button class="btn primary" id="btn-extra-new">추가 학습</button>
             <button class="btn secondary" id="btn-extra-review">추가 복습</button>
           </div>
+          <!-- 주 단어장이 아닌 단어장의 복습 (복습일 된 것, 단어장마다. app.js renderOtherDue) -->
+          <div class="other-due" id="other-due" hidden></div>
         </div>
         <div class="muted" id="today-note"></div>
       </div>
@@ -305,7 +307,13 @@
     <!-- 하루 분량: DAY 단독 학습 중엔 회색 (app.js renderPlan) -->
     <div class="card" id="regular-opts">
       <div class="label">하루 분량</div>
-      <label class="switch-row coach-row"><span>방학 모드<small class="x-desc">단어책은 쉬고 내 단어에 집중 · 단어책 복습은 간격을 두 배로</small></span><input type="checkbox" role="switch" class="switch" id="opt-vac"></label>
+      <!-- 주 단어장: 오늘의 학습·복습은 이 단어장 것만 (내 단어장이 있을 때만 보임, app.js renderMainBook). 예전 방학 모드 = 주 단어장을 내 단어장으로 -->
+      <div class="set-row" id="main-book-row" hidden><span class="t">주 단어장<small class="d" id="main-book-d">오늘의 학습·복습은 이 단어장 것만</small></span>
+        <button class="set-val" id="btn-main-book" type="button"></button>
+      </div>
+      <div class="set-row" id="rest-x-row" hidden><span class="t">다른 단어장 복습 간격<small class="d">'더 하기'에서 해요 · 늘리면 덜 나와요</small></span>
+        <div class="seg" id="seg-rest-x"><button data-v="1">그대로</button><button data-v="1.25">1.25배</button><button data-v="1.5">1.5배</button><button data-v="2">2배</button></div>
+      </div>
       <label class="switch-row coach-row"><span>단어 코치<small class="x-desc">시험일에 맞춰 오늘 분량을 정해 줘요</small></span><input type="checkbox" role="switch" class="switch" id="opt-coach-plan"></label>
       <div class="set-row"><span class="t">하루 새 단어<small class="d" id="coach-new-note" hidden></small></span>
         <div class="seg" id="seg-new">
@@ -415,11 +423,14 @@
   <section id="list" class="screen">
     <header class="top">
       <button class="icon-btn" id="btn-list-back" aria-label="뒤로" data-icon="back"></button>
-      <h1 id="list-title">단어장</h1>
+      <!-- 단어장 고르기: 책(DAY별) · 내 단어장(날짜별). 누르면 고르기 창 (app.js openBookPicker) -->
+      <h1 id="list-title"><button class="book-pick" id="btn-book-pick" type="button" aria-haspopup="dialog"><span id="book-name">단어장</span><span class="main-badge" id="book-main" hidden>★</span><i class="chev" aria-hidden="true">▾</i></button></h1>
       <button class="icon-btn" id="btn-list-my" aria-label="내 단어 올리기" title="내 단어 올리기" data-icon="plus"></button>
     </header>
     <input type="search" id="book-search" class="type-input book-search" placeholder="단어·뜻 검색 (전체 DAY에서)" aria-label="단어장 검색" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
-    <!-- 거르기 한 줄: DAY ▾(누르면 시트에서 고름) + 전체·오답·미학습·암기 완료·형광펜 -->
+    <!-- 검색할 때 다른 단어장에도 맞는 단어가 있으면 '○○에 n개' (누르면 그 단어장으로) -->
+    <div class="book-other" id="book-other" hidden></div>
+    <!-- 거르기 한 줄: DAY ▾ / 날짜 ▾(누르면 시트에서 고름) + 전체·오답·미학습·암기 완료·형광펜·독해·졸업 (두 단어장이 같음) -->
     <div class="book-filters">
       <button class="chip book-day-btn" id="book-day-btn" type="button" aria-haspopup="dialog"></button>
       <div class="seg" id="seg-filter">
@@ -441,6 +452,8 @@
         <button class="btn syn-btn" id="btn-day-syn">유반의어 테스트</button>
         <button class="btn study-btn" id="btn-day-study">이 DAY 학습</button>
       </div>
+      <!-- 내 단어장: 고른 날짜의 단어 풀기 -->
+      <button class="btn study-btn" id="btn-book-batch" hidden></button>
       <button class="btn primary" id="btn-unknown-test">형광펜 친 단어만 테스트</button>
     </div>
   </section>
@@ -736,6 +749,8 @@ give up — she refused to give up her dream</pre>
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
       <button class="btn ghost small" id="btn-my-export">내 단어 내보내기 (CSV)</button>
+      <!-- 내 단어장 저장 공간 (계정 서버는 파일 하나에 150만 자까지. 졸업해도 줄이지 않아서, app.js renderMyUsage) -->
+      <p class="muted my-usage" id="my-usage" hidden></p>
     </div>
     <div class="card" id="set-app" data-tab="etc">
       <div class="label">앱 정보</div>

@@ -2,6 +2,16 @@
 // 예문(빈칸 암기, index.html)과 단어(뜻 퀴즈, meaning.html)가 같이 씀.
 export const DATA_FILES = ['능률보카 수능 고난도_VOCA_26-37.csv', '능률보카 수능 고난도_VOCA_38-50.csv'];
 
+// 단어장(책) 이름: 파일 이름의 '_VOCA' 앞 (없으면 마지막 '_' 앞, 그것도 없으면 확장자를 뺀 이름)
+// '능률보카 수능 고난도_VOCA_26-37.csv' → '능률보카 수능 고난도'. 새 책도 '책이름_VOCA_….csv'로 올리면 이름이 저절로 붙음
+export function bookNameOf(file) {
+  const base = String(file || '').replace(/^local:/, '').replace(/\.[^.]*$/, '');
+  const i = base.search(/_voca/i);
+  if (i > 0) return base.slice(0, i).trim();
+  const j = base.lastIndexOf('_');
+  return (j > 0 ? base.slice(0, j) : base).trim() || '단어책';
+}
+
 // 마지막으로 받은 CSV를 저장해 두는 곳 (오프라인일 때 이걸로 동작)
 export const CSV_CACHE_KEY = 'voca.csvcache.v1';
 

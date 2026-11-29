@@ -904,3 +904,14 @@ test('코치 안의 sweepEnd: 총정리 끝나는 날 (요일 표시도 날짜�
   assert.equal(cleanOption({ label: 'x', sweepEnd: '2026-11-20' }, sun), null);
   assert.equal(cleanOption({ label: 'x', sweepEnd: '언젠가' }, sun), null);
 });
+
+test('코치 안: 주 단어장 이름과 다른 단어장 복습 간격', async () => {
+  const { cleanOption } = await import('../js/ai.js');
+  const base = { label: '내신 집중', why: '', days: [], exam: '', goal: '', sweepEnd: '', rest: '', perDay: 0, review: 0, today: -1 };
+  const a = cleanOption({ ...base, main: "'능률보카 수능 고난도'", restX: 2 }, '2026-12-01');
+  assert.equal(a.main, '능률보카 수능 고난도');
+  assert.equal(a.restX, 2);
+  assert.equal(cleanOption({ ...base, main: '', restX: 3 }, '2026-12-01'), null); // 3배는 없음 → 바꾸는 게 없음
+  assert.equal(cleanOption({ ...base, main: '', restX: 0 }, '2026-12-01'), null);
+  assert.equal(cleanOption({ ...base, restX: 1.25 }, '2026-12-01').restX, 1.25);
+});

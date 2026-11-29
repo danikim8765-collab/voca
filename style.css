@@ -1431,8 +1431,6 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 /* ---------- 내 단어 (app.js openMyImport · wordItem) ---------- */
 /* 단어 옆 작은 표시: 내 단어 · 독해 ×n · OO의 파생어 · 지난 바퀴 n번 틀림 */
 .w-tag { display: inline-block; margin-left: 6px; vertical-align: 2px; font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-soft); padding: 1px 7px; border-radius: var(--r-pill); white-space: nowrap; }
-.dp.my { color: var(--warn); }
-.dp.my.on { background: var(--warn-soft); color: var(--warn); }
 .my-text { font-size: 14px; line-height: 1.45; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; min-height: 140px; text-align: left; }
 .my-tip { margin-top: 10px; font-size: 13px; }
 .my-row .my-form { font-size: 13px; color: var(--muted); }
@@ -2241,3 +2239,49 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .sfix-btns .btn { margin: 0; min-height: 46px; }
 /* 저장하기는 창 아래에 늘 보이게 (내용이 길어 창이 스크롤돼도) */
 #sfix .sfix-btns { position: sticky; bottom: -14px; z-index: 1; margin: 6px -14px -14px; padding: 10px 14px 14px; background: var(--card); box-shadow: 0 -1px 0 var(--line); }
+
+/* ---------- 단어장 고르기 (책 · 내 단어장, app.js openBookPicker) ---------- */
+.book-pick { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; border: 0; background: none; padding: 2px 4px; margin: -2px -4px; border-radius: var(--r-md); color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; min-width: 0; }
+.book-pick:active { background: var(--fill); }
+.book-pick #book-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.book-pick .chev { font-style: normal; font-size: .62em; color: var(--text2); flex: none; margin-left: 2px; }
+#list .top h1 { min-width: 0; flex: 1; text-align: center; display: flex; justify-content: center; }
+.main-badge { flex: none; font-size: 12px; font-weight: 700; letter-spacing: 0; color: var(--warn); background: var(--warn-soft); border-radius: var(--r-pill); padding: 2px 7px; margin-left: 6px; vertical-align: middle; }
+.book-pick .main-badge { margin-left: 0; font-size: 11px; padding: 2px 6px; }
+.book-list { display: flex; flex-direction: column; gap: 6px; }
+.book-row { display: flex; align-items: center; gap: 4px; border-radius: var(--r-md); background: var(--fill); }
+.book-row.on { background: var(--primary-soft); }
+.book-pick-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--text); text-align: left; padding: 12px 12px; font: inherit; cursor: pointer; border-radius: var(--r-md); }
+.book-pick-row:active { opacity: .6; }
+.bp-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--line); }
+.book-row.on .bp-dot { border: 6px solid var(--primary); }
+.bp-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bp-text b { font-size: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; overflow-wrap: anywhere; }
+.bp-text small { font-size: 13px; color: var(--muted); }
+.bp-more { flex: none; color: var(--muted); font-size: 20px; margin-right: 4px; }
+.book-add { margin-top: 10px; }
+.book-tip { font-size: 13px; margin: 10px 2px 0; }
+.book-name-input { width: 100%; margin: 4px 0 12px; }
+.ps-body .btn.stretch + .btn.stretch { margin-top: 8px; }
+.book-other { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 10px; }
+.book-other-hit { font-size: 13px; }
+/* 날짜 칩: 줄에서는 달 이름을 숨기고, 고르기 창에서는 달마다 한 줄 제목으로 */
+.dp-month { display: none; }
+.ps-body .day-pick.dates .dp-month { display: block; grid-column: 1 / -1; font-size: 13px; font-weight: 700; color: var(--muted); margin: 6px 2px -2px; }
+.ps-body .day-pick.dates { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#btn-book-batch { width: 100%; }
+#btn-book-batch:not([hidden]) ~ #btn-unknown-test:not([hidden]) { margin-top: 8px; }
+.my-book-pick { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; text-align: left; color: var(--text); font: inherit; cursor: pointer; padding: 14px 16px; }
+.my-book-pick b { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-book-pick .muted { flex: none; font-size: 14px; }
+.my-book-pick .chev { font-style: normal; color: var(--muted); }
+/* 더 하기의 다른 단어장 복습 (app.js renderOtherDue) */
+.other-due { margin-top: 14px; }
+.other-due .label { margin-bottom: 6px; }
+.od-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.od-row:first-of-type { border-top: 0; }
+.od-name { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.od-n { flex: none; color: var(--muted); font-size: 14px; }
+.od-tip { font-size: 12px; margin: 4px 0 0; }
+.my-usage { font-size: 13px; margin: 8px 2px 0; }
+.my-usage.warn { color: var(--warn); }

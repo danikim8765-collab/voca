@@ -791,6 +791,10 @@ ${APP_GUIDE}
   perDay: 앞으로 매일 볼 하루 새 단어 수(예 "하루 40개씩" → 40). 안 바꾸면 0
   review: 시험 전 총정리 날 수(예 "복습은 일주일" → 7). 안 바꾸면 0. perDay와 같이 넣지 마요
   today: 오늘만 배울 새 단어 총수(예 "오늘은 60개 할래" → 60). 안 바꾸면 -1. 오늘 하루 개수는 days에 오늘을 n으로 넣어도 돼요
+  main: 주 단어장을 바꿀 때 <facts>의 '단어장'에 있는 이름 그대로(예 "방학 모의고사"), 아니면 "". 주 단어장 것만 오늘의 학습·복습에 나와요.
+    학생이 내신·학교 시험 기간이라 책에 집중하고 싶다 → 책, 방학·수능 준비라 실전에서 모른 단어에 집중하고 싶다 → 내 단어장. 내 단어장이 없으면 넣지 마요.
+  restX: 주 단어장이 아닌 단어장의 복습 간격 배수를 바꿀 때 1, 1.25, 1.5, 2 중 하나(예 "다른 단어장 복습 좀 덜 나오게" → 지금보다 큰 값). 안 바꾸면 0
+  main·restX는 학생이 말로 시켜도 늘 2)처럼 안으로만 내요(act ""). 학생이 카드에서 눌러야 바뀌어요.
 - 요일: 학생이 요일만 말하면 오늘부터 다가오는 그 요일이에요(오늘이 그 요일이면 오늘). "다음 주", "시험 주간"처럼 다른 주를 이번 말에서 말했을 때만 그 주예요. 먼저 <calendar>에서 오늘이 무슨 요일인지 보고, 그 요일 줄을 찾아 주·요일 표시를 그대로 써요.
 - 총정리와 시험 주간 · 감 유지는 달라요. 총정리는 범위 전체를 날마다 나눠 두 모드로 훑는 무거운 공부, 감 유지는 복습일 된 문제와 약한 단어 조금만 보는 가벼운 공부예요. 학생이 "총정리는 ~까지", "시험 주간엔 가볍게 감만"이라고 하면 sweepEnd로 총정리 끝나는 날을 정해요. 날짜별 공부량(days)만으로 흉내 내지 마요.
 - 앱의 시험일은 영어(이 단어장) 시험날이에요. 학생이 시험 주간 내내 단어에 시간을 뺏기기 싫어서 시험일을 주간 앞으로 잡아 뒀는데 실제 영어 시험이 주간 중후반이라고 말하면, 그사이 감이 떨어지지 않게: exam을 실제 영어 시험날로 옮기고, sweepEnd를 시험 주간이 시작하기 전날(학생이 원래 시험일로 잡았던 날)로 해서 시험 주간은 감 유지가 되게 해요. 다른 과목 시험 날은 days로 light(또는 rest)를 더해도 돼요.
@@ -800,7 +804,7 @@ ${APP_GUIDE}
   (이 예는 오늘이 12월 1일(화)인 주에 시험 주간 얘기를 했을 때예요. 시험 주간 얘기가 없으면 이렇게 하지 마요)
 - 학생 말을 공부량으로: "못 해", "아예 안 할래", 여행·아픔 → rest / "조금만", "라이트하게", "가볍게" → light / "많이", "몰아서" → heavy / 숫자를 말하면 n.
 - text와 안의 값은 꼭 같아야 해요(글로는 "가볍게"라 하고 값은 heavy로 넣는 식은 안 돼요).
-- goal·sweepEnd·rest·perDay·review·today는 학생이 그걸 바꾸고 싶어 할 때만 넣어요. 안 바꾸면 sweepEnd·rest는 반드시 "", perDay·review는 0, today는 -1.
+- goal·sweepEnd·rest·perDay·review·today·main·restX는 학생이 그걸 바꾸고 싶어 할 때만 넣어요. 안 바꾸면 sweepEnd·rest·main은 반드시 "", perDay·review·restX는 0, today는 -1.
 - text에는 학생 말을 어떻게 이해했는지와 코치로서의 생각만 짧게 써요(1번이면 "말한 대로 바꿨어요"처럼 짧게). 날짜별 개수·합계·끝나는 날 같은 계산 결과는 쓰지 마요. 계산 결과는 다음부터 앞선 이야기의 [앱 계산]·<calendar>에서 볼 수 있으니 그때 의견을 말해요. <calendar> 끝에 '정한 개수대로면 … 남아요'가 있으면 학생에게 알려 주고 어떻게 할지 같이 정해요.
 - 학생이 자기 사정이나 바라는 것(예: 그날은 가볍게, 며칠 못 함)을 말했으면 되묻기보다 먼저 안을 내요. 학생이 숫자를 말하지 않았으면 몇 개씩 할지는 앱이 계산하니 묻지 마요. 어느 날 얘기인지조차 알 수 없을 때만 options를 비우고 되물어요.
 - 학습 범위는 여기서 못 바꿔요. 학습 계획 화면에서 바꾸라고 알려 줘요.
@@ -811,7 +815,7 @@ ${APP_GUIDE}
 - 앞으로도 알아 두면 좋은 학생 사정이나 취향(예: 수요일은 학원이라 늦게 옴, 소리 내어 외우는 걸 좋아함, 목표는 만점)을 학생이 이번 말에서 직접 말했으면 remember에 짧은 한 문장으로 적어요. 위 예처럼 학생이 말하지 않은 건 절대 적지 마요. 이미 <memory>에 있거나 오늘만의 일이면 "". 일정(쉬는 요일, 하루 개수, 복습 날 수)은 앱이 따로 기억하니 적지 마요.
 
 mood는 말에 어울리는 표정 하나: normal(보통), happy(기쁨), worry(걱정), sleep(졸림), cheer(응원).
-답은 JSON 하나로만: {"mood": "…", "text": "…", "act": "", "options": [{"label": "…", "why": "…", "days": [{"date": "…", "load": "…", "n": -1}], "exam": "", "goal": "", "sweepEnd": "", "rest": "", "perDay": 0, "review": 0, "today": -1}], "quiz": {"what": "", "n": 0, "words": []}, "remember": "…"}`;
+답은 JSON 하나로만: {"mood": "…", "text": "…", "act": "", "options": [{"label": "…", "why": "…", "days": [{"date": "…", "load": "…", "n": -1}], "exam": "", "goal": "", "sweepEnd": "", "rest": "", "perDay": 0, "review": 0, "today": -1, "main": "", "restX": 0}], "quiz": {"what": "", "n": 0, "words": []}, "remember": "…"}`;
 // 일정 안 하나 (코치가 낸 안. 앱이 계산해 카드로 보여 주고, 학생이 눌러야 바뀜)
 const OPTION_SCHEMA = {
   type: 'object',
@@ -829,8 +833,10 @@ const OPTION_SCHEMA = {
     perDay: { type: 'integer', description: '하루 새 단어 수. 안 바꾸면 0' },
     review: { type: 'integer', description: '시험 전 총정리 날 수. 안 바꾸면 0' },
     today: { type: 'integer', description: '오늘만 배울 새 단어 총수. 안 바꾸면 -1' },
+    main: { type: 'string', description: "바꿀 주 단어장 이름(<facts>의 '단어장'에 있는 이름 그대로), 안 바꾸면 빈 글자" },
+    restX: { type: 'number', description: '주 단어장이 아닌 단어장의 복습 간격 배수 1 · 1.25 · 1.5 · 2, 안 바꾸면 0' },
   },
-  required: ['label', 'why', 'days', 'exam', 'goal', 'sweepEnd', 'rest', 'perDay', 'review', 'today'],
+  required: ['label', 'why', 'days', 'exam', 'goal', 'sweepEnd', 'rest', 'perDay', 'review', 'today', 'main', 'restX'],
   additionalProperties: false,
 };
 const QUIZ_SCHEMA = {
@@ -869,8 +875,9 @@ const CHAT_GSCHEMA = {
           label: G('STRING'), why: G('STRING'),
           days: { type: 'ARRAY', items: { type: 'OBJECT', properties: { date: G('STRING'), load: { type: 'STRING', enum: ['rest', 'light', 'normal', 'heavy'] }, n: G('INTEGER') }, required: ['date', 'load', 'n'] } },
           exam: G('STRING'), goal: G('STRING'), sweepEnd: G('STRING'), rest: G('STRING'), perDay: G('INTEGER'), review: G('INTEGER'), today: G('INTEGER'),
+          main: G('STRING'), restX: G('NUMBER'),
         },
-        required: ['label', 'why', 'days', 'exam', 'goal', 'sweepEnd', 'rest', 'perDay', 'review', 'today'],
+        required: ['label', 'why', 'days', 'exam', 'goal', 'sweepEnd', 'rest', 'perDay', 'review', 'today', 'main', 'restX'],
       },
     },
     quiz: { type: 'OBJECT', properties: { what: { type: 'STRING', enum: ['', 'weak', 'wrong', 'due', 'words'] }, n: G('INTEGER'), words: { type: 'ARRAY', items: G('STRING') } }, required: ['what', 'n', 'words'] },
@@ -1087,10 +1094,11 @@ export function dayFromLabel(v, today) {
 }
 // 안 하나 정리: 잘못된 값은 버리고, 바꾸는 게 하나도 없으면 null. day = 오늘(YYYY-MM-DD, 지난 날짜는 버림)
 const YMD = /^\d{4}-\d\d-\d\d$/;
+const REST_XS = [1, 1.25, 1.5, 2]; // js/mywords.js REST_XS와 같음
 export function cleanOption(o, day = '') {
   if (!o || typeof o !== 'object') return null;
   if (!YMD.test(String(day || ''))) day = ''; // 날짜 꼴이 아닌 '오늘'은 안 씀 (지난 날 거르기를 건너뜀)
-  const out = { label: clean(o.label).slice(0, 14), why: tidyChat(clean(o.why)).slice(0, 240), days: [], exam: '', goal: '', sweepEnd: '', rest: null, perDay: 0, review: 0, today: null };
+  const out = { label: clean(o.label).slice(0, 14), why: tidyChat(clean(o.why)).slice(0, 240), days: [], exam: '', goal: '', sweepEnd: '', rest: null, perDay: 0, review: 0, today: null, main: '', restX: 0 };
   const seen = new Set();
   for (const d of Array.isArray(o.days) ? o.days : []) {
     const date = dayFromLabel(String((d && d.date) || '').trim(), day), load = String((d && d.load) || '');
@@ -1122,7 +1130,10 @@ export function cleanOption(o, day = '') {
   }
   const t = Math.round(Number(o.today));
   if (o.today != null && o.today !== '' && Number.isFinite(t) && t >= 0 && t <= 500) out.today = t;
-  const changes = out.days.length || out.exam || out.goal || out.sweepEnd || out.rest || out.perDay || out.review || out.today != null;
+  // 주 단어장 이름(앱이 단어장 id로 바꿈, 못 찾으면 버림) · 다른 단어장 복습 간격 배수
+  out.main = clean(o.main).replace(/^['"‘’“”]+|['"‘’“”]+$/g, '').slice(0, 20);
+  if (REST_XS.includes(Number(o.restX))) out.restX = Number(o.restX);
+  const changes = out.days.length || out.exam || out.goal || out.sweepEnd || out.rest || out.perDay || out.review || out.today != null || out.main || out.restX;
   if (!changes) return null;
   if (!out.label) out.label = '코치 안';
   return out;
