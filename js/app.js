@@ -888,7 +888,8 @@ function flowState() {
   const rv = reviewState();
   // 복습을 이미 시작했으면(그 사이 하루 새 단어 수를 늘렸어도) 복습부터 마저
   let stage = learnLeft && !rv.started ? 'learn' : !rv.done ? 'review' : learnLeft ? 'learn' : 'extra';
-  // 총정리: 몫을 다 하면 바로 '더 하기'. 남은 복습(몫과 안 겹치는 복습일 된 문제)은 거기서 골라서
+  // 총정리: 몫을 다 하면 그날 끝('더 하기'도 열림). 남은 복습(몫과 안 겹치는 복습일 된 문제)이 있으면 같은 총정리 카드에서 골라서 (stage 'due')
+  if (stage === 'extra' && rv.both && !inKeep() && rv.dueLeft.length) stage = 'due';
   return { plan, learnLeft, rv, stage };
 }
 // 추가 학습: 기다리는 내 단어 먼저, 그다음 범위의 새 단어
@@ -2835,11 +2836,11 @@ function renderPlan() {
   ensureCoachPlan();
   const { plan, learnLeft, rv, stage: regular } = flowState();
   // 눌러서 갈 수 있는 단계: 학습·복습은 언제나(복습을 먼저 해도 됨), 더 하기는 둘 다 끝냈으면
-  const can = { learn: true, review: true, due: false, extra: !learnLeft && rv.done };
+  const can = { learn: true, review: true, due: true, extra: !learnLeft && rv.done };
   if (viewStage && !can[viewStage]) viewStage = null;
   // 총정리 기간의 예문·단어 모드 홈: 오늘 몫은 총정리 홈에만 있으니, 오늘 카드는 그 모드를 더 하고 싶을 때 쓰는 '더 하기'로 (2026-11-28 사용자와 정함)
   const modeView = inSweep() && modeHome; // data-view는 applyView가 나중에 바꾸니 modeHome으로 봄
-  const stage = soloDay != null && days.includes(soloDay) ? 'day' : modeView ? 'extra' : viewStage || regular;
+  const stage = soloDay != null && days.includes(soloDay) ? 'day' : modeView ? 'extra' : viewStage === 'review' && regular === 'due' ? 'due' : viewStage || regular;
   // items: [숫자, 이름, 누르면 할 일(있으면 눌러서 직접 정하기)]
   const fill = (box, items) => {
     box.innerHTML = '';
@@ -2854,7 +2855,7 @@ function renderPlan() {
   // 총정리: 학습 단계(내 단어)가 아니면 카드가 총정리 모양으로 (남은 날 칸 · 두 모드 문제 수 · 한 바퀴 막대)
   const sw = rv.both && !modeView && stage !== 'day' && stage !== 'learn';
   const keep = rv.both && inKeep(); // 시험 주간 · 감 유지 (총정리는 끝남)
-  $('#today-title').textContent = sw ? (keep ? { review: '시험 주간 · 감 유지', due: '감 유지 · 복습', extra: '오늘 감 유지 끝' } : { review: '총정리', due: '총정리 · 복습', extra: '오늘 총정리 끝' })[stage] : { learn: '오늘의 학습', review: '오늘의 복습', extra: '더 하기', day: `DAY ${soloDay} 학습` }[stage];
+  $('#today-title').textContent = sw ? (keep ? { review: '시험 주간 · 감 유지', due: '감 유지 · 복습', extra: '오늘 감 유지 끝' } : { review: '총정리', due: '오늘 총정리 끝', extra: '오늘 총정리 끝' })[stage] : { learn: '오늘의 학습', review: '오늘의 복습', extra: '더 하기', day: `DAY ${soloDay} 학습` }[stage];
   $('#today-flow').hidden = stage === 'day' || modeView;
   // 단계 줄: 평소엔 학습 › 복습 › 더 하기, 총정리엔 (내 단어가 있으면 학습 ›) 총정리 › 복습 › 더 하기 (복습할 게 없으면 복습은 뺌)
   const steps = rv.both ? [...(learnLeft ? [['learn', '학습']] : []), ['review', keep ? '감 유지' : '총정리'], ['extra', '더 하기']] // 남은 복습은 '더 하기' 안에
@@ -2930,16 +2931,16 @@ function renderPlan() {
       shown = list.length;
       const wN = list.filter(k => itemOf(k).m === 'w').length;
       const box = $('#review-info');
-      fill(box, [[shown, isDueStage ? (shown < all ? `남은 복습 · 오늘 ${all}` : '복습일 된 문제') : rv.started && shown < all ? `남은 문제 · 오늘 ${all}` : '오늘 문제', isDueStage ? null : editReviewToday]]);
+      fill(box, [[shown, isDueStage ? '남은 복습' : rv.started && shown < all ? `남은 문제 · 오늘 ${all}` : '오늘 문제', isDueStage ? null : editReviewToday]]);
       const split = el('div', 'sw-split');
       const chips = [el('span', 'kw', `단어 ${wN}`), el('span', 'ke', `예문 ${shown - wN}`)];
       split.append(...(sweepFirst() === 'w' ? chips : chips.reverse())); // 먼저 푸는 문제를 앞에
       box.appendChild(split);
       $('#btn-review').textContent = isDueStage ? (shown ? '복습 시작' : '오늘 복습 완료 ✓') : keep ? (shown ? '감 유지 시작' : '오늘 감 유지 완료 ✓') : shown ? '총정리 시작' : '오늘 총정리 몫 완료 ✓';
       const sp = sweepPick();
-      note = isDueStage ? `총정리 몫과 안 겹치는 복습일 된 문제예요. 어제 틀린 단어처럼 지금 흐린 단어가 많아요.`
+      note = isDueStage ? `오늘 몫은 끝났어요 👏 복습일 된 문제는 하고 싶으면 해요. 위 '더 하기'도 열렸어요.`
         : sp && sp.rest ? `오늘은 쉬는 날이라 ${keep ? '약한 단어' : '총정리'} 몫이 없어요. 복습일 된 문제만 있어요.`
-          : sp ? sweepNote(sp) + (rv.dueLeft.length ? ` · 복습일 된 ${rv.dueLeft.length}문제는 다 하면 '더 하기'에서 골라서` : '') : '';
+          : sp ? sweepNote(sp) : '';
     } else {
       const dueIn = rv.left.filter(k => isDue(statsOf(itemOf(k).m)[itemOf(k).id], dateStr())).length;
       fill($('#review-info'), [[shown, '복습', editReviewToday], [dueIn, '복습일 된 단어']]);
@@ -2961,11 +2962,7 @@ function renderPlan() {
     br.textContent = nRev ? '추가 복습' : '복습할 단어 없음';
     bn.disabled = !nNew;
     br.disabled = !nRev;
-    // 총정리 몫을 다 하면 남은 복습(두 모드, 복습일 된 문제)도 여기서 골라서
-    const dn = sw && !keep ? rv.dueLeft.length : 0, bd = $('#btn-extra-due');
-    bd.hidden = !dn;
-    if (dn) bd.textContent = `남은 복습 ${dn}문제 하기`;
-    note = sw ? `${keep ? '오늘 감 유지 끝' : '오늘 몫을 다 했어요'} 👏 ${dn ? '복습일 된 문제는 하고 싶으면 위 \'남은 복습\'으로 해요. ' : ''}${sweepCheer()}` : modeView ? `${inKeep() ? '감 유지' : '총정리'}와 따로, ${WORD ? '단어' : '예문'} 모드만 더 하고 싶을 때 개수를 골라요.`
+    note = sw ? `${keep ? '오늘 감 유지 끝' : '오늘 몫을 다 했어요'} 👏 ${sweepCheer()}` : modeView ? `${inKeep() ? '감 유지' : '총정리'}와 따로, ${WORD ? '단어' : '예문'} 모드만 더 하고 싶을 때 개수를 골라요.`
       : nNew ? '오늘 할 건 다 했어요 👏 더 하고 싶으면 개수를 골라요.' : '이 범위의 새 단어를 다 배웠어요. 학습 범위를 넓히면 더 할 수 있어요.';
   }
   $('#today-note').textContent = note;
@@ -6750,7 +6747,6 @@ function bind() {
   $('#btn-unknown-test').addEventListener('click', () => startSession('unknown'));
   $('#btn-extra-new').addEventListener('click', () => startSession('extraNew'));
   $('#btn-extra-review').addEventListener('click', () => startSession('extraReview'));
-  $('#btn-extra-due').addEventListener('click', () => startSession('review', null, { part: 'due' }));
   onSeg('#seg-extra', v => { settings.extraN = +v; saveSettings(); renderPlan(); });
   // 슬라이더: 5개 단위로 5~100개
   $('#extra-range').addEventListener('input', e => { settings.extraN = +e.target.value; saveSettings(); renderPlan(); });
