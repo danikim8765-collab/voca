@@ -65,6 +65,7 @@ const ICON = {
   tabDays: svgIcon('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
   tabBook: svgIcon('<path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h12.5v15H7a2.5 2.5 0 0 0-2.5 2.5z"/><path d="M4.5 20.5V5.5M19.5 18v3H7"/>'),
   send: svgIcon('<path d="M21 3 10.5 13.5"/><path d="M21 3 14.5 21l-4-7.5L3 9.5z"/>'), // 종이비행기
+  calendar: svgIcon('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
   memo: svgIcon('<path d="M6 3.5h9.5L19 7v13.5H6z"/><path d="M9.5 10h6M9.5 13.5h6M9.5 17h3.5"/>'),
   trash: svgIcon('<path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 0 0 2 1.8h7a2 2 0 0 0 2-1.8l1-12M9 7V4.8A.8.8 0 0 1 9.8 4h4.4a.8.8 0 0 1 .8.8V7"/>'),
   retry: svgIcon('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/>'),
@@ -533,8 +534,9 @@ function tourSteps() {
     { at: '#plan-sum-card', t: '학습 계획', d: '범위, 문제 방식, 하루 새 단어, 시험일을 여기서 정해요. 단어 코치를 켜면 시험일에 맞춰 하루 분량을 짜 줘요.' },
     { at: '#tabbar [data-tab="days"]', t: '진도', d: 'DAY마다 얼마나 외웠는지 한눈에 봐요. 칸을 누르면 그 DAY 단어장이에요.' },
     { at: '#tabbar [data-tab="list"]', t: '단어장', d: '단어를 찾고, 형광펜 친 단어만 모아 보고, 오른쪽 위 +로 내 단어를 올려요.' },
-    ...(coachOn ? [{ at: '#tabbar [data-tab="coach"]', t: '코치', d: '일정을 상의하거나 퀴즈를 내 달라고 해요. "월요일 125개"처럼 말하면 바로 바꿔 주고, 위 \'내 일정표\'에서 날마다 할 양을 직접 고칠 수도 있어요. 코치 탭 위 코치를 누르면 다른 코치로 바꿔요.' }] : []),
+    ...(coachOn ? [{ at: '#tabbar [data-tab="coach"]', t: '코치', d: '일정을 상의하거나 퀴즈를 내 달라고 해요. "월요일 125개"처럼 말하면 바로 바꿔 줘요. 코치 탭 위 코치를 누르면 다른 코치로 바꿔요.' }] : []),
     { at: '#tabbar [data-tab="settings"]', t: '설정', d: '테마(오리지널 · 네온), 글자 크기, 소리, 백업이 있어요. 이 둘러보기도 설정 > 연결에서 다시 볼 수 있어요.' },
+    { at: '#btn-sched', t: '내 일정표', d: '시험까지 날마다 할 양을 달력으로 봐요. 새 단어 · 총정리 · 시험 주간이 색으로 나뉘고, 날을 누르면 그날 양을 바로 바꿔요.' },
     { at: '#btn-account', t: '계정', d: '로그인하면 폰 · 패드 · 컴퓨터 어디서든 같은 진도로 이어서 공부해요.' },
     { t: '문제 풀 때', d: '막히면 전구(힌트)를 눌러요. 헷갈리는 단어는 정답 칸의 형광펜으로 표시해 두면, 단어장에서 형광펜 단어만 모아 테스트할 수 있어요.', mood: 'happy', last: true },
   ];
@@ -904,6 +906,7 @@ function setRange(from, to) {
 
 function renderHome() {
   renderTabs();
+  syncSchedBtns();
   if (!words.length) return;
   const last = days[days.length - 1];
   if (!days.includes(settings.from)) settings.from = days[0];
@@ -2133,7 +2136,7 @@ function openCoachChat() {
   };
   const draw = () => {
     $('#cc-char').innerHTML = coachSvg(mood);
-    renderSched(); // 코치 말로 일정을 바꾸거나 되돌리면 위 일정표도 같이
+    renderSched(); // 코치 말로 일정을 바꾸거나 되돌리면 열린 일정표도 같이
     log.innerHTML = '';
     let day = '';
     for (const m of chat.items.slice(-80)) {
@@ -2678,56 +2681,94 @@ function renderCoach() {
 function openCoach() {
   if (coachLeave) { const f = coachLeave; coachLeave = null; f(); }
   show('coach');
-  schedEdit = null;
   schedHook = null;
   if (aiCoachOnline()) openCoachChat(); else drawCoachPlain();
-  renderSched();
+  syncSchedBtns();
 }
-// ---------- 코치 탭 위 '내 일정표' (docs/기능기록서.md '내 일정표') ----------
-// 시험까지 날마다 할 양을 달력처럼 늘 보여 줌. 날을 누르면 공부량(쉬기·가볍게·보통·몰아서)이나 개수를 바로 바꿈.
-// 코치에게 말로 바꾼 것도 여기 그대로 보이고, 여기서 바꾼 것도 코치가 앎(schedHook으로 이야기에 숨은 줄)
-const SCHED_OPEN = 'voca.sched.open';
-let schedEdit = null, schedHook = null;
+// ---------- 내 일정표 (홈 위 달력 단추 · 코치 화면 위 단추, docs/기능기록서.md '내 일정표') ----------
+// 시험까지 날마다 할 양을 달력으로. 새 단어 · 총정리 · 시험 주간(감 유지)을 색으로 나누고, 날을 누르면 공부량(쉬기·가볍게·보통·몰아서)이나
+// 개수를 바로 바꿈. 코치에게 말로 바꾼 것도 여기 그대로 보이고, 코치 화면이 열려 있으면 여기서 바꾼 것도 코치가 앎(schedHook으로 이야기에 숨은 줄)
+let schedEdit = null, schedHook = null, schedOpen = false;
+const schedReady = () => !!(settings.exam && settings.exam > dateStr() && words.length);
+function syncSchedBtns() { const ok = schedReady(); $('#btn-sched').hidden = !ok; $('#cc-sched-btn').hidden = !ok; }
+function openSched() {
+  if (!schedReady() || schedOpen) return;
+  const d = $('#sched'), prev = document.activeElement;
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
+  const close = () => {
+    d.hidden = true;
+    schedOpen = false;
+    d.onclick = $('#sched-close').onclick = null;
+    document.removeEventListener('keydown', key, true);
+    if (prev && prev.focus) prev.focus();
+  };
+  const done = () => { close(); modalDone(() => {}); };
+  schedEdit = null;
+  schedOpen = true;
+  d.hidden = false;
+  modalOpen(close);
+  $('#sched-close').onclick = done;
+  d.onclick = e => { if (e.target === d) done(); };
+  document.addEventListener('keydown', key, true);
+  renderSched();
+  $('#sched-close').focus();
+}
+// 그날이 어느 때인지: 새 단어 · 총정리(1·2바퀴) · 시험 주간 감 유지 (색과 이름)
+const PHASE = { learn: ['p-learn', '새 단어'], sweep: ['p-sweep', '총정리'], lap2: ['p-sweep', '2바퀴'], keep: ['p-keep', '감 유지'] };
 function renderSched() {
-  const wrap = $('#cc-sched'), body = $('#cc-sched-body'), tg = $('#cc-sched-toggle');
+  if (!schedOpen) return;
+  const body = $('#sched-body'), line = $('#sched-line');
   const today = dateStr(), ex = settings.exam;
-  if (!ex || ex <= today || !words.length) { wrap.hidden = true; return; }
+  if (!schedReady()) { $('#sched-close').click(); return; }
   const fc = forecastWith();
   const days = fc.days.filter(x => x.kind !== 'after');
-  wrap.hidden = false;
-  const open = !!load(SCHED_OPEN, false);
   const sum = days.reduce((n, x) => n + x.problems, 0);
   const sh = shortText(fc.days);
-  const line = $('#cc-sched-line');
-  line.replaceChildren(document.createTextNode(`시험 D-${daysBetween(today, ex)} · 남은 ${sum.toLocaleString('ko-KR')}문제`));
+  line.replaceChildren(document.createTextNode(`시험 ${fmtDay(ex)}(${weekday(ex)}) · D-${daysBetween(today, ex)} · 남은 ${sum.toLocaleString('ko-KR')}문제`));
   if (sh) line.appendChild(el('span', 'sched-warn', ` · ${sh} 남음`));
-  tg.setAttribute('aria-expanded', open);
-  wrap.classList.toggle('open', open);
-  body.hidden = !open;
-  if (!open) { body.replaceChildren(); return; }
+  // 때마다 언제부터 언제까지 (쉬는 날은 앞뒤 때에 붙여 셈)
+  const spans = [];
+  let cur = null;
+  for (const x of days) {
+    const k = x.kind === 'lap2' ? 'sweep' : x.kind;
+    if (!PHASE[k]) continue;
+    if (cur && cur.k === k) cur.to = x.day; else spans.push(cur = { k, from: x.day, to: x.day });
+  }
+  const leg = el('div', 'sched-legend');
+  const names = { learn: '새 단어', sweep: '총정리', keep: '시험 주간 · 감 유지' };
+  for (const sp of spans) {
+    const it = el('span', `sl-item ${PHASE[sp.k][0]}`);
+    it.append(el('i', 'sl-dot'), el('b', null, names[sp.k]), el('span', null, sp.from === sp.to ? md(sp.from) : `${md(sp.from)}~${md(sp.to)}`));
+    leg.appendChild(it);
+  }
+  const ex1 = el('span', 'sl-item p-exam');
+  ex1.append(el('i', 'sl-dot'), el('b', null, '시험'), el('span', null, md(ex)));
+  leg.appendChild(ex1);
   const grid = el('div', 'sched-grid');
   for (const w of '월화수목금토일') grid.appendChild(el('span', 'sd-wd', w));
   for (let i = 0; i < (weekdayIdx(today) + 6) % 7; i++) grid.appendChild(el('span', 'sd-blank'));
   const L = loadsNow(), max = Math.max(1, ...days.map(x => x.problems));
   for (const x of days) {
     const v = L[x.day], pin = v != null && typeof v === 'object';
-    const c = el('button', `sd-day k-${x.kind}` + (pin ? ' pinned' : '') + (x.day === today ? ' today' : '') + (schedEdit === x.day ? ' editing' : ''));
+    const ph = PHASE[x.kind] || PHASE[kindOn(x.day, fc)] || ['', ''];
+    const c = el('button', `sd-day k-${x.kind} ${ph[0]}` + (pin ? ' pinned' : '') + (x.day === today ? ' today' : '') + (schedEdit === x.day ? ' editing' : ''));
     c.type = 'button';
     c.dataset.lvl = x.kind === 'exam' || x.kind === 'rest' ? 0 : Math.min(3, Math.ceil(3 * x.problems / max));
     const dd = +x.day.slice(8);
     const tag = pin ? '정함' : v === LOADS.light ? '가볍게' : v === LOADS.heavy ? '몰아서' : '';
-    c.append(el('span', 'sd-date', x.day === today ? '오늘' : dd === 1 || x === days[0] ? `${+x.day.slice(5, 7)}/${dd}` : String(dd)), el('b', 'sd-n', dayCellText(x)), el('small', 'sd-unit', tag || dayCellUnit(x)));
-    c.setAttribute('aria-label', `${fmtDay(x.day)} ${weekday(x.day)}요일: ${x.kind === 'exam' ? '시험' : x.kind === 'rest' ? '쉼' : `${dayCellText(x)} ${dayCellUnit(x)}`}${tag ? ` (${tag})` : ''}`);
+    const label = x.kind === 'exam' ? '' : x.kind === 'rest' ? '' : tag || ph[1];
+    c.append(el('span', 'sd-date', x.day === today ? '오늘' : dd === 1 || x === days[0] ? md(x.day) : String(dd)), el('b', 'sd-n', dayCellText(x)), el('small', 'sd-unit', label));
+    c.setAttribute('aria-label', `${fmtDay(x.day)} ${weekday(x.day)}요일: ${x.kind === 'exam' ? '시험' : x.kind === 'rest' ? '쉼' : `${ph[1]} ${dayCellText(x)} ${dayCellUnit(x)}`}${tag ? ` (${tag})` : ''}`);
     c.disabled = x.kind === 'exam';
     c.addEventListener('click', () => { schedEdit = schedEdit === x.day ? null : x.day; renderSched(); });
     grid.appendChild(c);
   }
-  body.replaceChildren(grid);
+  body.replaceChildren(leg, grid);
   const x = schedEdit && days.find(y => y.day === schedEdit);
   if (x && x.kind !== 'exam') {
     const cur = L[x.day] ?? dayWeight(x.day, restNow());
     body.appendChild(dayEditor(x.day, kindOn(x.day, fc), cur, x.kind === 'learn' ? x.words : x.problems, v => setSchedDay(x.day, v), { clear: L[x.day] != null }));
-  } else body.appendChild(el('p', 'sched-note', '날을 눌러 바꿔요. 개수를 정한 날은 그 개수만 하고, 나머지 날이 남은 양을 나눠 맡아요. 코치에게 말로 해도 돼요.'));
+  } else body.appendChild(el('p', 'sched-note', '숫자는 그날 할 새 단어나 문제 수예요(복습일 된 단어는 따로 더해져요). 날을 눌러 바꿔요. 개수를 정한 날(테두리)은 그 개수만 하고, 나머지 날이 남은 양을 나눠 맡아요. 코치에게 말로 해도 돼요.'));
 }
 function setSchedDay(day, v) {
   const fc = forecastWith(), kind = kindOn(day, fc);
@@ -2736,6 +2777,7 @@ function setSchedDay(day, v) {
   schedEdit = null;
   const said = v == null ? '정한 것을 지움(앱이 알아서)' : loadText(v, kind);
   toast(`${fmtDay(day)}(${weekday(day)}) ${v == null ? '앱이 알아서 해요' : said}`, 2500);
+  if (current === 'home') renderHome();
   if (schedHook) schedHook(`학생이 '내 일정표'에서 ${fmtDay(day)}(${weekday(day)})을 바꿈: ${said}. 바뀐 달력:\n${calendarText()}`);
   renderSched();
 }
@@ -6785,7 +6827,8 @@ function bind() {
   });
   $('#btn-acct-login').addEventListener('click', () => openAccount('login'));
   $('#btn-account').addEventListener('click', () => openAccountScreen());
-  $('#cc-sched-toggle').addEventListener('click', () => { save(SCHED_OPEN, !load(SCHED_OPEN, false)); schedEdit = null; renderSched(); });
+  $('#btn-sched').addEventListener('click', openSched);
+  $('#cc-sched-btn').addEventListener('click', openSched);
   $('#btn-set-account').addEventListener('click', () => openAccountScreen({ from: 'settings' }));
   $('#btn-account-back').addEventListener('click', () => {
     if (accountFrom === 'settings') { accountFrom = null; renderSettings(); renderSyncStatus(); show('settings', false); }
