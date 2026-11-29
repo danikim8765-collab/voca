@@ -4465,6 +4465,7 @@ function renderSynQuestion(w) {
   const actions = $('#q-actions');
   unpinChoices();
   actions.innerHTML = '';
+  clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
   $('#quiz').classList.remove('kb-mode', 'phone-choices');
@@ -4649,6 +4650,7 @@ function renderQuestion() {
   const actions = $('#q-actions');
   unpinChoices();
   actions.innerHTML = '';
+  clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
   $('#quiz').classList.remove('kb-mode', 'phone-choices');
@@ -4757,6 +4759,13 @@ window.addEventListener('resize', () => {
   if (!$('#feedback').hidden) fitFbWord();
 });
 
+// 앞 4지선다 문제의 2×2 자리(fit · data-layout)가 남으면 다음 직접 입력 문제까지 두 칸으로 갈라짐
+// (입력창 | 채점 안내 / 확인 버튼, 2026-11-29 사용자 신고). 문제를 새로 그릴 때마다 지우고, 4지선다면 다시 붙임
+function clearChoiceGrid(actions) {
+  actions.classList.remove('fit');
+  delete actions.dataset.layout;
+}
+
 // 컴퓨터: 선지가 창 아래로 넘치면(낮은 창, 긴 예문) 2×2로 줄여서 한 화면에
 // 한 번 2×2로 줄였으면 그 학습이 끝날 때까지 2×2 그대로 (예전엔 문제마다 예문 길이에 따라 한 줄 ↔ 2×2로 오락가락했음, 2026-11-29 사용자 신고)
 let fitSession = null;
@@ -4808,6 +4817,7 @@ function renderWordQuestion(w, key = w.id) {
   const actions = $('#q-actions');
   unpinChoices();
   actions.innerHTML = '';
+  clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
   $('#quiz').classList.remove('kb-mode', 'phone-choices');
