@@ -1,4 +1,5 @@
 // 순수 로직(브라우저/Node 공용): CSV 파싱, 컬럼 매핑, 빈칸 만들기, 정답 비교, 복습 간격 계산
+import { NO_PAIRS } from './no-pairs.js';
 
 // ---------- CSV ----------
 export function parseCSV(text) {
@@ -1107,6 +1108,16 @@ function targetPos(w) {
 }
 
 // 오답 보기 고르기: 덩어리 수가 같고, 품사가 같고, 길이가 비슷한 단어 우선
+// 같이 나오면 안 되는 단어 묶음(js/no-pairs.js, 신고로 더함) → (a, b)가 같은 묶음이면 true
+export function noPairFrom(groups) {
+  const m = new Map();
+  for (const g of groups || []) {
+    const ws = (Array.isArray(g) ? g : []).map(x => String(x || '').trim().toLowerCase()).filter(Boolean);
+    for (const a of ws) for (const b of ws) if (a !== b) { if (!m.has(a)) m.set(a, new Set()); m.get(a).add(b); }
+  }
+  return (a, b) => { const s = m.get(String(a || '').trim().toLowerCase()); return !!(s && s.has(String(b || '').trim().toLowerCase())); };
+}
+export const noPair = noPairFrom(NO_PAIRS);
 export function pickDistractors(target, all, n = 3, rand = Math.random) {
   const tKey = normalizeAnswer(answerParts(target.blank).join(' '));
   const tParts = answerParts(target.blank).length;
@@ -1119,7 +1130,7 @@ export function pickDistractors(target, all, n = 3, rand = Math.random) {
   const tSyn = new Set(synList(target)), tKo = relLists(target).ko; // relLists는 단어마다 한 번만 풀어 둠 (단어장 전체를 훑어서)
   const fitsToo = w => {
     const k = String(w.word || '').toLowerCase();
-    if (tSyn.has(k) || synList(w).includes(tw)) return true;
+    if (tSyn.has(k) || synList(w).includes(tw) || noPair(tw, k)) return true;
     for (const x of relLists(w).ko) if (tKo.has(x)) return true; // 같은 뜻을 가진 단어 (sameSense와 같은 기준)
     return false;
   };
@@ -1704,7 +1715,10 @@ export function pickMeaningDistractors(target, all, n = 3, rand = Math.random) {
     if (p.size === tPos.size && [...p].every(k => tPos.has(k))) return 0;
     return [...p].some(k => tPos.has(k)) ? 1 : 2;
   };
-  const cands = shuffle(all.filter(w => w.word !== target.word && w.meaning && w.meaning !== target.meaning), rand)
+  // 정답의 유의어로 적힌 단어 · 같이 나오면 안 되는 묶음(신고)은 보기로 안 냄 (뜻 글자가 달라도 헷갈려서)
+  const tw = String(target.word || '').toLowerCase(), tSyn = new Set(synList(target));
+  const near = w => { const k = String(w.word || '').toLowerCase(); return tSyn.has(k) || synList(w).includes(tw) || noPair(tw, k); };
+  const cands = shuffle(all.filter(w => w.word !== target.word && w.meaning && w.meaning !== target.meaning && !near(w)), rand)
     .map((w, i) => ({ w, r: posRank(w), i })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.w);
   const out = [];
   for (const w of cands) {

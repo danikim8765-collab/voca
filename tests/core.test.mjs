@@ -1264,3 +1264,16 @@ test('코치가 부를 이름(who)은 기기끼리 더 최근에 정한 쪽으�
   assert.deepEqual(mergeCoachChat(b, a).who, { name: '민지', at: 5 });
   assert.equal(mergeCoachChat({ items: [] }, { items: [] }).who, undefined);
 });
+
+test('4지선다: 같이 나오면 안 되는 묶음(신고) · 단어 → 뜻 보기도 정답의 유의어는 안 냄', async () => {
+  const { noPairFrom, pickMeaningDistractors } = await import('../js/core.js');
+  const np = noPairFrom([['Fatal', 'lethal', 'deadly'], ['fierce', 'intense'], 'oops', null]);
+  assert.equal(np('fatal', 'Lethal'), true);
+  assert.equal(np('deadly', 'fatal'), true);
+  assert.equal(np('fatal', 'fierce'), false);
+  assert.equal(np('fatal', 'fatal'), false);
+  // 뜻 글자는 안 겹쳐도(죽음을 부르는) 정답의 유의어로 적힌 단어는 뜻 보기로 안 나옴
+  const t = { word: 'fatal', meaning: '치명적인', extras: [['유의어', 'deadly, lethal']] };
+  const all = [t, { word: 'deadly', meaning: '죽음을 부르는' }, { word: 'a', meaning: '행복한' }, { word: 'b', meaning: '슬픈' }, { word: 'c', meaning: '빠른' }, { word: 'd', meaning: '조용한' }];
+  for (let i = 0; i < 20; i++) assert.ok(!pickMeaningDistractors(t, all, 3).some(w => w.word === 'deadly'));
+});

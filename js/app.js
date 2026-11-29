@@ -473,6 +473,7 @@ function show(id, push = true) {
   if (push && id !== 'home' && current === 'home') history.pushState({ s: id }, '');
   if (id === 'quiz' && current !== 'quiz') { clearTimeout(toast.timer); $('#toast').hidden = true; }
   current = id;
+  if (id === 'home') maybeTour();
   if (kindsHome) placeSweepKinds(); // 총정리 홈 카드에 옮겨 둔 '총정리 문제' 칸을 학습 계획 화면으로 (또는 그 반대)
   document.querySelectorAll('#tabbar [data-tab]').forEach(b => {
     const on = b.dataset.tab === id;
@@ -515,6 +516,91 @@ window.addEventListener('popstate', () => {
   if (current === 'quiz') { $('#feedback').hidden = true; }
   if (current !== 'home') goHome(false);
 });
+// ---------- 사용법 둘러보기: 처음 홈에 오면 한 번, 설정 > 연결 > 앱 정보 '사용법 둘러보기'로 다시 ----------
+// 짚는 곳만 밝게 하고 코치가 말풍선으로 설명. 없는(숨긴) 곳은 건너뜀. 끝내거나 건너뛰면 ui.tourDone (이 기기에만)
+let tourShown = false;
+// 처음 한 번: 홈에 있고 단어를 다 불러왔을 때만. 잠깐 뒤에 아직 홈이면 띄움(처음 열 때 홈이 잠깐 보였다 계정 화면으로 가는 때는 건너뜀)
+function maybeTour() {
+  if (ui.tourDone || tourShown || !words.length) return;
+  setTimeout(() => { if (!ui.tourDone && !tourShown && current === 'home' && $('#tour').hidden && words.length) { tourShown = true; startTour(); } }, 800);
+}
+function tourSteps() {
+  const coachOn = !!settings.coach;
+  return [
+    { t: '반가워요!', d: 'VOCA를 처음 쓰면 30초만 같이 둘러봐요. 언제든 건너뛰어도 돼요.', mood: 'cheer' },
+    { at: '#card-today', t: '오늘 할 일', d: '오늘 배울 새 단어와 복습이 여기 있어요. 카드를 누르면 바로 시작해요. 다 하면 학습 → 복습 → 더 하기로 넘어가요.' },
+    { at: '#home .mode-switch', t: '예문 · 단어 두 모드', d: '왼쪽은 예문 빈칸 채우기, 오른쪽은 단어를 보고 뜻 맞히기예요. 진도는 모드마다 따로 쌓여요.' },
+    { at: '#plan-sum-card', t: '학습 계획', d: '범위, 문제 방식, 하루 새 단어, 시험일을 여기서 정해요. 단어 코치를 켜면 시험일에 맞춰 하루 분량을 짜 줘요.' },
+    { at: '#tabbar [data-tab="days"]', t: '진도', d: 'DAY마다 얼마나 외웠는지 한눈에 봐요. 칸을 누르면 그 DAY 단어장이에요.' },
+    { at: '#tabbar [data-tab="list"]', t: '단어장', d: '단어를 찾고, 형광펜 친 단어만 모아 보고, 오른쪽 위 +로 내 단어를 올려요.' },
+    ...(coachOn ? [{ at: '#tabbar [data-tab="coach"]', t: '코치', d: '일정을 상의하거나 퀴즈를 내 달라고 해요. 코치 탭 위 코치를 누르면 다른 코치로 바꿔요.' }] : []),
+    { at: '#tabbar [data-tab="settings"]', t: '설정', d: '테마(오리지널 · 네온), 글자 크기, 소리, 백업이 있어요. 이 둘러보기도 설정 > 연결에서 다시 볼 수 있어요.' },
+    { at: '#btn-account', t: '계정', d: '로그인하면 폰 · 패드 · 컴퓨터 어디서든 같은 진도로 이어서 공부해요.' },
+    { t: '문제 풀 때', d: '막히면 전구(힌트)를 눌러요. 헷갈리는 단어는 정답 칸의 형광펜으로 표시해 두면, 단어장에서 형광펜 단어만 모아 테스트할 수 있어요.', mood: 'happy', last: true },
+  ];
+}
+function startTour() {
+  if (current !== 'home') { goHome(false); }
+  const d = $('#tour'), spot = $('#tour-spot'), card = $('#tour-card');
+  const shown = el => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && el.getClientRects().length > 0; };
+  const steps = tourSteps().filter(x => !x.at || shown($(x.at)));
+  let i = 0;
+  const place = () => {
+    const st = steps[i], target = st.at ? $(st.at) : null;
+    const vw = window.innerWidth, vh = window.innerHeight, m = 16;
+    const cw = card.offsetWidth, ch = card.offsetHeight;
+    if (!target) {
+      spot.classList.add('none');
+      Object.assign(spot.style, { top: `${vh / 2}px`, left: `${vw / 2}px`, width: '0px', height: '0px' });
+      card.style.left = `${Math.round((vw - cw) / 2)}px`; card.style.top = `${Math.round((vh - ch) / 2)}px`;
+      return;
+    }
+    spot.classList.remove('none');
+    const r = target.getBoundingClientRect(), pad = 6;
+    Object.assign(spot.style, { top: `${r.top - pad}px`, left: `${r.left - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+    let left, top;
+    if (r.right < 140 && r.height < vh / 2) { // 넓은 화면의 왼쪽 메뉴: 말풍선은 오른쪽에
+      left = r.right + 18; top = r.top + r.height / 2 - ch / 2;
+    } else {
+      left = r.left + r.width / 2 - cw / 2;
+      top = r.bottom + pad + 14 + ch <= vh - m ? r.bottom + pad + 14 : r.top - pad - 14 - ch; // 아래 자리가 없으면 위에
+    }
+    card.style.left = `${Math.round(Math.min(Math.max(m, left), vw - cw - m))}px`;
+    card.style.top = `${Math.round(Math.min(Math.max(m, top), vh - ch - m))}px`;
+  };
+  const draw = () => {
+    const st = steps[i];
+    $('#tour-char').innerHTML = coachSvg(st.mood || 'normal');
+    $('#tour-step').textContent = `${i + 1} / ${steps.length}`;
+    $('#tour-title').textContent = st.t;
+    $('#tour-text').textContent = st.d;
+    $('#tour-next').textContent = st.last ? '시작하기' : '다음';
+    $('#tour-dots').innerHTML = steps.map((_, k) => `<i${k === i ? ' class="on"' : ''}></i>`).join('');
+    const target = st.at ? $(st.at) : null;
+    if (target && !target.closest('.tabbar')) target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    requestAnimationFrame(place);
+    $('#tour-next').focus();
+  };
+  const close = () => {
+    d.hidden = true;
+    window.removeEventListener('resize', place);
+    document.removeEventListener('keydown', key, true);
+    ui.tourDone = Date.now(); save(UI_KEY, ui);
+  };
+  const done = () => { close(); modalDone(() => {}); };
+  const key = e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
+    else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('#tour-next').click(); }
+    else if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); e.stopPropagation(); i--; draw(); }
+  };
+  $('#tour-next').onclick = () => { if (i >= steps.length - 1) { done(); return; } i++; draw(); };
+  $('#tour-skip').onclick = done;
+  d.hidden = false;
+  modalOpen(close);
+  window.addEventListener('resize', place);
+  document.addEventListener('keydown', key, true);
+  draw();
+}
 function goHome(viaHistory = true) {
   if (viaHistory && current !== 'home' && history.state && history.state.s) { history.back(); return; }
   if (updateReady) { location.reload(); return; }
@@ -762,8 +848,9 @@ function reviewState() {
   const started = Array.isArray(day.review) && !!day.both === both;
   const ids = started ? day.review.filter(k => byId.has(itemOf(k).id)) : reviewKeys();
   const left = started ? ids.filter(k => !seenKey(k)) : ids;
-  // 총정리는 몫(sweep) → 복습(due) 두 단계
-  const dueSet = new Set(!both ? [] : started ? day.due || [] : sweepDueKeys());
+  // 총정리는 한 단계: 몫과 복습일 된 문제(두 모드 합쳐서)를 한 번에. 총정리만 하면 그날 할 게 끝남 (2026-11-29 사용자와 정함.
+  // 예전엔 몫(sweep) → 복습(due) 두 단계라 총정리를 끝내도 '복습'이 또 남았음). dueLeft·dueTotal은 늘 비어 있음
+  const dueSet = new Set();
   const dueAll = ids.filter(k => dueSet.has(k));
   const dueLeft = left.filter(k => dueSet.has(k)), sweepLeft = left.filter(k => !dueSet.has(k));
   return { started, both, total: ids.length, left, done: !left.length, sweepLeft, dueLeft, sweepTotal: ids.length - dueAll.length, dueTotal: dueAll.length };
@@ -3108,8 +3195,8 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
     const day = loadDay();
     both = inSweep();
     if (!Array.isArray(day.review) || !!day.both !== both) fixReview(day, reviewKeys());
-    // 총정리: 몫(sweep)과 복습(due)을 따로 시작. part를 안 주면 몫이 남았으면 몫, 아니면 복습
-    const dueSet = new Set(both ? day.due || [] : []);
+    // 총정리: 몫과 복습일 된 문제를 한 학습으로 (예전엔 part로 따로 시작했음. 예전 버튼·코치가 part 'due'를 줘도 같은 학습)
+    const dueSet = new Set();
     let left = day.review.filter(k => byId.has(itemOf(k).id) && !seenKey(k));
     if (both) {
       const sw = left.filter(k => !dueSet.has(k));
@@ -3122,7 +3209,7 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
     // '복습은 외운 단어만 4지선다'면 묶음 안에서 4지선다를 먼저 (키보드가 한 번만 올라오게)
     else for (let i = 0; i < left.length; i += 20) ids.push(...mixOrder(shuffle(left.slice(i, i + 20))));
     if (!ids.length) { toast('오늘 복습은 다 했어요'); return; }
-    label = !both ? '오늘의 복습' : part === 'due' ? '총정리 · 복습' : '총정리';
+    label = !both ? '오늘의 복습' : '총정리';
   } else if (mode === 'extraNew') {
     ids = extraNew(settings.extraN).map(w => w.id);
     if (!ids.length) { toast('배울 새 단어가 없어요'); return; }
@@ -3260,8 +3347,7 @@ function renderSynQuestion(w) {
   const rel = sq.kind === 'syn' ? '가장 비슷한' : '반대인';
   prompt.textContent = sq.sentence ? `밑줄 친 부분과 의미가 ${rel} 것은?`
     : sq.shown.length ? `이 말과 의미가 ${rel} 단어는?` : `이 단어와 의미가 ${rel} 것은?`;
-  $('#quiz-bar').style.width = `${(session.done.length / session.total) * 100}%`;
-  $('#quiz-count').textContent = `${session.done.length}/${session.total}`;
+  quizProgress();
   $('#q-day').textContent = dayTag(w);
   $('#q-again').hidden = !session.again[w.id];
   const kt = $('#q-kind');
@@ -3304,6 +3390,13 @@ function renderSynQuestion(w) {
   fitChoices();
 }
 
+// 위 진행 막대 · 숫자: 문제 수로 셈 (지금까지 푼 문제 / 이번 학습에서 풀 문제 전부, 다시 나올 문제 포함).
+// 예전엔 '한 번이라도 맞힌 단어 / 단어 수'라서, 틀려서 다시 나올 문제가 남았는데도 막대가 다 차고 10/10이 됐음 (2026-11-29 사용자 신고)
+function quizProgress() {
+  const all = Math.max(1, session.queue.length), at = Math.min(all, session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
+  $('#quiz-bar').style.width = `${(at / all) * 100}%`;
+  $('#quiz-count').textContent = `${at}/${all}`;
+}
 // 이번 학습에서 다시 나오게 큐에 넣음 (설정의 '다시 나오기'). 반환: 정답 화면 꼬리말
 function againLater(id, kind) {
   const slots = cleanAgain(settings.again)[kind];
@@ -3435,8 +3528,7 @@ function renderQuestion() {
   $('#fb-head').hidden = true;
   $('#q-sentences').className = '';
   document.querySelector('.q-prompt').classList.remove('my-answer');
-  $('#quiz-bar').style.width = `${(session.done.length / session.total) * 100}%`;
-  $('#quiz-count').textContent = `${session.done.length}/${session.total}`;
+  quizProgress();
   $('#q-day').textContent = dayTag(w);
   $('#q-again').hidden = !session.again[key];
 
@@ -3603,8 +3695,7 @@ function renderWordQuestion(w, key = w.id) {
   const prompt = document.querySelector('.q-prompt');
   prompt.classList.remove('my-answer');
   prompt.textContent = ''; // 단어만 봐도 뜻 묻는 문제인 걸 앎
-  $('#quiz-bar').style.width = `${(session.done.length / session.total) * 100}%`;
-  $('#quiz-count').textContent = `${session.done.length}/${session.total}`;
+  quizProgress();
   $('#q-day').textContent = dayTag(w);
   $('#q-again').hidden = !session.again[key];
   const box = $('#q-sentences');
@@ -4252,8 +4343,7 @@ function setHintButtons(label) {
 
 // 진행 막대·개수: 문제를 그릴 때와 답한 바로 그때
 function showProgress() {
-  $('#quiz-bar').style.width = `${(session.done.length / session.total) * 100}%`;
-  $('#quiz-count').textContent = `${session.done.length}/${session.total}`;
+  quizProgress();
 }
 
 function answer(correct, given, kind) {
@@ -6219,6 +6309,8 @@ function boot(fromLocal) {
   fillDaySelects();
   if (fromLocal) { settings.from = days[0]; settings.to = days[days.length - 1]; }
   renderHome();
+  // 단어를 다 불러온 뒤 홈이면 처음 한 번 사용법 둘러보기 (계정 화면이 먼저 뜨면 거기서 홈으로 올 때 show가 띄움)
+  maybeTour();
 }
 
 // 지난 날짜를 시험일로 고르면 알려 주고 원래 값으로
@@ -6378,6 +6470,7 @@ function bind() {
     if (window.speechSynthesis && !pickVoice()) toast('이 기기에서 영어 음성을 찾지 못했어요. 기기 설정의 음성(TTS)을 확인해 주세요', 3500);
   });
   $('#btn-export').addEventListener('click', exportProgress);
+  $('#btn-tour').addEventListener('click', () => { goHome(false); setTimeout(startTour, 250); });
   $('#btn-sync-connect').addEventListener('click', async () => {
     const token = $('#sync-token').value.trim();
     if (!token) { toast('토큰을 붙여넣어 주세요'); return; }

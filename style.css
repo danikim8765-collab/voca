@@ -2092,3 +2092,32 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .moved-card .mv-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .moved-card .mv-go { margin: 0; background: var(--primary); color: var(--on-primary); text-decoration: none; }
 .moved-card .mv-url { font-size: 13px; color: var(--muted); }
+
+/* ---------- 사용법 둘러보기 (app.js startTour): 짚는 곳만 밝게, 코치 말풍선 ---------- */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour-spot {
+  position: fixed; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 0 3px var(--primary), 0 0 0 200vmax rgba(5, 8, 18, .62);
+  transition: top .28s cubic-bezier(.2, .8, .2, 1), left .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1), height .28s cubic-bezier(.2, .8, .2, 1);
+}
+.tour-spot.none { box-shadow: 0 0 0 200vmax rgba(5, 8, 18, .62); }
+.tour-card {
+  position: fixed; width: min(340px, calc(100vw - 32px)); padding: 16px 16px 12px; border-radius: 20px;
+  background: var(--card); color: var(--text); box-shadow: var(--shadow-pop);
+  transition: top .28s cubic-bezier(.2, .8, .2, 1), left .28s cubic-bezier(.2, .8, .2, 1);
+}
+.tour-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.tour-char { width: 48px; height: 48px; flex: none; }
+.tour-step { font-size: 12px; font-weight: 700; color: var(--muted); }
+.tour-title { font-size: 17px; font-weight: 800; letter-spacing: -.3px; margin-bottom: 4px; }
+.tour-text { margin: 0 0 12px; font-size: 14.5px; line-height: 1.6; color: var(--text2); word-break: keep-all; }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-skip { color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; padding: 8px 4px; }
+.tour-dots { display: flex; gap: 5px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.tour-dots i.on { background: var(--primary); width: 16px; border-radius: 3px; }
+.tour-next { margin: 0; min-width: 76px; }
+:root[data-skin="neon"] .tour-spot { box-shadow: 0 0 0 2px var(--primary), 0 0 18px rgba(var(--halo), .7), 0 0 0 200vmax rgba(2, 3, 8, .72); }
+:root[data-skin="neon"] .tour-spot.none { box-shadow: 0 0 0 200vmax rgba(2, 3, 8, .72); }
+:root[data-skin="neon"] .tour-card { background: linear-gradient(180deg, #121423, #0c0e18); box-shadow: inset 0 0 0 1px rgba(var(--halo), .35), 0 0 30px rgba(var(--halo), .18), var(--shadow-pop); }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }

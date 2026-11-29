@@ -722,6 +722,7 @@
       <div class="label">앱 정보</div>
       <p class="app-ver"><b id="app-ver"></b> <span class="muted" id="app-ver-state"></span></p>
       <button class="btn ghost small" id="btn-update">새 버전 확인</button>
+      <button class="btn ghost small" id="btn-tour" type="button">사용법 둘러보기</button>
       <button class="btn ghost small" id="btn-report" type="button">이상한 점 알려 주기</button>
       <!-- 단어 데이터 도구: 단어가 이상할 때만 쓰니 접어 둠 -->
       <details class="set-more data-more"><summary>단어 데이터가 이상할 때</summary>
@@ -820,6 +821,21 @@
         <button class="btn dlg-ok" id="rp-send" type="button">GitHub에 올리기</button>
       </div>
       <button class="link-btn rp-copy" id="rp-copy" type="button">내용만 복사하기</button>
+    </div>
+  </div>
+
+  <!-- 사용법 둘러보기: 처음 홈에 올 때 한 번, 설정 > 연결 > 앱 정보에서 다시. 코치가 말풍선으로 화면을 짚어 줌 (app.js startTour) -->
+  <div class="tour" id="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" hidden>
+    <div class="tour-spot" id="tour-spot" aria-hidden="true"></div>
+    <div class="tour-card" id="tour-card">
+      <div class="tour-head"><div class="tour-char" id="tour-char" aria-hidden="true"></div><div class="tour-step" id="tour-step"></div></div>
+      <div class="tour-title" id="tour-title"></div>
+      <p class="tour-text" id="tour-text"></p>
+      <div class="tour-actions">
+        <button class="link-btn tour-skip" id="tour-skip" type="button">건너뛰기</button>
+        <div class="tour-dots" id="tour-dots" aria-hidden="true"></div>
+        <button class="btn primary small tour-next" id="tour-next" type="button">다음</button>
+      </div>
     </div>
   </div>
 
