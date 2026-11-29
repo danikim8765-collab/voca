@@ -786,15 +786,18 @@ function renderOtherDue() {
   box.hidden = !list.length;
   if (!list.length) return;
   box.appendChild(el('div', 'label', '다른 단어장 복습'));
+  // 한 번에 위에서 고른 개수(추가 학습·복습과 같은 settings.extraN)만큼, 까먹었을 것 같은 것부터. 120개를 한 판에 풀지 않게
+  const n = Math.max(1, settings.extraN || 20);
   for (const { id, words: ws } of list) {
     const r = el('div', 'od-row');
     r.append(el('span', 'od-name', bookName(id)), el('span', 'od-n', `복습 ${ws.length}개`));
-    const b = el('button', 'btn secondary small', '시작');
-    b.addEventListener('click', () => startSession('other', ws, { label: `${bookName(id)} 복습` }));
+    const k = Math.min(n, ws.length);
+    const b = el('button', 'btn secondary small', k < ws.length ? `${k}개 시작` : '시작');
+    b.addEventListener('click', () => startSession('other', dueBacklog(ws, stats, dateStr()).slice(0, n), { label: `${bookName(id)} 복습` }));
     r.appendChild(b);
     box.appendChild(r);
   }
-  box.appendChild(el('p', 'muted od-tip', `주 단어장이 아니라 복습 간격을 ${restX()}배로 늘려 두었어요.`));
+  box.appendChild(el('p', 'muted od-tip', `위에서 고른 개수만큼씩 해요 · 주 단어장이 아니라 복습 간격을 ${restX()}배로 늘려 두었어요.`));
 }
 function setMainBook(id, { quiet = false } = {}) {
   setMyCfg({ main: id === BOOK_CSV ? '' : id });
