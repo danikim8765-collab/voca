@@ -822,3 +822,24 @@ test('코치 안의 날짜: "다음 주 목" 같은 주·요일 표시를 앱이
   const o = cleanOption({ label: 'x', days: [{ date: '다음 주 목', load: 'light' }, { date: '이번 주 목', load: 'rest' }], exam: '', goal: '', rest: '', perDay: 0, review: 0, today: -1 }, sat);
   assert.deepEqual(o.days, [{ date: '2026-12-03', load: 'light' }]); // 이번 주 목(11/26)은 지난 날이라 버림
 });
+
+test('코치 안: 앱은 day에 문장을 넘기고 today에 날짜를 넘김 · 날짜·요일 안이 버려지지 않고 멈추지도 않음 (2026-11-29 고친 것)', async () => {
+  const { cleanOption, dayFromLabel } = await import('../js/ai.js');
+  const label = '오늘 11월 29일 일요일, 시계는 오후 3:20';
+  // 문장이 '오늘'로 들어와도 멈추지 않음
+  assert.equal(dayFromLabel('다음 주 월', label), '다음 주 월');
+  assert.doesNotThrow(() => cleanOption({ label: 'x', days: [{ date: '다음 주 월', load: 'light' }] }, label));
+  // 사용자가 말한 상황: 시험일을 6일로 뒀고 7·8·9일은 가볍게, 진짜 영어 시험은 10일
+  const o = { label: '감 유지', why: '', days: [{ date: '2026-12-07', load: 'light' }, { date: '다다음 주 화', load: 'light' }, { date: '2026-12-09', load: 'light' }], exam: '2026-12-10', goal: '', rest: '', perDay: 0, review: 0, today: -1 };
+  const c = cleanOption(o, '2026-11-29');
+  assert.deepEqual(c.days.map(d => d.date), ['2026-12-07', '2026-12-08', '2026-12-09']);
+  assert.equal(c.exam, '2026-12-10');
+  // aiCoachChat: day는 문장, today는 날짜
+  store.set('voca.ai.on.v1', '1');
+  store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
+  reply = claudeText(JSON.stringify({ mood: 'normal', text: '이렇게 해 볼까요?', options: [o], quiz: { what: '', n: 0, words: [] }, remember: '' }));
+  const r = await aiCoachChat({ char: 'owl', facts: '시험까지 7일', calendar: '12/6(일) 시험', message: '7 8 9일에 단어 감 놓지 않고 싶어', day: label, today: '2026-11-29' });
+  assert.equal(r.options.length, 1);
+  assert.equal(r.options[0].days.length, 3);
+  assert.equal(r.options[0].exam, '2026-12-10');
+});

@@ -967,7 +967,8 @@ function looseChat(raw) {
  * 반환 { mood, text, plan: { rest?, perDay?, review?, today? } | null, remember: 글자 } 또는 null(실패, aiCoachError()로 까닭)
  */
 export const NEEDS_DATA = /진도|기록|정답|설정|일정|계획|선택지|복습|DAY|데이|언제|며칠|몇|형광|어제|오늘|이번 ?주|틀린|틀렸|배운|배웠|외운|외웠|남은|남았|밀린|밀렸|얼마|많이|모드|방식|동기화|버전|주기|암기 완료|다시 볼/i;
-export async function aiCoachChat({ char, facts, calendar = '', data = '', lookup = '', recent = '', weak = '', notes = [], summary = '', history = [], message, day = '', onText = null }) {
+// day = 코치에게 보여 줄 지금 때(문장, 예: '오늘 11월 29일 일요일, 시계는 …'), today = 오늘 날짜(YYYY-MM-DD, 안의 날짜를 고르고 지난 날을 거를 때)
+export async function aiCoachChat({ char, facts, calendar = '', data = '', lookup = '', recent = '', weak = '', notes = [], summary = '', history = [], message, day = '', today = '', onText = null }) {
   if (!aiCoachOnline()) { lastErr = 'offline'; return null; }
   const prev = chatFirst ? history.findIndex(h => itemKey(h) === chatFirst) : -1;
   const from = chatFrom(history, { ...chatWindow(coachConf().provider), prev });
@@ -1011,7 +1012,9 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
   let text = tidyChat(out.text == null ? '' : out.text).trim().slice(0, CHAT_MAX);
   // 예전 꼴(맨 위에 rest·perDay·review·today)로 답한 모델도 안 하나로 받음
   const raws = Array.isArray(out.options) ? out.options : ['rest', 'perDay', 'review', 'today'].some(k => k in out) ? [out] : [];
-  const options = raws.map(o => cleanOption(o, day)).filter(Boolean).slice(0, 3);
+  // 예전엔 여기에 문장(day)을 넘겨서, 날짜가 든 안이 모두 '지난 날'로 버려지거나('오늘 …' > '2026-…') 요일 말에서 멈췄음(2026-11-29 고침)
+  const ymd = YMD.test(today) ? today : YMD.test(day) ? day : '';
+  const options = raws.map(o => cleanOption(o, ymd)).filter(Boolean).slice(0, 3);
   const quiz = cleanQuiz(out.quiz);
   // 하나뿐이고 예전 값(쉬는 요일·하루 개수·총정리 날 수·오늘 개수)만이면 예전 카드(plan)로: 남는 단어를 어디 붙일지 같은 고르기가 거기 있음
   const legacy = options.length === 1 && !options[0].days.length && !options[0].exam && !options[0].goal;
@@ -1036,7 +1039,7 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
 // '다음 주 목', '이번 주 화요일', '목' 같은 말을 날짜로 (주는 월요일부터). 주를 안 말하면 오늘부터 다가오는 그 요일.
 // AI가 날짜를 셈하다 틀리는 일이 많아서(무료 모델은 '목요일'을 화요일 날짜로 쓰기도 함) 요일은 앱이 날짜로 바꿈. 이미 날짜면 그대로
 export function dayFromLabel(v, today) {
-  if (YMD.test(v) || !today) return v;
+  if (YMD.test(v) || !YMD.test(String(today || ''))) return v; // 오늘이 날짜 꼴이 아니면 바꾸지 않음(멈추지 않게)
   const m = /^(이번 ?주|다음 ?주|다다음 ?주)?\s*([월화수목금토일])(?:요일)?$/.exec(v.replace(/\s+/g, ' ').trim());
   if (!m) return v;
   const [y, mo, d] = today.split('-').map(Number);
@@ -1052,6 +1055,7 @@ export function dayFromLabel(v, today) {
 const YMD = /^\d{4}-\d\d-\d\d$/;
 export function cleanOption(o, day = '') {
   if (!o || typeof o !== 'object') return null;
+  if (!YMD.test(String(day || ''))) day = ''; // 날짜 꼴이 아닌 '오늘'은 안 씀 (지난 날 거르기를 건너뜀)
   const out = { label: clean(o.label).slice(0, 14), why: tidyChat(clean(o.why)).slice(0, 240), days: [], exam: '', goal: '', rest: null, perDay: 0, review: 0, today: null };
   const seen = new Set();
   for (const d of Array.isArray(o.days) ? o.days : []) {
