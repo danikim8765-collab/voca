@@ -768,7 +768,7 @@ ${APP_GUIDE}
 
 일정 (코치가 실제로 바꿀 수 있어요. 계산과 적용은 앱이 해요):
 - 일정 얘기는 두 가지예요.
-  1) 학생이 어떻게 바꿀지 분명히 시킬 때("월요일 125개, 화요일 100개", "목요일은 쉴래", "수요일 가볍게", "시험일 12일로 바꿔"): act는 "apply", options에는 학생이 말한 그대로의 안 하나만. 앱이 바로 바꾸고 '되돌리기'를 보여 줘요.
+  1) 학생이 어떻게 바꿀지 분명히 시킬 때("월요일 125개, 화요일 100개", "목요일은 쉴래", "수요일 가볍게", "시험일 12일로 바꿔", "총정리 어제부터로 바꿔 줘"): "~로 바꿔 줘", "~해 줘"처럼 무엇을 어떻게 할지 말했으면 1번이에요. act는 "apply", options에는 학생이 말한 그대로의 안 하나만. 앱이 바로 바꾸고 '되돌리기'를 보여 줘요.
   2) 학생이 사정을 말하거나 어떻게 할지 물을 때("시험 주간인데 어떡하지?", "~하면 어떻게 돼?", "일정 좀 짜 줘"): act는 "", 사정에 맞는 안을 options에 1~3개. 앱이 카드로 보여 주고 학생이 골라 '이렇게 할게요'를 눌러야 바뀌어요.
   분명히 시켰는지 헷갈리면 2)로 해요. 일정 얘기가 아니면 act "", options [].
 - 학생은 코치 탭 위 '내 일정표'에서 날짜를 눌러 직접 고치기도 해요. <calendar>는 그것까지 들어간 지금 일정이에요. 학생이 이어서 "화요일은 80개로", "목요일만 가볍게"처럼 말하면 지금 일정에서 그날만 바꾸는 안이에요(1번).
@@ -785,7 +785,7 @@ ${APP_GUIDE}
     예) <calendar>에 수요일이 "총정리 130문제"이고 학생이 "월요일 125개, 화요일 100개, 수요일은 그대로"라고 하면 days: 월 n 125, 화 n 100, 수 n 130 (date는 <calendar>의 주·요일 표시)
     학생이 말하지 않은 날은 넣지 마요(보통인 날을 일부러 normal로 늘어놓지도 마요).
   exam: 앱의 시험일을 옮길 때 "YYYY-MM-DD", 아니면 ""
-  goal: 새 단어를 끝내고 총정리를 시작할 날을 옮길 때 "YYYY-MM-DD"(시험 전전날까지), 아니면 "". 이미 총정리를 시작했는데 첫날이 잘못 잡혔으면(예: "어제부터 총정리 했는데 오늘부터로 나와", "총정리 28일에 시작했어") 그 지난 날(2주 안)도 돼요. "어제", "그제"라고 써도 앱이 날짜로 바꿔요. 그러면 그날부터 푼 기록이 다시 쳐져요(1번, 바로 적용)
+  goal: 새 단어를 끝내고 총정리를 시작할 날을 옮길 때 "YYYY-MM-DD"(시험 전전날까지), 아니면 "". 이미 총정리를 시작했는데 첫날이 잘못 잡혔으면(예: "어제부터 총정리 했는데 오늘부터로 나와", "총정리 28일에 시작했어") 그 지난 날(2주 안)도 돼요. 지난 날은 날짜를 셈하지 말고 "어제"·"그제"로 쓰거나 <calendar> 맨 위 지난 날 줄의 날짜를 그대로 써요(앱이 날짜로 바꿔요). 그러면 그날부터 푼 기록이 다시 쳐져요(1번, 바로 적용)
   sweepEnd: 총정리(범위 전체 훑기)를 끝낼 마지막 날. <calendar>의 주·요일 표시 그대로("이번 주 일", "다음 주 일") 또는 "YYYY-MM-DD". 그다음 날부터 시험 전날까지는 '시험 주간 · 감 유지'가 돼요: 범위를 훑지 않고 복습일 된 문제와 약한 단어 조금만. 다시 시험 전날까지 총정리로 되돌리면 "-". 안 바꾸면 ""
   rest: 쉬는 요일(매주). 0 일, 1 월, 2 화, 3 수, 4 목, 5 금, 6 토를 쉼표로(예 "6", "0,6"). 쉬는 요일을 없애면 "-". 안 바꾸면 ""
   perDay: 앞으로 매일 볼 하루 새 단어 수(예 "하루 40개씩" → 40). 안 바꾸면 0
@@ -1033,14 +1033,25 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
   const ymd = YMD.test(today) ? today : YMD.test(day) ? day : '';
   let options = raws.map(o => cleanOption(o, ymd)).filter(Boolean).slice(0, 3);
   const quiz = cleanQuiz(out.quiz);
+  // 총정리 첫날을 지난 날로 바로잡을 때: 학생이 '어제'·'그제'라고 했으면 날짜는 앱이 셈 (무료 모델이 하루씩 틀리게 셈)
+  const said = /그저께|그제/.test(message) ? '그제' : /어제/.test(message) ? '어제' : '';
+  if (said && ymd) for (const o of options) if (o.goal && o.goal < ymd) o.goal = dayFromLabel(said, ymd);
+  // 학생이 '총정리 … 어제/그제'를 말했는데 AI가 안을 안 냈으면 앱이 그 안을 만듦 (말만 '바꿨어요' 하고 안 바뀌는 일이 없게)
+  let made = false;
+  if (said && ymd && /총정리/.test(message) && /시작|했|부터/.test(message) && !options.some(o => o.goal)) {
+    const o = cleanOption({ label: '총정리 첫날', why: '', days: [], exam: '', goal: said, rest: '', perDay: 0, review: 0, today: -1 }, ymd);
+    if (o) { options = [o, ...options].slice(0, 3); made = true; }
+  }
   // 학생이 분명히 시킨 거면 안 하나를 앱이 바로 적용 (여럿 냈으면 첫 안만)
-  const apply = out.act === 'apply' && options.length > 0;
+  const apply = (out.act === 'apply' || (made && /바꿔|고쳐|돌려|해\s*줘|해줘/.test(message))) && options.length > 0;
   if (apply) options = options.slice(0, 1);
   // 하나뿐이고 예전 값(쉬는 요일·하루 개수·총정리 날 수·오늘 개수)만이면 예전 카드(plan)로: 남는 단어를 어디 붙일지 같은 고르기가 거기 있음
   // (바로 적용이면 그 고르기 없이 안으로 적용)
   const legacy = !apply && options.length === 1 && !options[0].days.length && !options[0].exam && !options[0].goal && !options[0].sweepEnd;
   const plan = legacy ? (({ rest, perDay, review, today }) => ({ ...(rest ? { rest } : {}), ...(perDay ? { perDay } : {}), ...(review ? { review } : {}), ...(today != null ? { today } : {}) }))(options[0]) : null;
   const has = options.length > 0;
+  // 바로 적용이 아닌데 '바꿨어요'라고 하면 학생이 바뀐 줄 앎 → 카드를 눌러야 바뀐다고
+  if (has && !apply && /바꿨|바꿔\s*드렸|바꿔\s*놨|적용했|돌렸어|돌려\s*놨|고쳤어/.test(text)) text = '이렇게 바꾸면 돼요. 아래 카드에서 확인하고 \'이렇게 할게요\'를 눌러 주세요.';
   if (!text && !has && !quiz) { lastErr = 'bad'; return null; }
   // 일정 안을 냈으면 계산은 앱 카드가 보여 줌. AI가 결과를 짐작해서 쓴 숫자("총 180개, 48일 더")는 카드와 어긋나니,
   // 지금 상황·달력·학생 말·안의 값에 없는 숫자가 든 문장은 빼고, 남는 게 없으면 앱의 말로

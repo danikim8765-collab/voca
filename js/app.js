@@ -1833,8 +1833,9 @@ function calendarText() {
   const byDay = new Map(f.days.map(x => [x.day, x]));
   // 시험 뒤 한 주도 보여 줌: 시험일을 주간 앞으로 잡아 둔 학생이 '시험 주간 화수목'이라고 하면 그 날짜가 여기 있어야 해서
   const end = f.exam && f.exam >= today ? addDays(f.exam, 8) : addDays(today, 14);
-  const lines = [];
-  for (let d = today; d < end && lines.length < 32; d = addDays(d, 1)) {
+  // 지난 이틀도 (학생이 "어제부터 총정리 했어"처럼 지난 날을 말할 때 날짜를 셈하지 않게)
+  const lines = [-2, -1].map(k => { const d = addDays(today, k); return `${d} (${weekTag(today, d)}${weekday(d)}) ${k === -1 ? '어제' : '그제'}: 지난 날`; });
+  for (let d = today; d < end && lines.length < 34; d = addDays(d, 1)) {
     const x = byDay.get(d), w = dayWeight(d, restNow()), pin = pinOf(d, restNow());
     const what = !x ? (f.exam && d > f.exam ? '앱 시험일 뒤 (앱 일정 없음)' : '') : x.kind === 'exam' ? '앱 시험일 (영어 단어 시험)' : x.kind === 'rest' ? (pin === 0 ? '쉬는 날 (학생이 0개로 정함)' : '쉬는 날') : x.kind === 'learn' ? `새 단어 ${x.words}` : x.kind === 'sweep' ? `총정리 ${x.problems}문제` : x.kind === 'lap2' ? `총정리 2바퀴(약한 단어) ${x.problems}문제` : x.kind === 'keep' ? `시험 주간 감 유지(총정리 아님): 약한 단어 ${x.problems}문제` : '';
     const tag = !x || x.kind === 'exam' || x.kind === 'after' || x.kind === 'rest' ? '' : pin != null ? ' · 학생이 개수를 정한 날' : w !== 1 ? ` · 공부량 ${LOAD_NAME[w]}` : '';
