@@ -1046,7 +1046,17 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
   const creditN = cred ? Math.min(cred.n, left.length) : 0;
   if (creditN) { for (const x of left.splice(0, creditN)) if (!x.full) done++; doneBefore += creditN; }
   const total = left.length + doneBefore;
-  const size = Math.max(1, Math.ceil(total / Math.max(1, lapDays)));
+  const lapEnd = lap === 1 && lap2Start ? lap2Start : end;
+  // 오늘 전까지 해 뒀어야 할 몫(k = 0) · 오늘까지의 몫(k = 1). 날마다 공부량을 정했으면(가볍게·몰아서) 그 무게대로
+  const planUpto = (T, k) => hasLoads(rest, start, lapEnd)
+    ? Math.ceil(T * weightBetween(start, addDays(today, k), rest) / Math.max(0.01, weightBetween(start, lapEnd, rest)) - 1e-9)
+    : Math.max(1, Math.ceil(T / Math.max(1, lapDays))) * (idx + k);
+  // 맞춘 진도(credit) 가운데 지난 날 몫을 채우고 남는 것은 바퀴 첫날 전에 한 것 → 오늘 몫을 먹지 않게 일정에서 뺌.
+  // (예: 바퀴 첫날이 오늘인데 어제 한 87단어를 맞추면, 오늘 몫이 0이 되던 것을 남은 433단어를 남은 날에 나눈 몫으로. 2026-11-29 사용자 신고)
+  const credTotal = creditIds + creditN;
+  const excess = credTotal ? credTotal - Math.max(0, Math.min(credTotal, planUpto(total, 0) - (doneBefore - credTotal))) : 0;
+  const T = total - excess, D = doneBefore - excess;
+  const size = Math.max(1, Math.ceil(T / Math.max(1, lapDays)));
   const base = { phase: 'final', days, lap, lap1Days: L1, lap2Start, lapDays, start, idx, size, total, done, n, end, creditIds, creditN };
   const out = chunk => {
     const items = [], seen = new Set(), list = [], inList = new Set();
@@ -1062,15 +1072,10 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
     return { ...base, items, words: list, left: left.length };
   };
   if (isRestDay(today, rest)) return { ...out([]), rest: true };
-  // 오늘까지 해 둘 몫. 날마다 공부량을 정했으면(가볍게·몰아서) 그 무게대로: 이번 바퀴 무게 합 중 오늘까지의 무게만큼
-  const lapEnd = lap === 1 && lap2Start ? lap2Start : end;
-  // 오늘부터 이 바퀴 끝까지 개수를 딱 정한 날이 있으면: 남은 단어를 오늘부터 나눠(정한 날은 그 개수) 오늘 몫만.
+  // 오늘까지 해 둘 몫. 오늘부터 이 바퀴 끝까지 개수를 딱 정한 날이 있으면: 남은 단어를 오늘부터 나눠(정한 날은 그 개수) 오늘 몫만.
   // (정한 날은 밀린 몫을 떠안지 않고 정한 개수 그대로, 밀린 건 정하지 않은 날이 나눠 맡음)
-  const upto = hasPins(rest, today, lapEnd) ? doneBefore + (splitDays(today, lapEnd, total - doneBefore, rest, lap === 1 ? 2 : 1).m.get(today) || 0)
-    : hasLoads(rest, start, lapEnd)
-    ? Math.ceil(total * weightBetween(start, addDays(today, 1), rest) / Math.max(0.01, weightBetween(start, lapEnd, rest)) - 1e-9)
-    : size * (idx + 1);
-  const quota = Math.max(0, Math.min(total, upto) - doneBefore);
+  const upto = hasPins(rest, today, lapEnd) ? D + (splitDays(today, lapEnd, T - D, rest, lap === 1 ? 2 : 1).m.get(today) || 0) : planUpto(T, 1);
+  const quota = Math.max(0, Math.min(T, upto) - D);
   return out(left.slice(0, quota));
 }
 

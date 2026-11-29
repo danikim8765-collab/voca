@@ -1310,6 +1310,11 @@ test('총정리 진도 맞추기(credit): 기록이 날아간 만큼 개수로, 
   assert.ok(!c.words.some(w => w.id === '26|c5'));
   // 바퀴 첫날이 다르면(일정이 바뀜) 안 씀
   assert.equal(pick({ start: '2026-11-30', n: 3 }).done, 0);
+  // 바퀴 첫날이 오늘인데 어제 한 걸 맞추면(첫날 전에 한 것) 오늘 몫을 먹지 않음: 12단어 4일, 첫날에 3단어를 맞춤 → 남은 9단어를 4일에 = 오늘 3
+  const first = pickBothSweep(words, words, { e: {}, w: {} }, { ...opt, today: '2026-12-01', credit: { start: '2026-12-01', n: 3 } });
+  assert.deepEqual([first.done, first.words.length], [3, 3]);
+  const first2 = pickBothSweep(words, words, { e: {}, w: {} }, { ...opt, today: '2026-12-01', credit: { start: '2026-12-01', n: 8 } });
+  assert.deepEqual([first2.done, first2.words.length], [8, 1]); // 남은 4단어를 4일에
   // 오늘 이미 두 모드를 다 푼 단어는 두 번 세지 않음
   const T = Date.UTC(2026, 11, 2, 3);
   const seen = { st: 1, c: 1, w: 0, due: '2026-12-03', s: T };
