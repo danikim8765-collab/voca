@@ -454,6 +454,14 @@ export const withLoads = (rest, loads) => {
   if (loads && Object.keys(loads).length) r.loads = loads;
   return r;
 };
+// 단어책 새 단어를 쉬는 날(주 단어장이 내 단어장인 날, pause = ['YYYY-MM-DD', …])을 쉬는 날로 더한 rest. 새 단어 나누기에만 씀
+// (총정리는 주 단어장과 상관없이 범위 전체를 훑어서 총정리 몫에는 안 씀)
+export const withPause = (rest, pause) => {
+  if (!pause || !pause.length) return rest;
+  const r = cleanRest(rest), L = { ...(r.loads || {}) };
+  for (const d of pause) L[d] = 0;
+  return withLoads(r, L);
+};
 // 그날 개수를 딱 정했으면 그 개수, 아니면 null
 export const pinOf = (day, rest) => { const v = rest && rest.loads && rest.loads[day]; return isPin(v) ? v.n : null; };
 // 공부량 이름 (개수를 정한 날은 '125'처럼 숫자만. 단위는 그날 할 것에 따라 부르는 곳에서)
@@ -723,6 +731,28 @@ export const byRisk = (today, st) => (a, b) => {
   return dueRisk(y, today) - dueRisk(x, today) || x.due.localeCompare(y.due) || x.st - y.st;
 };
 
+// 밀린 복습 나누기 (주 단어장을 바꿨을 때 새 주 단어장에 쌓여 있던 것): 복습일이 된 단어를 까먹었을 가능성이 큰 것부터
+// 오늘 · 다음 공부하는 날 … days일에 고르게 나눔. 시험이 가까우면 시험 전날까지만. 쉬는 요일은 건너뜀
+// → { 단어 id: 새 복습일 } (오늘 몫은 그대로라 빠짐). 학생이 고른 날 수로 (app.js askBacklog)
+export const SPREAD_MIN = 30; // 이만큼 넘게 밀렸을 때만 나눌지 물어봄
+export function dueBacklog(words, stats, today = dateStr()) {
+  const st = id => normalizeStat(stats[id]);
+  return words.filter(w => isDue(st(w.id), today)).sort(byRisk(today, st));
+}
+export function spreadBacklog(words, stats, { today = dateStr(), days = 7, exam = '', rest = [] } = {}) {
+  rest = cleanRest(rest);
+  const list = dueBacklog(words, stats, today);
+  let d = Math.max(1, Math.round(days) || 1);
+  if (exam && exam > today) d = Math.min(d, Math.max(1, studyDays(today, exam, rest)));
+  const out = {};
+  if (d <= 1) return out;
+  list.forEach((w, i) => {
+    const k = Math.floor((i * d) / list.length);
+    if (k > 0) out[w.id] = nthStudyDay(today, isRestDay(today, rest) ? k - 1 : k, rest);
+  });
+  return out;
+}
+
 // 새 단어 하나가 하루 복습 몇 개쯤으로 돌아오는지 (1·3·7·14일 + 틀린 것 다시 + 암기 완료 뒤 늘어나는 간격으로 모의 실험해 보면 4.8쯤)
 export const REVIEW_PER_NEW = 5;
 
@@ -815,27 +845,39 @@ export function buildPlan(allWords, rangeWords, stats, { today = dateStr(), newP
  */
 export const NEW_COST = 4;   // 새 단어 하나를 배우는 품 (문제 몇 개쯤)
 export const SWEEP_COST = 2; // 총정리에서 단어 하나를 훑는 품 (단어 문제 + 예문 문제)
-export function coachPlan({ today = dateStr(), exam, total = 0, remaining = 0, review = 0, rest = [], fix = 0, tail = '' } = {}) {
+export function coachPlan({ today = dateStr(), exam, total = 0, remaining = 0, review = 0, rest = [], fix = 0, tail = '', pause = [] } = {}) {
   if (!exam || exam <= today) return null;
   rest = cleanRest(rest);
   const days = daysBetween(today, exam); // 오늘부터 시험 전날까지
   const study = (a, b) => studyDays(a, b, rest);
+  // 새 단어는 단어책을 쉬는 날(pause: 주 단어장이 내 단어장인 날)을 빼고 나눔. 총정리 날 수·몫은 그대로(rest)
+  const P = (pause || []).filter(d => d >= today && d < exam);
+  const lr = withPause(rest, P);
+  const studyL = (a, b) => studyDays(a, b, lr);
   const left = Math.max(0, Math.min(total, remaining));
   if (!left) return { goal: today, perDay: 0, learnDays: 0, reviewDays: days, days, finalPerDay: Math.ceil(total / lapOneDays(Math.max(1, study(today, exam)))), load: 'ok', auto: days };
   const minReview = days >= 6 ? 2 : days >= 2 ? 1 : 0;
-  let reviewDays = Math.min(days - 1, Math.max(minReview, Math.round(days * SWEEP_COST * total / (SWEEP_COST * total + NEW_COST * left))));
+  // 시험 전날까지 단어책을 하루도 못 배우면(그때까지 주 단어장이 내 단어장): 새 단어는 못 끝냄(short). 총정리는 주 단어장과 상관없이 평소 길이로
+  if (!studyL(today, exam)) {
+    const rd = Math.min(days - 1, Math.max(minReview, Math.round(days * SWEEP_COST * total / (SWEEP_COST * total + NEW_COST * left))));
+    const goal = addDays(today, days - rd);
+    return { goal, perDay: 0, learnDays: days - rd, reviewDays: rd, days, finalPerDay: rd ? Math.ceil(total / lapOneDays(Math.max(1, study(goal, exam)))) : 0, load: 'ok', auto: rd, paused: true, short: left };
+  }
+  // 배우는 날 · 총정리 날 비율은 단어책을 쉬는 날을 뺀 날로 셈 (쉬는 날은 배우는 쪽에 그대로 얹힘)
+  const eff = Math.max(1, days - P.length);
+  let reviewDays = Math.min(days - 1, Math.max(minReview, Math.round(eff * SWEEP_COST * total / (SWEEP_COST * total + NEW_COST * left))));
   let learnDays = days - reviewDays;
-  let perDay = Math.ceil(left / Math.max(1, study(today, addDays(today, learnDays))));
+  let perDay = Math.ceil(left / Math.max(1, studyL(today, addDays(today, learnDays))));
   if (perDay < 10) {
     perDay = Math.min(10, left);
-    learnDays = Math.min(days, calendarFor(today, Math.ceil(left / perDay), rest));
+    learnDays = Math.min(days, calendarFor(today, Math.ceil(left / perDay), lr));
     reviewDays = days - learnDays;
   }
   const auto = reviewDays;
   const loadOf = n => (n <= 40 ? 'ok' : n <= 80 ? 'busy' : 'heavy');
   fix = Math.round(Number(fix)) || 0;
   if (fix > 0) {
-    const all = study(today, exam);                   // 시험 전날까지 공부하는 날
+    const all = studyL(today, exam);                  // 시험 전날까지 단어책을 배울 수 있는 날
     const full = Math.floor(left / fix);
     const over = full ? left % fix : 0;               // 하루 몫을 다 채우고 남는 단어 (하루치도 안 되면 그날 다 봄)
     const last = over > 0 && tail === 'last';
@@ -845,7 +887,7 @@ export function coachPlan({ today = dateStr(), exam, total = 0, remaining = 0, r
     if (studyN > all) { // 그 개수로는 모자람: 시험 전날까지 고르게
       return { goal: exam, perDay: minPerDay, learnDays: days, reviewDays: 0, days, finalPerDay: 0, load: loadOf(minPerDay), auto, ...extra, fits: false, lastDay: minPerDay, todayNew: minPerDay };
     }
-    learnDays = calendarFor(today, studyN, rest);
+    learnDays = calendarFor(today, studyN, lr);
     reviewDays = days - learnDays;
     const goal = addDays(today, learnDays);
     const lastDay = studyN === 1 ? left : last ? fix + over : over || fix;
@@ -860,9 +902,9 @@ export function coachPlan({ today = dateStr(), exam, total = 0, remaining = 0, r
     learnDays = days - reviewDays;
   }
   // 배우는 기간에 공부하는 날이 하루도 없으면(쉬는 날만 남음) 공부하는 날이 생길 때까지 늘림
-  while (learnDays < days && !study(today, addDays(today, learnDays))) { learnDays++; reviewDays--; }
+  while (learnDays < days && !studyL(today, addDays(today, learnDays))) { learnDays++; reviewDays--; }
   const goal = addDays(today, learnDays);
-  perDay = Math.ceil(left / Math.max(1, study(today, goal)));
+  perDay = Math.ceil(left / Math.max(1, studyL(today, goal)));
   return {
     goal, perDay, learnDays, reviewDays, days,
     finalPerDay: reviewDays ? Math.ceil(total / lapOneDays(Math.max(1, study(goal, exam)))) : 0,
@@ -881,6 +923,9 @@ export function coachPlan({ today = dateStr(), exam, total = 0, remaining = 0, r
  */
 export function dayForecast(o) {
   const { today, exam = '', goal = '', rest = [], coach = false, fix = 0, perDay = 0, total = 0, lap1 = 0, weak = 0 } = o;
+  // 단어책을 쉬는 날(주 단어장이 내 단어장인 날): 배우는 날 중이면 'pause'(새 단어 0), 새 단어는 나머지 날에 나눔. 총정리 중엔 상관없음
+  const pause = new Set(o.pause || []);
+  const lr = withPause(rest, [...pause]);
   // 총정리 끝(end 전날까지). 그 뒤 시험 전날까지는 감 유지 (pickBothSweep와 같게)
   const end = goal && exam && o.end && o.end > goal && o.end < exam ? o.end : exam;
   const until = o.until || (exam ? addDays(exam, 1) : addDays(today, 14));
@@ -906,15 +951,16 @@ export function dayForecast(o) {
     if (exam && d === exam) { out.push({ day: d, kind: 'exam', w, words: 0, problems: 0 }); continue; }
     if (exam && d > exam) { out.push({ day: d, kind: 'after', w, words: 0, problems: 0 }); continue; }
     if (!w) { out.push({ day: d, kind: 'rest', w, words: 0, problems: 0 }); continue; }
+    if (d < learnEnd && pause.has(d)) { out.push({ day: d, kind: 'pause', w, words: 0, problems: 0 }); continue; }
     const pin = pinOf(d, rest);
     if (d < learnEnd) {
       let n = 0;
       if (pin != null) n = Math.min(left, pin);
       else if (coach && fix) n = Math.min(fix, left);
       else if (coach) {
-        // 남은 새 단어에서 뒤에 개수를 정한 날 몫을 빼고, 정하지 않은 날의 무게로 나눈 오늘 몫 (coachDaily와 같은 셈)
-        const free = Math.max(0, left - Math.min(left, pinSum(addDays(d, 1), learnEnd, rest)));
-        n = Math.min(left, Math.ceil(free * w / Math.max(0.01, freeWeightBetween(d, learnEnd, rest)) - 1e-9));
+        // 남은 새 단어에서 뒤에 개수를 정한 날 몫을 빼고, 정하지 않은 날의 무게로 나눈 오늘 몫 (coachDaily와 같은 셈, 단어책을 쉬는 날은 빼고)
+        const free = Math.max(0, left - Math.min(left, pinSum(addDays(d, 1), learnEnd, lr)));
+        n = Math.min(left, Math.ceil(free * w / Math.max(0.01, freeWeightBetween(d, learnEnd, lr)) - 1e-9));
       } else n = Math.min(left, Math.round(perDay * w));
       left -= n;
       out.push({ day: d, kind: 'learn', w, words: n, problems: n * NEW_COST, ...(pin != null ? { pin } : {}) });

@@ -915,3 +915,17 @@ test('코치 안: 주 단어장 이름과 다른 단어장 복습 간격', async
   assert.equal(cleanOption({ ...base, main: '', restX: 0 }, '2026-12-01'), null);
   assert.equal(cleanOption({ ...base, restX: 1.25 }, '2026-12-01').restX, 1.25);
 });
+
+test('코치 안의 주 단어장 기간: mainFrom · mainUntil (주·요일 표시도 날짜로, main이 있을 때만)', async () => {
+  const { cleanOption } = await import('../js/ai.js');
+  const today = '2026-11-29'; // 일요일
+  const a = cleanOption({ label: '내신 집중', main: '내신', mainFrom: '', mainUntil: '2026-12-18' }, today);
+  assert.deepEqual([a.main, a.mainFrom, a.mainUntil], ['내신', '', '2026-12-18']);
+  const b = cleanOption({ label: '책으로', main: '능률보카', mainFrom: '다음 주 월', mainUntil: '' }, today);
+  assert.equal(b.mainFrom, '2026-11-30'); // 일요일에 '다음 주 월'은 내일 (주는 월요일부터)
+  // 지난 날 · 거꾸로 된 기간 · main 없는 기간은 버림
+  const c = cleanOption({ label: 'x', main: '내신', mainFrom: '2026-12-10', mainUntil: '2026-12-05' }, today);
+  assert.deepEqual([c.mainFrom, c.mainUntil], ['2026-12-10', '']);
+  assert.equal(cleanOption({ label: 'x', main: '', mainFrom: '2026-12-10' }, today), null);
+  assert.equal(cleanOption({ label: 'x', main: '내신', mainFrom: '2026-11-20' }, today).mainFrom, '');
+});
