@@ -2938,9 +2938,8 @@ function renderPlan() {
       box.appendChild(split);
       $('#btn-review').textContent = isDueStage ? (shown ? '복습 시작' : '오늘 복습 완료 ✓') : keep ? (shown ? '감 유지 시작' : '오늘 감 유지 완료 ✓') : shown ? '총정리 시작' : '오늘 총정리 몫 완료 ✓';
       const sp = sweepPick();
-      note = isDueStage ? `오늘 몫은 끝났어요 👏 복습일 된 문제는 하고 싶으면 해요. 위 '더 하기'도 열렸어요.`
-        : sp && sp.rest ? `오늘은 쉬는 날이라 ${keep ? '약한 단어' : '총정리'} 몫이 없어요. 복습일 된 문제만 있어요.`
-          : sp ? sweepNote(sp) : '';
+      // 카드는 단순하게: 맨 아래 설명 글은 쉬는 날일 때만 (몫 나누기 설명은 총정리 계획 카드에 있음. 2026-11-29 사용자와 정함)
+      note = !isDueStage && sp && sp.rest ? `오늘은 쉬는 날이라 ${keep ? '약한 단어' : '총정리'} 몫이 없어요. 복습일 된 문제만 있어요.` : '';
     } else {
       const dueIn = rv.left.filter(k => isDue(statsOf(itemOf(k).m)[itemOf(k).id], dateStr())).length;
       fill($('#review-info'), [[shown, '복습', editReviewToday], [dueIn, '복습일 된 단어']]);
@@ -2992,17 +2991,6 @@ function sweepCheer() {
     : inKeep() ? `시험까지 ${L}일. 날마다 조금씩만 보면 감이 이어져요.`
     : L <= 3 ? `시험까지 ${L}일. 마지막 바퀴는 약한 단어가 시험에 가까이 나와요.`
       : `시험까지 ${L}일 남았어요.`;
-}
-function sweepNote(sp) {
-  const L = examLeft();
-  if (sp.keep) return `시험 주간이에요. 범위는 다 훑었으니 복습일 된 문제와 약한 단어 ${sp.size}개만 가볍게 봐요 · 시험까지 ${L}일`;
-  const head = L <= 1 ? '내일이 시험! 마지막 날이에요 · ' : L <= 3 ? '이제 정말 얼마 안 남았어요 · ' : '';
-  const until = sweepUntil(), tail = until < settings.exam ? ` · ${fmtDay(until)}부터 시험 주간은 감 유지만` : '';
-  if (sp.lap === 2) return `${head}2바퀴째: 약한 단어 ${sp.total}개를 약한 쪽 문제로 한 번 더 (하루 ${sp.size}단어쯤)${tail}`;
-  const per = `하루 ${sp.size}단어 × 단어·예문 두 문제`;
-  return head + (sp.lap2Start
-    ? `${fmtDay(addDays(sp.lap2Start, -1))}까지 범위 ${sp.n}단어를 한 바퀴 · ${per} · 남은 ${sp.days - sp.lap1Days}일은 약한 단어만 한 번 더`
-    : `범위 ${sp.n}단어를 ${tail ? `${fmtDay(addDays(until, -1))}까지` : '시험 전날까지'} ${sp.days}일에 나눠 두 모드로 훑어요 · ${per}`) + tail;
 }
 function renderSweep(on, rv) {
   const card = $('#card-today'), box = $('#sweep-box'), round = $('#sweep-round');
