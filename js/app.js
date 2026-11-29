@@ -12,7 +12,7 @@ import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as a
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel } from './keys.js';
 import { aiGradeMeaning, aiExplainWrong, aiAskWord, aiHint, aiCoachSay, aiCoachResult, aiCoachChat, aiCoachSummary, chatStart, aiCoachError, aiConnect, aiDisconnect, aiEnabled, aiOnline, aiCoachOnline, aiCoachName, aiName, aiSwitch, setAiSwitch, aiHasKey, aiMakeWords, aiWordsReady } from './ai.js';
 import { DATA_FILES, CSV_CACHE_KEY, loadCSVTexts, cachedCSVTexts, sameTexts } from './files.js';
-import { COACH_ART, COACH_COLORS, COACH_NAMES, COACH_BIO, COACH_NEON } from './coach-art.js';
+import { COACH_NAMES, COACH_BIO, COACH_LIST, coachRects } from './coach-art.js';
 import { reportRepo, reportReasons, reportText, issueUrl, pushError, REPORT_FORM, formReady, formRequest, queueReport } from './report.js';
 
 // 앱 버전: PR에선 바꾸지 않음. 정해진 시간 머지(GitHub Actions)가 version.txt와 같이 올림. 다르면 홈 화면 앱이 스스로 새로고침
@@ -357,9 +357,9 @@ const sync = createSync({
   },
   // 고른 코치 캐릭터: 동기화(토큰)를 켰을 때만 다른 기기와 맞춰짐. 안 켰으면 이 기기에만
   coach: {
-    get: () => (COACH_ART[ui.coachChar] ? { char: ui.coachChar, at: ui.coachCharAt || 0 } : null),
+    get: () => (COACH_NAMES[ui.coachChar] ? { char: ui.coachChar, at: ui.coachCharAt || 0 } : null),
     set: c => {
-      if (!COACH_ART[c.char]) return; // 모르는 캐릭터(새 버전에서 고른 것 등)는 그대로 둠
+      if (!COACH_NAMES[c.char]) return; // 모르는 캐릭터(새 버전에서 고른 것 등)는 그대로 둠
       ui.coachChar = c.char;
       ui.coachCharAt = c.at;
       save(UI_KEY, ui);
@@ -1154,38 +1154,24 @@ function setCoach(on) {
   renderHome();
 }
 
-// 코치 캐릭터 (js/coach-art.js의 32×32 픽셀 그림): 고양이·햄스터·부엉이·슬라임 가운데 고름. 기기에 저장(ui.coachChar, 고른 때 ui.coachCharAt), 두 모드가 같이 씀.
+// 코치 캐릭터 (js/coach-art.js의 48×48 도트 그림, 코드로 찍음): 고양이·햄스터·부엉이·슬라임 가운데 고름. 기기에 저장(ui.coachChar, 고른 때 ui.coachCharAt), 두 모드가 같이 씀.
 // 동기화를 켰으면 더 최근에 고른 쪽으로 다른 기기와 맞춰짐(Gist의 voca-marks.json)
 // 기분: normal 기본 · happy 기쁨(정답) · worry 걱정(오답) · sleep 졸림 · cheer 응원
 const COACH_MOOD = { normal: 'idle', happy: 'correct', worry: 'wrong', sleep: 'sleepy', cheer: 'cheer' };
-const coachChar = () => (COACH_ART[ui.coachChar] ? ui.coachChar : 'cat');
+const coachChar = () => (COACH_NAMES[ui.coachChar] ? ui.coachChar : 'cat');
 const coachSvgCache = new Map();
-// 픽셀 그림 한 장 → <rect>들 (같은 색이 이어진 칸은 한 줄로 묶어 그림)
-function pixelRects(rows, colors) {
-  let out = '';
-  rows.forEach((row, y) => {
-    for (let x = 0; x < row.length;) {
-      const c = row[x];
-      let n = 1;
-      while (x + n < row.length && row[x + n] === c) n++;
-      if (c !== '.' && colors[c]) out += `<rect fill="${colors[c]}" x="${x}" y="${y}" width="${n}" height="1"/>`;
-      x += n;
-    }
-  });
-  return out;
-}
 function coachSvg(mood = 'normal', char = coachChar()) {
-  // 네온 테마면 캐릭터마다 빛나는 장신구(고글·헤드폰·망토·날개)를 같이 (js/coach-art.js COACH_NEON)
-  const neon = document.documentElement.dataset.skin === 'neon' && COACH_NEON[char];
+  // 네온 테마면 옷을 입음(고양이 후드·헤드폰 · 햄스터 야구 점퍼·머리띠 · 부엉이 안경·가디건 · 슬라임 속빛·담요).
+  // 빛나는 칸은 n1(모드 주색) · n2(모드 보조색) 클래스라 CSS가 예문·단어 모드 색으로 칠함 (style.css .buddy-svg .n1)
+  const neon = document.documentElement.dataset.skin === 'neon';
   const key = `${char}|${mood}|${neon ? 'neon' : ''}`;
   if (coachSvgCache.has(key)) return coachSvgCache.get(key);
-  const rows = COACH_ART[char][COACH_MOOD[mood]] || COACH_ART[char].idle;
-  // 빛: 장신구를 흐리게 번진 것 위에 또렷한 것을 겹침. 그림 밖으로 번지게 칸을 넉넉히
-  let out = `<svg class="buddy-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"${neon ? ' overflow="visible"' : ''}>`;
-  if (neon) out += '<defs><filter id="coach-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
-  if (neon && neon.back) out += `<g filter="url(#coach-glow)">${pixelRects(neon.back, neon.colors)}</g>`;
-  out += pixelRects(rows, COACH_COLORS);
-  if (neon && neon.front) out += `<g filter="url(#coach-glow)">${pixelRects(neon.front, neon.colors)}</g>`;
+  const r = coachRects(char, COACH_MOOD[mood] || 'idle', neon);
+  let out = '<svg class="buddy-svg" viewBox="0 0 48 48" shape-rendering="crispEdges" aria-hidden="true" overflow="visible">';
+  if (r.glow) out += '<defs><filter id="coach-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+  out += r.base;
+  if (r.glow) out += `<g filter="url(#coach-glow)">${r.glow}</g>`;
+  if (r.blink) out += `<g class="buddy-blink">${r.blink}</g>`; // 평소 표정: 가끔 눈 깜빡임 (style.css)
   out += '</svg>';
   coachSvgCache.set(key, out);
   return out;
@@ -1200,7 +1186,7 @@ function pickCoach({ change = false } = {}) {
   let cur = coachChar();
   const draw = () => {
     box.innerHTML = '';
-    for (const c of Object.keys(COACH_ART)) {
+    for (const c of COACH_LIST) {
       const b = el('button', 'coach-choice' + (c === cur ? ' on' : ''));
       b.type = 'button';
       b.setAttribute('aria-pressed', c === cur);
@@ -1238,7 +1224,7 @@ function setCoachChar(c) {
 }
 // 스위치·'켜기' 버튼: 처음 켤 땐 코치부터 고름 (취소하면 안 켬)
 async function toggleCoach(on) {
-  if (on && !COACH_ART[ui.coachChar]) {
+  if (on && !COACH_NAMES[ui.coachChar]) {
     const c = await pickCoach();
     if (!c) { renderPlan(); if (current === 'settings') renderSrs(); return; } // 스위치를 원래대로
     ui.coachChar = c;
@@ -3583,11 +3569,15 @@ window.addEventListener('resize', () => {
 });
 
 // 컴퓨터: 선지가 창 아래로 넘치면(낮은 창, 긴 예문) 2×2로 줄여서 한 화면에
+// 한 번 2×2로 줄였으면 그 학습이 끝날 때까지 2×2 그대로 (예전엔 문제마다 예문 길이에 따라 한 줄 ↔ 2×2로 오락가락했음, 2026-11-29 사용자 신고)
+let fitSession = null;
 function fitChoices() {
   if (!DESK) return;
   const actions = $('#q-actions');
+  if (!actions.querySelector('.choice')) { actions.classList.remove('fit'); return; }
+  if (fitSession && fitSession === session) { actions.classList.add('fit'); return; }
   actions.classList.remove('fit');
-  if (actions.querySelector('.choice') && actions.getBoundingClientRect().bottom > window.innerHeight - 8) actions.classList.add('fit');
+  if (actions.getBoundingClientRect().bottom > window.innerHeight - 8) { actions.classList.add('fit'); fitSession = session; }
 }
 
 // ---------- 단어 모드: 단어를 보고 뜻 맞히기 ----------
