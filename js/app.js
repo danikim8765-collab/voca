@@ -6510,7 +6510,7 @@ async function runMyAi() {
   }
 }
 async function copyPrompt() {
-  try { await navigator.clipboard.writeText(CLAUDE_PROMPT); toast('부탁 문구를 복사했어요. 노트 사진과 같이 Claude 채팅에 보내요', 3200); }
+  try { await navigator.clipboard.writeText(CLAUDE_PROMPT); toast('부탁 문구를 복사했어요. 지문이나 노트 사진과 같이 Claude 채팅에 보내요', 3200); }
   catch { const t = $('#my-text'); t.value = CLAUDE_PROMPT; t.select(); toast('복사가 안 돼서 입력칸에 넣었어요. 길게 눌러 복사해요', 3200); }
 }
 function checkMyText(text) {
