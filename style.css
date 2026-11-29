@@ -1414,6 +1414,9 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   /* 총정리 홈: 오른쪽(총정리 계획·약한 단어)이 길어서 오늘 카드를 끝까지 늘이면 빈 주황이 너무 길어짐 → 내용만큼, 스크롤해도 따라오게 */
   :root[data-view="sweep"] .home-main > #card-today { align-self: start; position: sticky; top: 24px; }
   #card-today .plan b { font-size: 64px; letter-spacing: -2px; }
+  /* '더 하기'(평소 다 한 뒤 · 총정리 기간의 모드 홈)는 큰 숫자가 없어서, 칸을 꽉 채우면 위가 텅 빔 → 내용만큼만 */
+  .home-main > #card-today[data-stage="extra"] { align-self: start; min-height: 0; }
+  #card-today[data-stage="extra"] > [id^="stage-"]:not([hidden]) { margin-top: 16px; }
   #card-today .today-head .label { font-size: 17px; }
   #card-today.go .today-go { font-size: 18px; }
 }
