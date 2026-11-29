@@ -1022,6 +1022,18 @@ test('코치와 이야기: 형광펜(mark)·내 단어 넣기(add)를 받음 · 
 
 test('분명한 명령인지 (설정·단어장 일은 앱이 바로 함)', async () => {
   const { saysDo } = await import('../js/ai.js');
-  for (const t of ['글자 좀 크게 해 줘', 'fatal 형광펜 쳐 줘', 'ubiquitous 내 단어장에 넣어 줘', '범위 26~30으로', '직접 입력으로 바꿔', '소리 꺼 줘', '네온으로 해줘']) assert.equal(saysDo(t), true, t);
-  for (const t of ['화면이 눈부신데 어떻게 할까?', '글자 크게 해 줄래?', '네온으로 하면 좋을까', 'fatal 뜻이 뭐야', '형광펜 칠할 수 있어?']) assert.equal(saysDo(t), false, t);
+  for (const t of ['글자 좀 크게 해 줘', 'fatal 형광펜 쳐 줘', 'ubiquitous 내 단어장에 넣어 줘', '범위 26~30으로', '직접 입력으로 바꿔', '소리 꺼 줘', '네온으로 해줘', '직접 입력으로 바꾸고 오늘 거 시작하자', '직접 입력으로 할래', '형광펜 칠하자']) assert.equal(saysDo(t), true, t);
+  for (const t of ['화면이 눈부신데 어떻게 할까?', '글자 크게 해 줄래?', '네온으로 하면 좋을까', 'fatal 뜻이 뭐야', '형광펜 칠할 수 있어?', '어떻게 할래', '오늘 뭐 할래?']) assert.equal(saysDo(t), false, t);
+});
+
+test('코치와 이야기: Groq는 보내기 전에 크기를 어림해서 한도를 넘을 것 같으면 기록 → 일정 설명 순으로 뺌', async () => {
+  store.set('voca.ai.v1', JSON.stringify({ key: 'gsk_x', provider: 'groq', model: 'openai/gpt-oss-120b' }));
+  reply = () => json({ choices: [{ message: { content: '{"mood":"normal","text":"좋아요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"","arg":""},"mark":{"on":[],"off":[]},"add":[],"remember":""}' } }] });
+  const big = '가'.repeat(2500);
+  await aiCoachChat({ char: 'cat', facts: '시험까지 4일', calendar: big, controls: '- sweepDone 총정리 이번 바퀴에서 한 단어 수: 10 [10~520]', data: big, message: '총정리 진도가 날아갔어. 40개 했어' });
+  const b = JSON.parse(calls.at(-1).opts.body);
+  const total = b.messages.reduce((n, m) => n + m.content.length, 0);
+  assert.ok(total <= 12000, `${total}자`);
+  assert.doesNotMatch(b.messages[1].content, /<data>|<calendar>/);
+  assert.match(b.messages[1].content, /<controls>/);
 });

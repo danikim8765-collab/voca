@@ -666,7 +666,7 @@ const APP_GUIDE = `
 - 두 모드: 빈칸 암기(예문 모드)와 단어 암기(단어 모드). 진도·하루 일정은 따로, 시험일·쉬는 요일은 같이.
 - 화면: 홈 / 학습 계획(학습 범위·문제 방식·하루 새 단어 수·목표일·시험일·단어 코치) / 단어장(전체·오답·미학습·암기 완료·형광펜, DAY별 학습, 유반의어 테스트) / 설정(문제 풀기·단축키·복습·발음·AI·화면·동기화·백업).
 - 내 일정표: 홈 맨 위 달력 단추(코치 화면 위에도). 시험까지 날마다 할 양을 새 단어·총정리·시험 주간 색으로 보고, 날을 눌러 공부량·개수를 바꿔요.
-- 총정리 진도 맞추기: 총정리 홈의 '총정리 계획' 카드 아래 '진도 맞추기'. 기록이 날아갔거나(기기를 바꿈·오류) 일정이 바뀌어 이미 한 총정리가 안 쳐졌을 때, 기록에서 찾거나 '이번 바퀴에서 한 단어 N개'로 맞춰요. 학생이 총정리 한 게 날아갔다고 하면 이걸 알려 줘요. 일정 안(options)으로는 진도를 못 바꿔요.`;
+- 총정리 진도 맞추기: 총정리 홈의 '총정리 계획' 카드 아래 '진도 맞추기'. 기록이 날아갔거나(기기를 바꿈·오류) 일정이 바뀌어 이미 한 총정리가 안 쳐졌을 때, 기록에서 찾거나 '이번 바퀴에서 한 단어 N개'로 맞춰요. 학생이 총정리 한 게 날아갔다고 하면 이번 바퀴에서 모두 몇 단어 했는지 물어서 <controls>의 sweepDone을 그 수로 바꿔요(코치가 맞춤, 되돌리기 있음). 날짜로 찾고 싶으면 이 화면을 알려 줘요. 일정 안(options)으로는 진도를 못 바꿔요.`;
 
 const SAY_FORMAT = '{"mood": "normal"|"happy"|"worry"|"sleep"|"cheer", "text": "…"}';
 const coachSystem = (char, format = SAY_FORMAT) => `영단어 시험을 준비하는 학생의 단어 앱 속 코치예요. ${COACH_PERSONA[char] || COACH_PERSONA.cat}
@@ -795,7 +795,8 @@ const CHAT_CTRL = `설정·학습 계획 (학생이 설정이나 학습 계획 �
   예) "글자 좀 크게" → size l / "네온으로" → skin neon / "범위 DAY 20부터 35까지" → range "20-35" / "직접 입력으로 할래" → kind type / "소리 꺼 줘" → sound off
 - 무엇을 어떤 값으로 할지 분명하면("~해 줘", "~로 바꿔", "~할래", 여러 개를 한 번에 시켜도) act "apply"예요. 앱이 바로 바꾸고 '되돌리기'를 보여 줘요(일정과 같은 규칙). 학생이 어느 쪽인지 정하지 않았거나 코치가 권하는 거면 act ""이고, 앱이 [이렇게 할게요] 카드를 보여 줘요.
   일정 안(options)과 set을 같이 낼 때 act는 둘 다에 적용돼요. 둘 중 하나라도 상의할 거면 act "".
-- 학생이 말한 것만 넣어요. 지금 값과 같은 건 넣지 마요. <controls>에 없는 건 지어내지 마요.
+- 학생이 말한 것만 넣어요. 지금 값과 같은 건 넣지 마요. <controls>에 없는 건 지어내지 마요. <controls>에 없어서 못 바꾸는 거면 지금은 바꿀 수 없다고 말해요(예: 총정리 기간이 아니면 sweepDone이 없어요).
+- set·mark·add·options를 하나도 내지 않았으면 "바꿨어요", "맞췄어요", "넣었어요"라고 하지 마요. 실제로 바꾸는 건 앱이에요.
 - 학생이 불편함을 말하면("눈부셔", "글씨가 안 보여") 코치가 알맞은 설정을 골라 set에 넣고 act ""로 권해요. 설정 화면을 열어 주는 go settings는 <controls>에 없는 걸 할 때만 써요.
 - text에선 키·값(size, theme, l, dark) 말고 화면 이름으로 말해요(예: 글자 크기 '크게', 밝기 '어둡게'). 바꿨다고 쓸 땐 무엇을 무엇으로 바꿨는지만 짧게. act가 ""이면 "바꿨어요" 대신 "카드에서 눌러 주세요"처럼.
 - 시험일·목표일·쉬는 요일·하루 개수·날짜별 공부량·주 단어장은 set이 아니라 위의 일정 안(options)으로 바꿔요.
@@ -930,6 +931,7 @@ const CHAT_GSCHEMA = {
   required: ['mood', 'text', 'act', 'options', 'quiz', 'set', 'go', 'mark', 'add', 'remember'],
 };
 const WEEK = '일월화수목금토';
+const GROQ_CHARS = 12000; // Groq 무료 한도(한 번에 8,000토큰) 안에 들 만한 글자 수 (한글이 섞이면 대략 1.6자에 1토큰)
 const CHAT_MAX = 4000; // 코치 말 한 번의 길이 (넘으면 자름)
 
 // 앞선 이야기에서 어디부터 넘길지. history: [{ who: 'me'|'coach'|'app', text, day?: 'YYYY-MM-DD', t? }] (app = 앱이 계산해 보여 준 카드)
@@ -1035,7 +1037,7 @@ function looseChat(raw) {
  * 반환 { mood, text, plan: { rest?, perDay?, review?, today? } | null, remember: 글자 } 또는 null(실패, aiCoachError()로 까닭)
  */
 // Groq에 보낼 지시문 고르기 (무료 한도): 설정·화면을 바꾸거나 열거나 지금 무얼 시작하자는 말인 듯할 때
-export const NEEDS_CTRL = /설정|넣어|추가해|저장해|칠해|지워|켜|꺼|끄|크게|작게|키워|줄여|테마|네온|오리지널|밝게|밝기|어둡|다크|글자|글꼴|폰트|소리|효과음|진동|발음|억양|속도|범위|DAY|데이|방식|4지|사지|객관식|주관식|직접 ?입력|키보드|해석|채점|엄격|느슨|선지|보기|배치|반응|다시 나|복습 ?주기|미리 ?보기|홈에|화면|열어|보여 ?줘|시작|풀래|풀자|추가 ?(학습|복습)|단어장|오답|형광펜|일정표|계정|동기화|사용법|둘러|신고|초기화|백업/i;
+export const NEEDS_CTRL = /설정|날아|진도|안 ?쳐|넣어|추가해|저장해|칠해|지워|켜|꺼|끄|크게|작게|키워|줄여|테마|네온|오리지널|밝게|밝기|어둡|다크|글자|글꼴|폰트|소리|효과음|진동|발음|억양|속도|범위|DAY|데이|방식|4지|사지|객관식|주관식|직접 ?입력|키보드|해석|채점|엄격|느슨|선지|보기|배치|반응|다시 나|복습 ?주기|미리 ?보기|홈에|화면|열어|보여 ?줘|시작|풀래|풀자|추가 ?(학습|복습)|단어장|오답|형광펜|일정표|계정|동기화|사용법|둘러|신고|초기화|백업/i;
 // 일정 얘기인 듯할 때 (설정 얘기와 같이 나오면 일정 설명도 넣음)
 export const NEEDS_PLAN = /일정|계획|시험|총정리|감 ?유지|목표|쉬|쉴|휴식|가볍|라이트|몰아|조금만|개씩|하루에|오늘은|내일|모레|어제|그제|[월화수목금토일]요일|주말|다음 ?주|이번 ?주|바빠|바쁘|여행|아파|학원|못 ?해|못 ?할|짜 ?줘|주 ?단어장|간격|분량|몇 ?개|며칠|언제|끝나|D-?\d/i;
 export const NEEDS_DATA = /진도|기록|정답|설정|일정|계획|선택지|복습|DAY|데이|언제|며칠|몇|형광|어제|오늘|이번 ?주|틀린|틀렸|배운|배웠|외운|외웠|남은|남았|밀린|밀렸|얼마|많이|모드|방식|동기화|버전|주기|암기 완료|다시 볼/i;
@@ -1045,22 +1047,26 @@ export async function aiCoachChat({ char, facts, calendar = '', controls = '', d
   const prev = chatFirst ? history.findIndex(h => itemKey(h) === chatFirst) : -1;
   const from = chatFrom(history, { ...chatWindow(coachConf().provider), prev });
   // Groq 무료 등급은 분당 8,000토큰이라, 자세한 기록(<data>)은 기록·진도·일정·설정을 묻는 듯할 때만 (다른 곳은 늘)
-  const withData = data && (coachConf().provider !== 'groq' || NEEDS_DATA.test(message));
+  let withData = !!data && (coachConf().provider !== 'groq' || NEEDS_DATA.test(message));
   // Groq 무료 등급은 한 번에 8,000토큰이라 지시문도 나눠 보냄: 설정·화면 얘기인 듯하면 설정 설명과 설정 표(<controls>),
   // 그게 아니거나 일정 얘기도 있는 듯하면 일정 설명과 달력. 다른 곳(Claude·Gemini)은 늘 다 넣음
   const groq = coachConf().provider === 'groq';
-  const ctrlTalk = !groq || NEEDS_CTRL.test(message), planTalk = !groq || !ctrlTalk || NEEDS_PLAN.test(message);
+  const ctrlTalk = !groq || NEEDS_CTRL.test(message);
+  let planTalk = !groq || !ctrlTalk || NEEDS_PLAN.test(message);
   const withCtrl = !!controls && ctrlTalk;
-  if (!planTalk) calendar = '';
   chatFirst = from < history.length ? itemKey(history[from]) : null;
   const lines = chatLines(history.slice(from));
+  // Groq 무료 등급은 분당 토큰이 적어서 최근 학습 기록도 최근 쪽 1,200자까지만
+  if (recent && groq && recent.length > 1200) recent = recent.slice(recent.indexOf('\n', recent.length - 1200) + 1);
   // 조각으로 나눠 둠: 상황·기억 → 앞선 이야기 한 줄씩 → 방금 한 말. 이어 붙이면 한 덩어리 글과 같음.
   // Claude는 방금 한 말 앞까지 캐시해 두고, 다음 번엔 거기까지를 캐시에서 읽음 (Gemini·Groq는 같은 앞부분을 알아서 캐시)
+  const build = () => {
+  const cal = planTalk ? calendar : '';
   const parts = [
     { text: `<facts>
 ${facts}
 </facts>
-${calendar ? `<calendar>\n${calendar}\n</calendar>\n` : ''}${withCtrl ? `<controls>\n${controls}\n</controls>\n` : ''}${withData ? `<data>\n${data}\n</data>\n` : ''}<weak>
+${cal ? `<calendar>\n${cal}\n</calendar>\n` : ''}${withCtrl ? `<controls>\n${controls}\n</controls>\n` : ''}${withData ? `<data>\n${data}\n</data>\n` : ''}<weak>
 ${weak || '(아직 틀린 단어 기록이 없음)'}
 </weak>
 <memory>
@@ -1071,12 +1077,24 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
   ];
   parts[parts.length - 1].cache = true;
   // 학생 말에 나온 단어 자료와 최근 학습 기록은 말마다 달라서 캐시할 앞부분 뒤에 둠
-  // Groq 무료 등급은 분당 토큰이 적어서 최근 학습 기록도 최근 쪽 1,200자까지만
-  if (recent && coachConf().provider === 'groq' && recent.length > 1200) recent = recent.slice(recent.indexOf('\n', recent.length - 1200) + 1);
   parts.push({ text: `${recent ? `<recent>\n${recent}\n</recent>\n` : ''}${lookup ? `<lookup>\n${lookup}\n</lookup>\n` : ''}${day ? `(지금: ${day})\n` : ''}학생이 방금 한 말:
 <message>${safeAnswer(message)}</message>` });
+  return { parts, system: chatSystem(char, { plan: planTalk, ctrl: ctrlTalk }) };
+  };
+  let req = build();
+  // Groq는 한 번에 8,000토큰(한글 섞인 글로 대략 12,000자)을 넘으면 거절(413)하니, 보내기 전에 어림해서
+  // 넘을 것 같으면 덜 필요한 것부터 뺌: 자세한 기록(<data>) → (설정 얘기일 때) 일정 설명과 달력
+  const size = r => r.system.length + r.parts.reduce((n, p) => n + p.text.length, 0);
+  while (groq && size(req) > GROQ_CHARS) {
+    if (withData) withData = false;
+    else if (ctrlTalk && planTalk) planTalk = false;
+    else break;
+    req = build();
+  }
+  const { parts } = req;
+  if (!planTalk) calendar = ''; // 아래에서 숫자를 맞춰 볼 때도 넘긴 것만
   const raw = await askCoach({
-    system: chatSystem(char, { plan: planTalk, ctrl: ctrlTalk }), json: true, schema: CHAT_SCHEMA, gschema: CHAT_GSCHEMA, timeout: 90000, chat: true,
+    system: req.system, json: true, schema: CHAT_SCHEMA, gschema: CHAT_GSCHEMA, timeout: 90000, chat: true,
     // Claude면 충분히 생각하고 답함(effort high, low는 앱 자료를 빠뜨리거나 엉뚱하게 답함). Gemini·Groq는 이 값을 안 씀
     // 긴 설명이 잘리면(cut) 다른 모델로 처음부터 다시 물어 두 번 값을 내니, 답 길이 한도는 넉넉히 (생각한 토큰도 여기에 들어감)
     effort: 'high', maxTokens: 16000, parts, user: parts.map(p => p.text).join(''),
@@ -1218,7 +1236,7 @@ export function cleanGo(g) {
 export function saysDo(msg) {
   const t = String(msg || '').trim();
   if (/\?|어떻게|어떡|할까|될까|좋을까|좋아\?|괜찮을까|뭐가|줄래|줄 수|수 있어/.test(t)) return false;
-  return /(해|쳐|넣어|바꿔|지워|켜|꺼|칠해|빼|돌려|줄여|키워|올려|내려|열어|보여)\s*줘|해줘|(으로|로)\s*(해|바꿔|돼)|(으로|로)$|바꿔$|켜$|꺼$/.test(t);
+  return /(해|쳐|넣어|바꿔|지워|켜|꺼|칠해|빼|돌려|줄여|키워|올려|내려|열어|보여)\s*줘|해줘|(으로|로)\s*(해|바꿔|돼|바꾸고|하고|할래)|(으로|로)$|바꿔$|켜$|꺼$|바꾸고\s|(하|바꾸|켜|끄|넣|칠하)자$|할래$/.test(t);
 }
 // 형광펜: 칠할·지울 영단어 (영어 글자가 있는 것만, 겹치면 한 번, 30개까지). 둘 다 비면 null
 const wordList = a => [...new Set((Array.isArray(a) ? a : []).map(x => clean(x).replace(/\s+/g, ' ').slice(0, 40)).filter(x => /[A-Za-z]/.test(x)))].slice(0, 30);

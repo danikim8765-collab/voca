@@ -1790,6 +1790,7 @@ function pickSchedule() {
 // 실제로 바뀌는 건 카드의 '이렇게 할게요'를 눌렀을 때
 // 코치는 예문·단어 모드가 하나: 이야기와 기억도 같이 씀. 예전 단어 모드 기록(voca.word.coach.chat.v1)은 처음 열 때 합침
 const CHAT_KEY = 'voca.coach.chat.v1'; // { items: [{ who: 'me'|'coach'|'app'|'note', text, t, mood?, err? }], notes: [{ text, t }] }
+const OFFER_KEY = P + 'coach.offer.v1'; // 학습이 끝나고 코치가 먼저 낼 제안 { t, ids: 틀린 단어, label } (모드마다, 이 기기만)
 const OLD_WORD_CHAT = 'voca.word.coach.chat.v1';
 const CHAT_KEEP = 200, NOTE_KEEP = 30;
 const MODE_NAME = WORD ? '단어 모드' : '예문 모드';
@@ -2377,6 +2378,10 @@ const CTRL = [
   segCtl('sweepW', '#seg-sweep-w', '총정리 단어 → 뜻 문제', () => sweepKind('w')),
   segCtl('sweepE', '#seg-sweep-e', '총정리 예문 빈칸 문제', () => sweepKind('e')),
   segCtl('sweepStrict', '#seg-sweep-strict', '총정리 단어 채점', sweepStrict),
+  // 총정리 진도 맞추기의 '개수로 맞추기' (기록이 날아갔을 때). 총정리 기간에만, 실제로 푼 기록보다 줄일 수 없음
+  { k: 'sweepDone', name: '총정리 이번 바퀴에서 한 단어 수', note: '기록이 날아가 한 게 안 쳐졌을 때 맞춤. 단어마다의 기록은 그대로', kind: 'num', step: 1,
+    min: () => { const sp = sweepPick(), c0 = sweepCredit(), ids = c0 && c0.start === sp.start ? c0.ids : []; return sweepPick(ids.length ? { start: sp.start, exam: settings.exam, ids, n: 0 } : null).done; }, max: () => sweepPick().total, when: () => { const sp = words.length ? sweepPick() : null; return !!sp && sp.phase === 'final'; },
+    get: () => String(sweepPick().done), set: v => setSweepDone(+v) },
   // 설정 > 공부
   swCtl('meaning', '#opt-meaning', '단어 뜻 미리 보기', () => settings.showMeaning),
   segCtl('layout', '#seg-layout', '4지선다 선지 배치', () => ui.choiceLayout),
@@ -2405,15 +2410,25 @@ const CTRL = [
 const CTRL_BY = Object.fromEntries(CTRL.map(c => [c.k, c]));
 // 지금 이 기기에서 코치가 바꿀 수 있는 설정과 지금 값 (ai.js pickSets · controlsText)
 function ctrlTable() {
+  const val = x => (typeof x === 'function' ? x() : x);
   return CTRL.filter(c => !c.when || c.when()).map(c => ({ k: c.k, name: c.name, kind: c.kind, note: c.note || '', now: String(c.get()),
-    ...(c.kind === 'pick' ? { vals: c.vals() } : c.kind === 'num' ? { min: c.min, max: c.max, step: c.step } : { days }) }));
+    ...(c.kind === 'pick' ? { vals: c.vals() } : c.kind === 'num' ? { min: val(c.min), max: val(c.max), step: c.step } : { days }) }));
+}
+// 총정리 이번 바퀴에서 한 단어를 n개로 (진도 맞추기 창의 '개수로 맞추기'와 같음. '기록에서 찾기'로 고른 단어는 그대로 두고 모자란 만큼만 개수로)
+function setSweepDone(total) {
+  const sp = sweepPick();
+  if (!sp || sp.phase !== 'final') return;
+  const c0 = sweepCredit(), ids = c0 && c0.start === sp.start ? c0.ids : [];
+  const cred = n => (ids.length || n ? { start: sp.start, exam: settings.exam, ids, n } : null);
+  const n = Math.max(0, Math.min(sp.total, Math.round(total)) - sweepPick(cred(0)).done);
+  setSweep({ credit: cred(n) });
 }
 // 값을 화면 이름으로 (카드·바뀐 줄)
 function ctrlValName(k, v) {
   const c = CTRL_BY[k];
   if (!c) return v;
   if (c.kind === 'range') { const [a, b] = String(v).split('-'); return a === b ? `DAY ${a}` : `DAY ${a}~${b}`; }
-  if (c.kind === 'num') return k === 'rate' ? `${v}x` : `${v}개`;
+  if (c.kind === 'num') return k === 'rate' ? `${v}x` : k === 'sweepDone' ? `${v}단어` : `${v}개`;
   const hit = c.vals().find(([x]) => x === v);
   return hit ? hit[1] : v;
 }
@@ -2615,6 +2630,22 @@ function openCoachChat() {
     });
     saveChat(chat);
   };
+  // 코치가 먼저 제안: 학습이 끝난 뒤 처음 코치 화면을 열면 '방금 틀린 단어에 형광펜 칠해 둘까요?' 카드 (AI를 부르지 않음, 한 번만, 6시간 안)
+  const offerMarks = () => {
+    const offer = load(OFFER_KEY, null);
+    if (!offer) return;
+    save(OFFER_KEY, null);
+    if (Date.now() - offer.t > 6 * 3600e3) return;
+    const ws = (offer.ids || []).map(id => byId.get(id)).filter(w => w && !isUnknown(w.id));
+    if (ws.length < 2) return;
+    const names = ws.slice(0, 4).map(w => w.word).join(', ') + (ws.length > 4 ? ' …' : '');
+    const t = Date.now();
+    chat.items.push({ who: 'coach', text: `방금 '${offer.label}'에서 틀린 ${ws.length}개(${names})에 형광펜 칠해 둘까요? 나중에 단어장의 형광펜이나 형광펜 테스트로 모아 볼 수 있어요.`, t, mood: 'normal' });
+    const m = { who: 'app', kind: 'set', sets: [], marks: ws.map(w => ({ w: w.word, on: true, ids: [w.id], day: w.day || 0 })), adds: [], t: t + 1 };
+    m.text = `[앱] 코치가 먼저 낸 바꾸기 카드: ${setItemLines(m).join(' · ')}`;
+    chat.items.push(m);
+    saveChat(chat);
+  };
   const openSweepTalk = () => {
     const g = sweepGoal();
     if (!chat.items.some(m => m.sw === g && dateStr(m.t) === today)) chat.items.push({ who: 'coach', text: sweepTalkSay(), t: Date.now(), mood: 'cheer', sw: g });
@@ -2631,6 +2662,7 @@ function openCoachChat() {
   };
   if (sweepTalkPending()) openSweepTalk();
   else openMainAsk();
+  offerMarks();
   $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 코치`;
   $('#cc-sub').textContent = `${aiCoachName()} · 예문·단어 같이 · ${sync.enabled ? '기기끼리 맞춤' : '이 기기에만 저장'}`;
   $('#cc-menu').hidden = false;
@@ -2857,7 +2889,7 @@ function openCoachChat() {
     if (auto) m.hide = true; // 바로 한 건 카드 없이 '…했어요 · 되돌리기' 줄만 (AI에겐 그대로 넘어감)
     if (any) {
       const said = [...done.s.map(setLine), ...bookLines(done)].join(' · ');
-      const what = !done.s.length ? '' : done.k.length || done.a ? '바꿨어요' : '설정을 바꿨어요'; // 단어장 일만이면 '형광펜 칠함: …' 그대로
+      const what = !done.s.length ? '' : done.k.length || done.a ? '바꿨어요' : done.s.every(x => x.k === 'sweepDone') ? '진도를 맞췄어요' : '설정을 바꿨어요'; // 단어장 일만이면 '형광펜 칠함: …' 그대로
       chat.items.push({ who: 'note', text: what ? `${what}: ${said}` : said, t: Date.now(), undoSet: done });
       chat.items.push({ who: 'app', text: `${auto ? '학생이 시킨 대로 코치가 바로 함' : "학생이 카드에서 '이렇게 할게요'를 누름"}: ${said}`, t: Date.now(), hide: true });
       mood = 'happy';
@@ -2947,6 +2979,8 @@ function openCoachChat() {
         chat.items.push(m);
         if (res.setNow) applySetItem(m, true);
       }
+      // 코치가 바꾸자고 낸 게 다 걸러졌으면(지금은 없는 설정·이미 그 값) 바뀐 게 없다고 (코치가 '바꿨어요'라고 했어도)
+      if (!sets.length && !mk.length && !adds.length && (res.set || []).length && !res.options.length) notes.push('바뀐 건 없어요 (지금은 바꿀 수 없거나 이미 그렇게 되어 있어요)');
       if (notes.length) chat.items.push({ who: 'note', text: notes.join('\n'), t: Date.now() });
       const gi = res.go && goInfo(res.go);
       if (gi) chat.items.push({ who: 'app', kind: 'go', go: res.go, text: `[앱] 바로 가기 카드: ${gi[0]} [${gi[1]}]`, t: Date.now() });
@@ -6023,6 +6057,8 @@ function finishSession() {
   // 총정리는 문제('w:id'·'e:id')로 세고, 틀린 단어 목록은 단어로 (단어 문제·예문 문제를 둘 다 틀려도 한 번)
   const wrongKeys = [...new Set([...s.wrong, ...(s.hinted || [])])].filter(k => byId.has(itemOf(k).id));
   const wrong = [...new Set(wrongKeys.map(k => itemOf(k).id))];
+  // 코치가 먼저 제안: 다음에 코치 화면을 열면 '틀린 N개 형광펜 칠해 둘까요?' (유반의어·형광펜 테스트는 빼고, 두 개부터)
+  if (settings.coach && !['syn', 'unknown'].includes(s.mode) && wrong.filter(id => !isUnknown(id)).length >= 2) save(OFFER_KEY, { t: Date.now(), ids: wrong.slice(0, 30), label: s.label });
   $('#res-title').textContent = `${s.label} 끝`;
   $('#res-detail').textContent = '';
   if (s.both && s.mode === 'review') {
