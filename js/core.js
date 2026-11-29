@@ -927,7 +927,8 @@ export function dayForecast(o) {
     out.push({ day: d, kind: 'sweep', w, words: n, problems: n * 2, ...(pin != null ? { pin } : {}) });
   }
   // 정한 개수대로면 끝내지 못하는 양 (코치일 때 새 단어, 총정리 1바퀴 단어, 2바퀴 약한 단어)
-  out.short = { learn: coach && learnEnd <= until ? left : 0, lap1: s1.short, lap2: s2.short };
+  // (총정리가 이미 시작됐으면 남은 새 단어는 총정리가 훑으니 '남는 양'이 아님)
+  out.short = { learn: coach && learnEnd > today && learnEnd <= until ? left : 0, lap1: s1.short, lap2: s2.short };
   return out;
 }
 

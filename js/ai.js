@@ -785,7 +785,7 @@ ${APP_GUIDE}
     예) <calendar>에 수요일이 "총정리 130문제"이고 학생이 "월요일 125개, 화요일 100개, 수요일은 그대로"라고 하면 days: 월 n 125, 화 n 100, 수 n 130 (date는 <calendar>의 주·요일 표시)
     학생이 말하지 않은 날은 넣지 마요(보통인 날을 일부러 normal로 늘어놓지도 마요).
   exam: 앱의 시험일을 옮길 때 "YYYY-MM-DD", 아니면 ""
-  goal: 새 단어를 끝내고 총정리를 시작할 날을 옮길 때 "YYYY-MM-DD"(시험 전전날까지), 아니면 ""
+  goal: 새 단어를 끝내고 총정리를 시작할 날을 옮길 때 "YYYY-MM-DD"(시험 전전날까지), 아니면 "". 이미 총정리를 시작했는데 첫날이 잘못 잡혔으면(예: "어제부터 총정리 했는데 오늘부터로 나와", "총정리 28일에 시작했어") 그 지난 날(2주 안)도 돼요. "어제", "그제"라고 써도 앱이 날짜로 바꿔요. 그러면 그날부터 푼 기록이 다시 쳐져요(1번, 바로 적용)
   sweepEnd: 총정리(범위 전체 훑기)를 끝낼 마지막 날. <calendar>의 주·요일 표시 그대로("이번 주 일", "다음 주 일") 또는 "YYYY-MM-DD". 그다음 날부터 시험 전날까지는 '시험 주간 · 감 유지'가 돼요: 범위를 훑지 않고 복습일 된 문제와 약한 단어 조금만. 다시 시험 전날까지 총정리로 되돌리면 "-". 안 바꾸면 ""
   rest: 쉬는 요일(매주). 0 일, 1 월, 2 화, 3 수, 4 목, 5 금, 6 토를 쉼표로(예 "6", "0,6"). 쉬는 요일을 없애면 "-". 안 바꾸면 ""
   perDay: 앞으로 매일 볼 하루 새 단어 수(예 "하루 40개씩" → 40). 안 바꾸면 0
@@ -1061,6 +1061,8 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
 // AI가 날짜를 셈하다 틀리는 일이 많아서(무료 모델은 '목요일'을 화요일 날짜로 쓰기도 함) 요일은 앱이 날짜로 바꿈. 이미 날짜면 그대로
 export function dayFromLabel(v, today) {
   if (YMD.test(v) || !YMD.test(String(today || ''))) return v; // 오늘이 날짜 꼴이 아니면 바꾸지 않음(멈추지 않게)
+  const rel = { 오늘: 0, 어제: -1, 그제: -2, 그저께: -2, 내일: 1, 모레: 2 }[String(v).replace(/\s+/g, '')];
+  if (rel != null) return new Date(Date.parse(`${today}T00:00:00Z`) + rel * 864e5).toISOString().slice(0, 10);
   const m = /^(이번 ?주|다음 ?주|다다음 ?주)?\s*([월화수목금토일])(?:요일)?$/.exec(v.replace(/\s+/g, ' ').trim());
   if (!m) return v;
   const [y, mo, d] = today.split('-').map(Number);
@@ -1091,7 +1093,9 @@ export function cleanOption(o, day = '') {
   }
   out.days.sort((a, b) => (a.date < b.date ? -1 : 1));
   out.days = out.days.slice(0, 60);
-  for (const k of ['exam', 'goal']) { const v = dayFromLabel(String(o[k] || '').trim(), day); if (YMD.test(v) && (!day || v > day)) out[k] = v; }
+  // 시험일은 앞날만. 총정리 첫날은 이미 시작한 걸 바로잡을 때 지난 2주까지 (예: "어제부터 했어")
+  const back14 = day ? new Date(Date.parse(`${day}T00:00:00Z`) - 14 * 864e5).toISOString().slice(0, 10) : '';
+  for (const k of ['exam', 'goal']) { const v = dayFromLabel(String(o[k] || '').trim(), day); if (YMD.test(v) && (!day || (k === 'goal' ? v >= back14 : v > day))) out[k] = v; }
   const se = String(o.sweepEnd || '').trim();
   if (se === '-') out.sweepEnd = '-';
   else if (se) { const v = dayFromLabel(se, day); if (YMD.test(v) && (!day || v >= day)) out.sweepEnd = v; }

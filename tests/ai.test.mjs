@@ -846,6 +846,13 @@ test('코치 안의 날짜: "다음 주 목" 같은 주·요일 표시를 앱이
   assert.equal(dayFromLabel('다음 주 화', '2026-11-30'), '2026-12-08'); // 월요일에 말하면 다음 주는 12/7부터
   assert.equal(dayFromLabel('2026-12-05', sat), '2026-12-05');
   assert.equal(dayFromLabel('언젠가', sat), '언젠가');
+  assert.equal(dayFromLabel('어제', sat), '2026-11-27');
+  assert.equal(dayFromLabel('그제', sat), '2026-11-26');
+  // 총정리 첫날은 이미 시작한 걸 바로잡을 때 지난 2주까지 (시험일은 앞날만)
+  const g = cleanOption({ label: 'x', days: [], exam: '어제', goal: '어제', rest: '', perDay: 0, review: 0, today: -1 }, sat);
+  assert.equal(g.goal, '2026-11-27');
+  assert.equal(g.exam, '');
+  assert.equal(cleanOption({ label: 'x', days: [], exam: '', goal: '2026-11-01', rest: '', perDay: 0, review: 0, today: -1 }, sat), null); // 2주 넘게 지난 날은 버림
   const o = cleanOption({ label: 'x', days: [{ date: '다음 주 목', load: 'light' }, { date: '이번 주 목', load: 'rest' }], exam: '', goal: '', rest: '', perDay: 0, review: 0, today: -1 }, sat);
   assert.deepEqual(o.days, [{ date: '2026-12-03', load: 'light' }]); // 이번 주 목(11/26)은 지난 날이라 버림
 });

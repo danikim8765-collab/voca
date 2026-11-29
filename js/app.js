@@ -1264,6 +1264,14 @@ let coachMoved = false; // 목표일이 지나 일정을 미뤘다는 걸 말해
 function ensureCoachPlan() {
   if (!coachActive() || !words.length) return;
   const today = dateStr(), g = settings.coachGoal, left = leftNew();
+  // 총정리를 이미 시작했으면(첫날을 고정해 둠) 남은 새 단어가 있어도 목표일을 뒤로 미루지 않음. 예전엔 총정리 둘째 날에
+  // 새 단어가 남았다고 다시 짜서 총정리 첫날이 '오늘'로 밀리고 어제 한 총정리가 안 쳐졌음 (2026-11-29 사용자 신고)
+  const sk = cleanSweepKind(settings.sweepKind);
+  if (sk.start && sk.startExam === settings.exam && sk.start <= today) {
+    if (settings.coachKey !== coachKeyNow()) planCoach(false);
+    if (settings.coachGoal !== sk.start) { settings.coachGoal = sk.start; saveSettings(); }
+    return;
+  }
   if (settings.coachKey !== coachKeyNow() || !g || g > settings.exam) { planCoach(false); return; }
   // 하루 개수를 고정했으면 목표일이 진도를 따라 움직임 (덜 하면 뒤로, 더 하면 앞으로)
   if (settings.coachFix && left > 0) { const p = coachPlanNow(); if (p && p.goal !== g) planCoach(false); return; }
@@ -1765,7 +1773,10 @@ function optionIntoSettings(o, extra = {}) {
   if (o.rest) settings.coachRest = cleanRest(o.rest);
   if (o.perDay) { if (coach) Object.assign(settings, { coachFix: o.perDay, coachTail: '', coachReview: 0 }); else settings.newPerDay = o.perDay; }
   else if (o.review && ex) { if (coach) Object.assign(settings, { coachFix: 0, coachTail: '', coachReview: o.review }); else settings.goal = addDays(pe, -o.review); }
-  if (o.goal && ex && o.goal < pe) { if (coach) Object.assign(settings, { coachReview: daysBetween(o.goal, pe), coachFix: 0, coachTail: '' }); else settings.goal = o.goal; }
+  // 이미 시작한 총정리의 첫날을 지난 날로 (학생: "어제부터 총정리 했는데 오늘부터로 바뀌었어"): 두 모드·기기가 같이 쓰는 첫날(start)로 고정.
+  // 그날부터 푼 기록이 이번 바퀴에 다시 쳐짐
+  if (o.goal && ex && o.goal <= dateStr()) settings.sweepKind = cleanSweepKind({ ...cleanSweepKind(settings.sweepKind), start: o.goal, startExam: ex });
+  else if (o.goal && ex && o.goal < pe) { if (coach) Object.assign(settings, { coachReview: daysBetween(o.goal, pe), coachFix: 0, coachTail: '' }); else settings.goal = o.goal; }
   const loads = { ...loadsNow() };
   for (const d of o.days || []) loads[d.date] = dayLoad(d);
   for (const [d, w] of Object.entries(extra)) loads[d] = w;
@@ -1838,10 +1849,16 @@ function calendarText() {
 function applyOption(o, extra = {}) {
   const day = loadDay();
   const sk0 = cleanSweepKind(settings.sweepKind);
-  const before = { exam: settings.exam, goal: settings.goal, coachRest: cleanRest(settings.coachRest), coachReview: settings.coachReview || 0, coachFix: settings.coachFix || 0, coachTail: settings.coachTail || '', newPerDay: settings.newPerDay, loads: loadsNow(), newTarget: day.newTarget ?? null, end: sk0.end, endExam: sk0.endExam };
+  const before = { exam: settings.exam, goal: settings.goal, coachRest: cleanRest(settings.coachRest), coachReview: settings.coachReview || 0, coachFix: settings.coachFix || 0, coachTail: settings.coachTail || '', newPerDay: settings.newPerDay, loads: loadsNow(), newTarget: day.newTarget ?? null, end: sk0.end, endExam: sk0.endExam, start: sk0.start, startExam: sk0.startExam };
   const examWas = settings.exam;
   optionIntoSettings(o, extra);
-  if (o.sweepEnd) { const sk = cleanSweepKind(settings.sweepKind); settings.sweepKind = sk0; setSweep({ end: sk.end, endExam: sk.endExam }, { quiet: true }); }
+  // 총정리 끝 · 지난 총정리 첫날은 두 모드가 같이 쓰는 총정리 설정으로 (setSweep이 바꾼 시각을 적고 다른 모드에도)
+  const pastGoal = o.goal && o.goal <= dateStr();
+  if (o.sweepEnd || pastGoal) {
+    const sk = cleanSweepKind(settings.sweepKind);
+    settings.sweepKind = sk0;
+    setSweep({ ...(o.sweepEnd ? { end: sk.end, endExam: sk.endExam } : {}), ...(pastGoal ? { start: sk.start, startExam: sk.startExam } : {}) }, { quiet: true });
+  }
   const now = Date.now();
   if (settings.exam !== examWas) { settings.examAt = now; shareExam(settings.exam, now); }
   if (o.rest) { const r = settings.coachRest; settings.coachRest = before.coachRest; setRest(r); }
@@ -1863,6 +1880,7 @@ function undoOption(before) {
   if (String(cleanRest(settings.coachRest)) !== String(before.coachRest)) setRest(before.coachRest);
   const sk = cleanSweepKind(settings.sweepKind);
   if (before.end != null && (sk.end !== before.end || sk.endExam !== before.endExam)) setSweep({ end: before.end, endExam: before.endExam }, { quiet: true });
+  if (before.start != null && (sk.start !== before.start || sk.startExam !== before.startExam)) setSweep({ start: before.start, startExam: before.startExam }, { quiet: true });
   const day = loadDay();
   if (before.newTarget == null) delete day.newTarget; else day.newTarget = before.newTarget;
   save(KEY.day, day);
@@ -3181,6 +3199,10 @@ function sweepTalkPending() {
 }
 const canTalkSweep = () => { const g = sweepGoal(), ex = settings.exam; return !!(g && ex && dateStr() < ex && dateStr() >= addDays(g, -7)); };
 // 총정리 첫날 옮기기: 이 모드 목표일(코치면 총정리 날 수)을 맞추고, 두 모드·기기가 같이 쓰는 첫날(start)로 적어 둠
+function pinSweepStart() {
+  const g = sweepGoal(), ex = settings.exam, sk = cleanSweepKind(settings.sweepKind);
+  if (g && ex && g <= dateStr() && (sk.start !== g || sk.startExam !== ex)) setSweep({ start: g, startExam: ex }, { quiet: true });
+}
 function moveSweepStart(d) {
   const ex = settings.exam;
   if (coachActive()) {
@@ -3573,6 +3595,8 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
     const day = loadDay();
     both = inSweep();
     if (!Array.isArray(day.review) || !!day.both !== both) fixReview(day, reviewKeys());
+    // 총정리를 시작하면 그 첫날을 고정 (나중에 일정이 다시 짜여도 총정리 첫날이 밀려 한 게 안 쳐지는 일이 없게)
+    if (both && !inKeep()) pinSweepStart();
     // 총정리: 오늘 몫(part 'sweep'). 몫을 다 한 뒤 '더 하기'의 '남은 복습'은 part 'due'로 그때 복습일 된 문제(몫과 안 겹침)
     const rs = reviewState();
     let left = rs.left;
