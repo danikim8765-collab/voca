@@ -764,7 +764,7 @@ function renderMainBook() {
   setSeg('#seg-rest-x', String(restX()));
 }
 function openMainPicker() {
-  openPickSheet('주 단어장', '오늘의 학습·복습은 주 단어장 것만 나와요. 다른 단어장 복습은 \'더 하기\'에서 해요.', (body, done) => {
+  openPickSheet('주 단어장', '오늘의 학습·복습은 주 단어장 것만 나와요. 다른 단어장 복습은 \'더\u00a0하기\'에서 해요.', (body, done) => {
     const list = el('div', 'book-list in-ps');
     for (const id of [BOOK_CSV, ...myBookList().map(b => b.id)]) list.appendChild(bookRow(id, { on: id === mainBook(), onPick: () => { done(); if (id !== mainBook()) setMainBook(id); } }));
     body.appendChild(list);
@@ -773,7 +773,7 @@ function openMainPicker() {
 // 오늘 카드(학습·복습)에 다른 단어장 복습이 쌓인 걸 알려 줌: '더 하기'까지 가야 보여서 모른 채 쌓이지 않게 (단어 수, 여러 단어장에 든 단어는 한 번)
 function withOtherDue(note) {
   const n = new Set(otherDue().flatMap(x => x.words.map(w => w.id))).size;
-  return n ? [note, `다른 단어장 복습 ${n}개는 오늘 할 걸 다 하면 '더 하기'에서 해요.`].filter(Boolean).join(' ') : note;
+  return n ? [note, `다른 단어장 복습 ${n}개는 오늘 할 걸 다 하면 '더\u00a0하기'에서 해요.`].filter(Boolean).join(' ') : note;
 }
 // '더 하기'의 다른 단어장 복습: 단어장마다 '이름 · 복습 n개 [시작]'
 function renderOtherDue() {
@@ -852,7 +852,7 @@ function noticeBooks() {
   if (ui.booksNotice || !myBookList().length) return;
   ui.booksNotice = true; save(UI_KEY, ui);
   if (settings.coach || !mainIsCsv()) return;
-  setTimeout(() => toast(`이제 단어장을 골라 공부해요. 주 단어장(${csvBookName()}) 것만 오늘의 복습에 나오고, 내 단어 복습은 '더 하기'에서 해요. 학습 계획에서 주 단어장을 바꿀 수 있어요`, 6000), 1200);
+  setTimeout(() => toast(`이제 단어장을 골라 공부해요. 주 단어장(${csvBookName()}) 것만 오늘의 복습에 나오고, 내 단어 복습은 '더\u00a0하기'에서 해요. 학습 계획에서 주 단어장을 바꿀 수 있어요`, 6000), 1200);
 }
 // 예전 방학 모드가 켜져 있던 기기: 주 단어장을 내 단어장으로 (처음 한 번, 내 단어장이 있을 때만)
 function migrateVac() {
@@ -2697,7 +2697,7 @@ function coachFacts(both = false) {
     const mb = myBookList();
     const od = otherDue();
     lines.push(`단어장: 책 '${csvBookName()}'(DAY ${days[0]}~${days[days.length - 1]}, ${words.length}단어)` + (mb.length ? `, 내 단어장 ${mb.map(b => `'${b.name}'(${myBookSum(b.id).n}단어)`).join(', ')}` : ', 내 단어장은 아직 없음(단어장 화면의 +로 모른 단어를 올리면 만들어요)'));
-    if (mb.length) lines.push(`주 단어장: '${bookName(mainBook())}'. 오늘의 학습·복습은 주 단어장 것만 나와요. ${mainIsCsv() ? '내 단어장에 올린 단어는 올린 날 바로 배워요' : `책 새 단어는 쉬고, 내 단어장에 올린 단어는 올린 날 바로 배워요`}. 다른 단어장 복습은 '더 하기'에서 골라서 하고, 간격을 ${restX()}배로 늘려 덜 나와요` + (od.length ? ` (오늘 복습일 된 것: ${od.map(x => `${bookName(x.id)} ${x.words.length}개`).join(', ')})` : ''));
+    if (mb.length) lines.push(`주 단어장: '${bookName(mainBook())}'. 오늘의 학습·복습은 주 단어장 것만 나와요. ${mainIsCsv() ? '내 단어장에 올린 단어는 올린 날 바로 배워요' : `책 새 단어는 쉬고, 내 단어장에 올린 단어는 올린 날 바로 배워요`}. 다른 단어장 복습은 '더\u00a0하기'에서 골라서 하고, 간격을 ${restX()}배로 늘려 덜 나와요` + (od.length ? ` (오늘 복습일 된 것: ${od.map(x => `${bookName(x.id)} ${x.words.length}개`).join(', ')})` : ''));
   }
   if (!ex) lines.push('시험일: 아직 안 정함 (그래서 목표일도 없음. 학습 계획 화면에서 시험일을 정하면 코치가 목표일과 하루 새 단어 수를 정함)');
   else if (ex === today) lines.push('오늘이 시험 날');
@@ -3070,11 +3070,11 @@ function renderPlan() {
   // 총정리: 학습 단계(내 단어)가 아니면 카드가 총정리 모양으로 (남은 날 칸 · 두 모드 문제 수 · 한 바퀴 막대)
   const sw = rv.both && !modeView && stage !== 'day' && stage !== 'learn';
   const keep = rv.both && inKeep(); // 시험 주간 · 감 유지 (총정리는 끝남)
-  $('#today-title').textContent = sw ? (keep ? { review: '시험 주간 · 감 유지', due: '감 유지 · 복습', extra: '오늘 감 유지 끝' } : { review: '총정리', due: '오늘 총정리 끝', extra: '오늘 총정리 끝' })[stage] : { learn: '오늘의 학습', review: '오늘의 복습', extra: '더 하기', day: `DAY ${soloDay} 학습` }[stage];
+  $('#today-title').textContent = sw ? (keep ? { review: '시험 주간 · 감 유지', due: '감 유지 · 복습', extra: '오늘 감 유지 끝' } : { review: '총정리', due: '오늘 총정리 끝', extra: '오늘 총정리 끝' })[stage] : { learn: '오늘의 학습', review: '오늘의 복습', extra: '더\u00a0하기', day: `DAY ${soloDay} 학습` }[stage];
   $('#today-flow').hidden = stage === 'day' || modeView;
   // 단계 줄: 평소엔 학습 › 복습 › 더 하기, 총정리엔 (내 단어가 있으면 학습 ›) 총정리 › 복습 › 더 하기 (복습할 게 없으면 복습은 뺌)
-  const steps = rv.both ? [...(learnLeft ? [['learn', '학습']] : []), ['review', keep ? '감 유지' : '총정리'], ['extra', '더 하기']] // 남은 복습은 '더 하기' 안에
-    : [['learn', '학습'], ['review', '복습'], ['extra', '더 하기']];
+  const steps = rv.both ? [...(learnLeft ? [['learn', '학습']] : []), ['review', keep ? '감 유지' : '총정리'], ['extra', '더\u00a0하기']] // 남은 복습은 '더\u00a0하기' 안에
+    : [['learn', '학습'], ['review', '복습'], ['extra', '더\u00a0하기']];
   const flowBox = $('#today-flow');
   flowBox.innerHTML = '';
   steps.forEach(([k, l], i) => { if (i) flowBox.appendChild(el('i', null, '›')); const sp = el('span', null, l); sp.dataset.s = k; flowBox.appendChild(sp); });
@@ -3403,8 +3403,8 @@ function mainAskNow() {
   const asked = ui.mainAsked || {}, today = dateStr(), ex = settings.exam, g = sweepGoal();
   const mine = list.find(b => b.id === ui.addBook) || list[list.length - 1];
   // 처음: 내 단어장이 생겼거나(새로 만듦), 업데이트 전부터 내 단어가 있던 학생에게 한 번
-  if (!asked.first) return { kind: 'first', key: 'first', rec: '', say: `단어장이 ${list.length + 1}개가 됐어요. 지금은 어느 쪽에 집중할까요? 주 단어장 것만 오늘의 학습·복습에 나오고, 다른 단어장 복습은 '더 하기'에서 해요. 내 단어장에 올린 단어는 어느 쪽이든 올린 날 바로 배워요.` };
-  if (mainIsCsv() && ex && today > ex && daysBetween(ex, today) <= 3 && asked.examEnd !== ex) return { kind: 'examEnd', key: ex, rec: mine.id, say: `시험 끝났어요, 수고 많았어요! 이제 주 단어장을 '${mine.name}'(으)로 바꿔서 실전에서 모른 단어에 집중할까요? ${csvBookName()}는 '더 하기'에서 가끔 복습하면 돼요.` };
+  if (!asked.first) return { kind: 'first', key: 'first', rec: '', say: `단어장이 ${list.length + 1}개가 됐어요. 지금은 어느 쪽에 집중할까요? 주 단어장 것만 오늘의 학습·복습에 나오고, 다른 단어장 복습은 '더\u00a0하기'에서 해요. 내 단어장에 올린 단어는 어느 쪽이든 올린 날 바로 배워요.` };
+  if (mainIsCsv() && ex && today > ex && daysBetween(ex, today) <= 3 && asked.examEnd !== ex) return { kind: 'examEnd', key: ex, rec: mine.id, say: `시험 끝났어요, 수고 많았어요! 이제 주 단어장을 '${mine.name}'(으)로 바꿔서 실전에서 모른 단어에 집중할까요? ${csvBookName()}는 '더\u00a0하기'에서 가끔 복습하면 돼요.` };
   if (!mainIsCsv() && g && ex && today < g && daysBetween(today, g) <= 3 && asked.preSweep !== g) return { kind: 'preSweep', key: g, rec: BOOK_CSV, say: `${fmtDay(g)}부터 ${csvBookName()} 총정리예요. 시험 전까지 주 단어장을 ${csvBookName()}(으)로 바꿀까요?` };
   return null;
 }
@@ -3415,7 +3415,10 @@ function mainAskCard(a, onDone) {
     const now = id === mainBook();
     const b = el('button', 'cp-choice' + (id === a.rec ? ' on' : ''));
     b.type = 'button';
-    b.append(el('b', null, bookName(id) + (now ? ' · 지금 주 단어장' : '') + (id === a.rec ? ' · 코치 추천' : '')), el('span', null, id === BOOK_CSV ? '책 · 하루 정한 개수씩 DAY 순서로' : '내 단어장 · 올린 날 다 배우기'));
+    // 지금 주 단어장은 다른 곳(단어장 고르기·학습 계획)과 같은 ★ 표
+    const nm = el('b', null, bookName(id) + (id === a.rec ? ' · 코치 추천' : ''));
+    if (now) nm.appendChild(el('span', 'main-badge', '★ 주 단어장'));
+    b.append(nm, el('span', null, id === BOOK_CSV ? '책 · 하루 정한 개수씩 DAY 순서로' : '내 단어장 · 올린 날 다 배우기'));
     b.addEventListener('click', () => {
       ui.mainAsked = { ...(ui.mainAsked || {}), [a.kind]: a.key };
       save(UI_KEY, ui);

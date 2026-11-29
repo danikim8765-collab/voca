@@ -1248,6 +1248,7 @@ body.kb-up #coach.screen.active { padding-bottom: 0; }
 .cp-choice { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: var(--r-md); border: 0; background: var(--fill); color: var(--text); }
 .cp-choice b { font-size: 15px; }
 .cp-choice span { font-size: 13px; color: var(--muted); }
+.cp-choice b .main-badge { font-size: 12px; color: var(--warn); background: var(--warn-soft); } /* 설명 줄(span) 색이 덮지 않게: 단어장 고르기 창과 같은 ★ 표 */
 .cp-choice.on { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
 .chat-plan .btn { margin: 6px 0 0; }
 .chat-plan .cp-ok { background: var(--primary); color: var(--on-primary); }
@@ -1678,9 +1679,11 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .load-tag { font-size: 12px; font-weight: 700; }
 
 /* 코치를 처음 만났을 때 '뭐라고 부를까요?' */
-.name-card .nc-row { display: flex; gap: 8px; margin-top: 4px; }
-.name-card .nc-row .type-input { flex: 1; min-width: 0; margin: 0; }
-.name-card .nc-row .btn { margin: 0; flex: none; min-height: 44px; }
+.name-card .nc-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+/* 코치 카드(.chat-plan) 바탕이 --card라 입력 칸도 --card면 안 보였음(네온에선 더). 카드 위 입력 칸처럼 옅은 칸으로, 버튼과 같은 높이 */
+.name-card .nc-row .type-input { flex: 1; min-width: 0; margin: 0; padding: 11px 14px; font-size: 16px; min-height: 46px; box-sizing: border-box; }
+.chat-plan .type-input:not(:focus) { background: var(--fill); }
+.name-card .nc-row .btn { margin: 0; flex: none; min-height: 46px; padding: 0 18px; }
 .name-card > .btn.secondary { align-self: flex-start; }
 
 /* ---------- 계정 창 (app.js openAccount) ---------- */
