@@ -1256,6 +1256,43 @@ test('dayForecast: 코치 제안 카드의 날짜 칸 (배우는 날 · 총정�
   assert.deepEqual(h.slice(0, 3).map(x => x.words), [20, 10, 20]);
 });
 
+test('날짜별 개수 고정(loads {n}): 정한 날은 그 개수, 나머지는 남은 양을 무게대로 · 모자라면 short', async () => {
+  const { cleanLoads, withLoads, splitDays, pinOf, isRestDay, dayWeight, dayForecast, pickBothSweep, loadName } = await import('../js/core.js');
+  // 정리: 개수는 0~2000 정수만
+  assert.deepEqual(cleanLoads({ '2026-12-01': { n: 125.4 }, '2026-12-02': { n: -1 }, '2026-12-03': { n: 'x' }, '2026-12-04': { n: 0 } }), { '2026-12-01': { n: 125 }, '2026-12-04': { n: 0 } });
+  const r = withLoads([], { '2026-12-01': { n: 10 }, '2026-12-02': { n: 0 }, '2026-12-03': 0.5 });
+  assert.equal(pinOf('2026-12-01', r), 10);
+  assert.equal(pinOf('2026-12-03', r), null);
+  assert.equal(isRestDay('2026-12-02', r), true); // 0개 = 쉬기
+  assert.equal(dayWeight('2026-12-01', r), 1);
+  assert.equal(loadName({ n: 125 }), '125');
+  assert.equal(loadName(0.5), '가볍게');
+  // 정한 게 없으면 예전 무게 나누기와 같음 (누적 올림)
+  assert.deepEqual([...splitDays('2026-12-01', '2026-12-05', 12, []).m.values()], [3, 3, 3, 3]);
+  // 4일에 40: 첫날 10 고정, 셋째 날 가볍게 → 남은 30을 무게 1 · 0.5 · 1로
+  const sp = splitDays('2026-12-01', '2026-12-05', 40, withLoads([], { '2026-12-01': { n: 10 }, '2026-12-03': 0.5 }));
+  assert.deepEqual([...sp.m.entries()].sort().map(x => x[1]), [10, 12, 6, 12]);
+  assert.equal(sp.short, 0);
+  // 다 고정했는데 모자라면 short, 넘치면 앞날부터 채우고 뒷날은 그만큼만
+  assert.equal(splitDays('2026-12-01', '2026-12-03', 30, withLoads([], { '2026-12-01': { n: 10 }, '2026-12-02': { n: 5 } })).short, 15);
+  assert.deepEqual([...splitDays('2026-12-01', '2026-12-03', 12, withLoads([], { '2026-12-01': { n: 10 }, '2026-12-02': { n: 5 } })).m.values()], [10, 2]);
+  // 총정리 1바퀴는 문제 수로 정함(단어 하나 = 두 문제, 홀수는 올림): 12단어 4일, 화 10문제 → 5단어, 남은 7단어를 3일에
+  const words = Array.from({ length: 12 }, (_, i) => ({ id: `26|a${i}` }));
+  const opt = { goal: '2026-12-01', exam: '2026-12-05', lap1: 4 };
+  const P = withLoads([], { '2026-12-01': { n: 9 } });
+  assert.equal(pickBothSweep(words, words, { e: {}, w: {} }, { ...opt, today: '2026-12-01', rest: P }).words.length, 5);
+  assert.equal(pickBothSweep(words, words, { e: {}, w: {} }, { ...opt, today: '2026-12-01', rest: withLoads([], { '2026-12-02': { n: 20 } }) }).words.length, 1); // 수요일 10단어를 떼고 남은 2단어를 화·목·금에
+  const f = dayForecast({ today: '2026-11-28', exam: '2026-12-05', goal: '2026-12-01', coach: true, learnLeft: 30, total: 12, lap1: 4, weak: 0, rest: withLoads([], { '2026-11-29': { n: 20 }, '2026-12-01': { n: 9 } }) });
+  // 배우는 날: 일요일 20 고정 → 토·월이 남은 10을 5씩
+  assert.deepEqual(f.slice(0, 3).map(x => x.words), [5, 20, 5]);
+  assert.equal(f[1].pin, 20);
+  assert.deepEqual(f.slice(3, 7).map(x => x.problems), [10, 6, 4, 4]); // 화 9문제 → 5단어(10문제), 남은 7단어를 3일에
+  assert.deepEqual(f.short, { learn: 0, lap1: 0, lap2: 0 });
+  // 배우는 날을 다 적게 정하면 남는 새 단어가 short로
+  const g = dayForecast({ today: '2026-11-28', exam: '2026-12-05', goal: '2026-12-01', coach: true, learnLeft: 30, total: 12, lap1: 4, weak: 0, rest: withLoads([], { '2026-11-28': { n: 5 }, '2026-11-29': { n: 5 }, '2026-11-30': { n: 5 } }) });
+  assert.equal(g.short.learn, 15);
+});
+
 test('코치가 부를 이름(who)은 기기끼리 더 최근에 정한 쪽으로, 모두 지우기와 상관없이 남음', async () => {
   const { mergeCoachChat } = await import('../js/core.js');
   const a = { items: [], notes: [], who: { name: '민지', at: 5 } };

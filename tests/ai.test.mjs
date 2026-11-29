@@ -282,6 +282,33 @@ test('코치와 이야기: 일정 안 여러 개(날짜별 공부량·시험일�
   assert.equal((await aiCoachChat(args)).text, '좋아요.');
 });
 
+test('코치와 이야기: 날짜별 개수(n) · 분명히 시킨 건 바로 적용(act apply, 안 하나만)', async () => {
+  store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
+  const args = { char: 'owl', facts: '시험까지 9일', calendar: '2026-11-29 (이번 주 일) 오늘: 총정리 130문제', message: '월요일 125개 화요일 100개 수요일은 그대로', day: '오늘 11월 29일 일요일, 시계는 오후 3:10', today: '2026-11-29' }; // 앱은 day에 시각 말, today에 날짜를 넘김
+  const o = { label: '말한 대로', why: '', days: [{ date: '월', load: 'normal', n: 125 }, { date: '2026-12-01', load: 'light', n: 100 }, { date: '2026-12-02', load: 'normal', n: 224 }, { date: '2026-12-03', load: 'light', n: -1 }, { date: '2026-12-04', load: 'zzz', n: 3000 }], exam: '', goal: '', rest: '', perDay: 0, review: 0, today: -1 };
+  reply = claudeText(JSON.stringify({ mood: 'happy', text: '말한 대로 바꿨어요.', act: 'apply', options: [o, { ...o, label: '둘째' }], quiz: { what: '', n: 0, words: [] }, remember: '' }));
+  const r = await aiCoachChat(args);
+  assert.equal(r.apply, true);
+  assert.equal(r.options.length, 1); // 바로 적용은 첫 안만
+  // 개수를 말한 날은 n, 아니면 공부량. 너무 큰 개수와 잘못된 공부량은 버림
+  assert.deepEqual(r.options[0].days, [{ date: '2026-11-30', n: 125 }, { date: '2026-12-01', n: 100 }, { date: '2026-12-02', n: 224 }, { date: '2026-12-03', load: 'light' }]);
+  assert.equal(r.text, '말한 대로 바꿨어요.');
+  const sys = sysText(JSON.parse(calls[calls.length - 1].opts.body));
+  assert.match(sys, /act는 "apply"/);
+  assert.match(sys, /그대로/);
+  // 상의(act "")면 apply 없이 카드
+  reply = claudeText(JSON.stringify({ mood: 'normal', text: '두 가지로 짜 봤어요.', act: '', options: [o, { ...o, label: '둘째' }], quiz: { what: '', n: 0, words: [] }, remember: '' }));
+  const r2 = await aiCoachChat(args);
+  assert.equal(r2.apply, undefined);
+  assert.equal(r2.options.length, 2);
+  // 바로 적용인데 예전 값만이면(하루 개수) 예전 카드가 아니라 안으로 바로
+  reply = claudeText(JSON.stringify({ mood: 'normal', text: '하루 40개로 바꿨어요.', act: 'apply', options: [{ label: '', why: '', days: [], exam: '', goal: '', rest: '', perDay: 40, review: 0, today: -1 }], quiz: { what: '', n: 0, words: [] }, remember: '' }));
+  const r3 = await aiCoachChat(args);
+  assert.equal(r3.plan, null);
+  assert.equal(r3.apply, true);
+  assert.equal(r3.options[0].perDay, 40);
+});
+
 test('코치와 이야기: 앱 자료(<data>)와 학생 말에 나온 단어 자료(<lookup>)를 넘기고, 목표일·시험일 설명도 지시에 있음', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   const args = { char: 'cat', facts: '시험일(시험 보는 날): 12월 12일', data: '- DAY별 진도: DAY 26 10/40·0·4', lookup: '[fatal] DAY 26\n뜻: 치명적인', message: '잘 지내?' };
