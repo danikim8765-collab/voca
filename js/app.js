@@ -760,7 +760,8 @@ function dueLoadOf(m) {
 // 총정리 문제 하나: 'w:<id>' 단어 문제 · 'e:<id>' 예문 문제. 그 밖의 학습은 단어 id 그대로(지금 보는 모드)
 const itemOf = k => { const p = parseSweepKey(k); return { id: p.id, m: p.m || ME }; };
 const seenKey = k => { const { id, m } = itemOf(k); const s = statsOf(m)[id]; return !!(s && s.s && dateStr(s.s) === dateStr()); };
-const sweepPick = () => pickBothSweep(reviewPool(), rangeWords(), { [ME]: stats, [OTHER_M]: statsOf(OTHER_M) }, { today: dateStr(), goal: sweepGoal(), exam: settings.exam, end: sweepUntil(), rest: restNow(), lap1: cleanSweepKind(settings.sweepKind).lap1 });
+const sweepPick = () => pickBothSweep(reviewPool(), rangeWords(), { [ME]: stats, [OTHER_M]: statsOf(OTHER_M) }, { today: dateStr(), goal: sweepGoal(), exam: settings.exam, end: sweepUntil(), rest: restNow(), lap1: cleanSweepKind(settings.sweepKind).lap1, credit: sweepCredit() });
+const sweepCredit = () => { const c = cleanSweepKind(settings.sweepKind).credit; return c && c.exam === settings.exam ? c : null; };
 // 총정리 설정 (두 모드가 같이 씀, sweepKindAt = 바꾼 시각): 단어 문제(처음엔 직접 입력)·예문 문제(처음엔 4지선다), 먼저 풀 문제(first, 처음엔 예문),
 // 1바퀴 날 수(lap1, 0 = 알아서 앞 70%쯤), 코치와 상의를 마친 총정리(talked = 그때의 총정리 첫날. 코치 탭 느낌표를 끔)
 const SWEEP_KIND0 = { w: 'type', e: 'choice', first: 'e' };
@@ -778,7 +779,15 @@ const cleanSweepKind = v => ({
   endExam: v && /^\d{4}-\d\d-\d\d$/.test(v.endExam || '') ? v.endExam : '',
   // 총정리 단어 문제 채점 난도. 비어 있으면 단어 모드의 채점 설정을 따름
   strict: v && ['easy', 'mid', 'hard'].includes(v.strict) ? v.strict : '',
+  // 학생이 맞춘 진도 (그 바퀴 첫날 start · 그때의 시험일 exam이 같을 때만): ids 한 걸로 칠 단어, n 그 밖에 한 걸로 칠 단어 수 (core.js pickBothSweep credit)
+  credit: cleanCredit(v && v.credit),
 });
+function cleanCredit(c) {
+  if (!c || typeof c !== 'object' || !/^\d{4}-\d\d-\d\d$/.test(c.start || '') || !/^\d{4}-\d\d-\d\d$/.test(c.exam || '')) return null;
+  const ids = [...new Set((Array.isArray(c.ids) ? c.ids : []).map(String))].slice(0, 5000);
+  const n = Math.max(0, Math.min(5000, Math.round(Number(c.n) || 0)));
+  return ids.length || n ? { start: c.start, exam: c.exam, ids, n } : null;
+}
 const sweepFirst = () => cleanSweepKind(settings.sweepKind).first;
 // 단어 모드의 직접 입력 채점 설정 (예문 모드 화면에서도 단어 모드 설정을 읽음)
 const wordStrict = () => (WORD ? settings.strict : load('voca.word.settings.v1', {}).strict) || 'mid';
@@ -1075,6 +1084,7 @@ function renderSweepHome() {
   const D = Math.max(1, studyDays(g, until, restNow())), L1 = lapOneDays(D, cleanSweepKind(settings.sweepKind).lap1);
   $('#swp-span').textContent = `${fmtDay(g)} ~ ${fmtDay(addDays(until, -1))}` + (keep ? ' · 끝남' : L1 < D ? ` · 한 바퀴 ${L1}일 + 약한 단어 ${D - L1}일` : ` · ${D}일 동안 한 바퀴`);
   $('#swp-keep-row').hidden = until >= ex;
+  $('#btn-swp-fix').hidden = !(sp && sp.phase === 'final');
   if (until < ex) $('#swp-keep').textContent = `${fmtDay(until)} ~ ${fmtDay(addDays(ex, -1))} · 감 유지`;
   // 약한 단어: 그 모드 단계가 WEAK_STAGE 아래이거나 그 모드로 안 배운 단어 (core.js pickBothSweep의 2바퀴와 같은 기준)
   const weak = s => { const t = normalizeStat(s); return !t || (!t.g && (t.st || 0) < WEAK_STAGE); };
@@ -3054,6 +3064,103 @@ function renderSweepEnd() {
     sel.appendChild(o);
   }
   sel.disabled = today >= until && until < ex; // 이미 감 유지 중이면 못 바꿈
+}
+// ---------- 총정리 진도 맞추기 (총정리 계획 카드 · docs/기능기록서.md '총정리 진도 맞추기') ----------
+// 기록이 날아갔거나(기기를 바꿈·지움·오류), 일정이 바뀌어 바퀴 첫날이 옮겨져서 한 게 안 쳐졌을 때 이번 바퀴 진도를 맞춤.
+// 단어 기록(맞힌 횟수·단계·복습일)은 안 바꾸고, 이번 바퀴에 '한 걸로'만 셈 (sweepKind.credit, 두 모드·기기가 같이 씀)
+//  기록에서 찾기(1바퀴만): 바퀴 첫날 전 7일 안에 예문·단어를 둘 다 푼 범위 단어. 학생이 '총정리를 실제로 시작한 날'을 골라 그날부터의 단어를 한 걸로
+//  개수로 맞추기: '이번 바퀴에서 한 단어 N개' → 앱이 내는 순서대로 앞의 단어를 한 걸로
+function sweepFound(start) {
+  const W = statsOf('w'), E = statsOf('e');
+  const dayOf = s => { const t = normalizeStat(s); return t && t.s ? dateStr(t.s) : ''; };
+  const from = addDays(start, -7), rows = [];
+  const firsts = [];
+  for (const w of rangeWords()) {
+    const a = dayOf(W[w.id]), b = dayOf(E[w.id]);
+    if (!a || !b || a >= start || b >= start || a < from || b < from) continue; // 두 모드 다 바퀴 첫날 전 7일 안에
+    firsts.push({ id: w.id, d: a < b ? a : b });
+  }
+  for (let d = addDays(start, -1); d >= from; d = addDays(d, -1)) {
+    const ids = firsts.filter(x => x.d >= d).map(x => x.id);
+    if (ids.length && (!rows.length || ids.length > rows[rows.length - 1].ids.length)) rows.push({ d, ids });
+  }
+  return rows;
+}
+function openSweepFix() {
+  const sp = sweepPick();
+  if (!sp || sp.phase !== 'final') return;
+  const d = $('#sfix'), body = $('#sfix-body'), prev = document.activeElement;
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
+  const close = () => { d.hidden = true; d.onclick = $('#sfix-close').onclick = null; document.removeEventListener('keydown', key, true); if (prev && prev.focus) prev.focus(); };
+  const done = () => { close(); modalDone(() => {}); };
+  const put = credit => {
+    setSweep({ credit });
+    toast('진도를 맞췄어요', 2200);
+    draw();
+  };
+  const draw = () => {
+    const p = sweepPick();
+    if (!p || p.phase !== 'final') { done(); return; }
+    const c = sweepCredit(), mine = c && c.start === p.start ? c : null;
+    const lapEnd = p.lap === 1 && p.lap2Start ? p.lap2Start : p.end;
+    body.replaceChildren();
+    body.appendChild(el('p', 'sfix-lead', '기록이 날아갔거나 일정이 바뀌어서 한 게 안 쳐졌으면 여기서 맞춰요. 단어마다의 기록(맞힌 횟수 · 단계 · 복습일)은 그대로 두고, 이번 바퀴에 한 걸로만 쳐요.'));
+    const now = el('div', 'opt-rows');
+    for (const [k, v] of [['이번 바퀴', `${p.lap === 1 ? '1바퀴(전체)' : '2바퀴(약한 단어)'} · ${fmtDay(p.start)} ~ ${fmtDay(addDays(lapEnd, -1))}`], ['한 단어', `${p.done.toLocaleString('ko-KR')} / ${p.total.toLocaleString('ko-KR')}`], ...(mine ? [['맞춘 것', `${(p.creditIds + p.creditN).toLocaleString('ko-KR')}단어`]] : [])]) {
+      const r = el('div', 'opt-row');
+      r.append(el('span', null, k), el('b', null, v));
+      now.appendChild(r);
+    }
+    body.appendChild(now);
+    // 기록에서 찾기 (1바퀴만: 바퀴 첫날 전에 두 모드를 다 푼 단어)
+    if (p.lap === 1) {
+      const rows = sweepFound(p.start);
+      body.appendChild(el('div', 'label mt', '기록에서 찾기'));
+      if (!rows.length) body.appendChild(el('p', 'sfix-note', `총정리 첫날(${fmtDay(p.start)}) 전 7일 안에 예문 · 단어를 둘 다 푼 단어가 없어요. 기록이 없으면 아래에서 개수로 맞춰요.`));
+      else {
+        body.appendChild(el('p', 'sfix-note', `총정리 첫날이 ${fmtDay(p.start)}로 잡혀 있어서 그 전에 푼 건 안 쳐졌어요. 실제로 총정리를 시작한 날을 고르면 그날부터 예문 · 단어를 둘 다 푼 단어를 한 걸로 쳐요.`));
+        const list = el('div', 'sfix-list');
+        for (const r of rows) {
+          const on = !!mine && mine.ids.length === r.ids.length && r.ids.every(id => mine.ids.includes(id));
+          const b = el('button', 'sfix-pick' + (on ? ' on' : ''));
+          b.type = 'button';
+          b.append(el('b', null, `${fmtDay(r.d)}(${weekday(r.d)})부터`), el('span', null, `${r.ids.length.toLocaleString('ko-KR')}단어`));
+          b.addEventListener('click', () => put({ start: p.start, exam: settings.exam, ids: r.ids, n: mine ? mine.n : 0 }));
+          list.appendChild(b);
+        }
+        body.appendChild(list);
+      }
+    }
+    // 개수로 맞추기: 이번 바퀴에서 한 단어 N개 → 모자란 만큼 앞의 단어를 한 걸로
+    body.appendChild(el('div', 'label mt', '개수로 맞추기'));
+    body.appendChild(el('p', 'sfix-note', '이번 바퀴에서 한 단어가 모두 몇 개인지 적어요. 모자란 만큼 앱이 내는 순서대로 앞의 단어를 한 걸로 쳐요. 실제로 푼 기록보다 줄일 수는 없어요.'));
+    const base = p.done - p.creditN;
+    const row = el('div', 'day-count');
+    const inp = el('input', 'type-input dc-input');
+    Object.assign(inp, { type: 'number', inputMode: 'numeric', min: base, max: p.total, value: String(p.done) });
+    inp.setAttribute('aria-label', '이번 바퀴에서 한 단어 수');
+    const val = () => Math.max(base, Math.min(p.total, Math.round(Number(inp.value) || 0)));
+    const ok = el('button', 'btn small cp-ok dc-ok', '이 개수로');
+    ok.type = 'button';
+    const pick = () => put({ start: p.start, exam: settings.exam, ids: mine ? mine.ids : [], n: val() - base });
+    ok.addEventListener('click', pick);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pick(); } });
+    row.append(inp, el('span', 'dc-unit', `/ ${p.total.toLocaleString('ko-KR')}단어`), ok);
+    body.appendChild(row);
+    if (mine) {
+      const clr = el('button', 'btn ghost small dc-clear', '맞춘 것 지우기');
+      clr.type = 'button';
+      clr.addEventListener('click', () => put(null));
+      body.appendChild(clr);
+    }
+  };
+  d.hidden = false;
+  modalOpen(close);
+  $('#sfix-close').onclick = done;
+  d.onclick = e => { if (e.target === d) done(); };
+  document.addEventListener('keydown', key, true);
+  draw();
+  $('#sfix-close').focus();
 }
 function setSweepEnd(u) {
   const ex = settings.exam;
@@ -6682,6 +6789,7 @@ function bind() {
   $('#btn-book-restart').addEventListener('click', restartBook);
   $('#plan-sum-card').addEventListener('click', () => { planFrom = null; show('plan'); });
   $('#btn-swp-more').addEventListener('click', () => { planFrom = null; show('plan'); });
+  $('#btn-swp-fix').addEventListener('click', openSweepFix);
   $('#sweep-banner').addEventListener('click', () => setHomeView('sweep'));
   window.addEventListener('voca:modehome', () => setHomeView('mode')); // 총정리 홈에서 이 페이지의 모드를 누름 (index.html 모드 전환)
   $('#btn-plan-back').addEventListener('click', () => {

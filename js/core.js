@@ -999,7 +999,9 @@ export const LAP1_SHARE = 0.7; // 1바퀴(전체)에 쓰는 날의 몫
 export const WEAK_STAGE = 3;   // 이 단계 아래면 약한 단어 (기본 간격으로 7일 단계 아래)
 // lap1: 코치와 정한 1바퀴 날 수(0 = 알아서). 공부하는 날 수(d) 안으로 맞춤 (d면 2바퀴 없음)
 export const lapOneDays = (d, lap1 = 0) => (lap1 > 0 ? Math.max(1, Math.min(d, Math.round(lap1))) : d >= 4 ? Math.min(d - 1, Math.max(1, Math.round(d * LAP1_SHARE))) : d);
-export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), goal, exam, end = '', rest = [], lap1 = 0 } = {}) {
+// credit: 학생이 맞춘 진도 (기록이 날아갔거나 바퀴 첫날이 옮겨져 안 쳐진 것). { start: 그 바퀴 첫날, ids: 한 걸로 칠 단어, n: 그 밖에 한 걸로 칠 단어 수 }.
+//  start가 지금 바퀴 첫날과 같을 때만: ids는 이번 바퀴에 한 걸로, n은 남은 단어 중 앱이 내는 순서대로 앞의 n개를 한 걸로 셈 (단어 기록은 안 바꿈)
+export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), goal, exam, end = '', rest = [], lap1 = 0, credit = null } = {}) {
   if (!goal || !exam || today < goal || goal >= exam || today >= exam) return null;
   rest = cleanRest(rest);
   if (!end || end <= goal || end > exam) end = exam;
@@ -1019,6 +1021,8 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
   const start = lap === 1 ? goal : lap2Start;
   const lapDays = lap === 1 ? L1 : days - L1;
   const idx = lap === 1 ? k : k - L1;
+  const cred = credit && credit.start === start ? { ids: new Set(credit.ids || []), n: Math.max(0, Math.round(credit.n || 0)) } : null;
+  let creditIds = 0;
   const inLap = s => { const d = day(s); return !!d && d >= start && d < today; };
   const inLapNow = s => { const d = day(s); return !!d && d >= start && d <= today; };
   const due = { w: dueOf('w'), e: dueOf('e') };
@@ -1030,13 +1034,19 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
     const want = SWEEP_MODES.filter(m => lap === 1 || weak(sm[m]) || inLapNow(sm[m]));
     if (!want.length) return;
     const need = want.filter(m => !inLap(sm[m]));
-    if (want.every(m => inLapNow(sm[m]))) done++;
+    const full = want.every(m => inLapNow(sm[m]));
+    if (full) done++;
     if (!need.length) { doneBefore++; return; }
-    left.push({ w, need, rank: Math.min(sm.w ? sm.w.st || 0 : -1, sm.e ? sm.e.st || 0 : -1), miss: miss(sm.w, sm.e), i });
+    if (cred && cred.ids.has(w.id)) { doneBefore++; if (!full) done++; creditIds++; return; } // 학생이 맞춘 진도: 이번 바퀴에 한 걸로
+    left.push({ w, need, full, rank: Math.min(sm.w ? sm.w.st || 0 : -1, sm.e ? sm.e.st || 0 : -1), miss: miss(sm.w, sm.e), i });
   });
+  left.sort((a, b) => b.rank - a.rank || a.miss - b.miss || a.i - b.i);
+  // 학생이 '몇 개 했어요'로 맞춘 만큼: 앱이 내는 순서대로 앞의 n개를 한 걸로
+  const creditN = cred ? Math.min(cred.n, left.length) : 0;
+  if (creditN) { for (const x of left.splice(0, creditN)) if (!x.full) done++; doneBefore += creditN; }
   const total = left.length + doneBefore;
   const size = Math.max(1, Math.ceil(total / Math.max(1, lapDays)));
-  const base = { phase: 'final', days, lap, lap1Days: L1, lap2Start, lapDays, start, idx, size, total, done, n, end };
+  const base = { phase: 'final', days, lap, lap1Days: L1, lap2Start, lapDays, start, idx, size, total, done, n, end, creditIds, creditN };
   const out = chunk => {
     const items = [], seen = new Set(), list = [], inList = new Set();
     const add = (w, m, isDue = false) => {
@@ -1051,7 +1061,6 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
     return { ...base, items, words: list, left: left.length };
   };
   if (isRestDay(today, rest)) return { ...out([]), rest: true };
-  left.sort((a, b) => b.rank - a.rank || a.miss - b.miss || a.i - b.i);
   // 오늘까지 해 둘 몫. 날마다 공부량을 정했으면(가볍게·몰아서) 그 무게대로: 이번 바퀴 무게 합 중 오늘까지의 무게만큼
   const lapEnd = lap === 1 && lap2Start ? lap2Start : end;
   // 오늘부터 이 바퀴 끝까지 개수를 딱 정한 날이 있으면: 남은 단어를 오늘부터 나눠(정한 날은 그 개수) 오늘 몫만.

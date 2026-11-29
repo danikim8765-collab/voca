@@ -2209,3 +2209,16 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .day-count .dc-unit { flex: none; font-size: 13px; color: var(--muted); }
 .day-count .dc-ok { flex: none; margin: 0 0 0 auto; min-height: 40px; }
 .day-edit .dc-clear { align-self: flex-start; margin: 0; }
+
+/* ---------- 총정리 진도 맞추기 (app.js openSweepFix) ---------- */
+#sfix.dialog { padding: 12px; }
+.swp-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; margin-top: 12px; }
+.swp-links .swp-more { margin: 0; }
+.sfix-lead { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text2); word-break: keep-all; }
+.sfix-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+#sfix .label.mt { margin-top: 6px; }
+.sfix-list { display: flex; flex-direction: column; gap: 6px; }
+.sfix-pick { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-md); background: var(--fill); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+.sfix-pick span { color: var(--muted); font-weight: 700; }
+.sfix-pick.on { background: var(--primary); color: var(--on-primary); }
+.sfix-pick.on span { color: var(--on-primary); }
