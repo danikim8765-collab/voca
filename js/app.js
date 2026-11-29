@@ -3583,11 +3583,15 @@ window.addEventListener('resize', () => {
 });
 
 // 컴퓨터: 선지가 창 아래로 넘치면(낮은 창, 긴 예문) 2×2로 줄여서 한 화면에
+// 한 번 2×2로 줄였으면 그 학습이 끝날 때까지 2×2 그대로 (예전엔 문제마다 예문 길이에 따라 한 줄 ↔ 2×2로 오락가락했음, 2026-11-29 사용자 신고)
+let fitSession = null;
 function fitChoices() {
   if (!DESK) return;
   const actions = $('#q-actions');
+  if (!actions.querySelector('.choice')) { actions.classList.remove('fit'); return; }
+  if (fitSession && fitSession === session) { actions.classList.add('fit'); return; }
   actions.classList.remove('fit');
-  if (actions.querySelector('.choice') && actions.getBoundingClientRect().bottom > window.innerHeight - 8) actions.classList.add('fit');
+  if (actions.getBoundingClientRect().bottom > window.innerHeight - 8) { actions.classList.add('fit'); fitSession = session; }
 }
 
 // ---------- 단어 모드: 단어를 보고 뜻 맞히기 ----------
