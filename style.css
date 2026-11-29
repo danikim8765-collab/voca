@@ -1514,10 +1514,10 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 #sweep-kinds { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .sub-label { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
 .sub-label .x-desc { display: block; margin-top: 3px; font-size: 12px; font-weight: 500; color: var(--muted); line-height: 1.45; }
-/* 칸이 많으면(열흘 넘게) 요일은 빼고 오늘·시험만 글자로 */
+/* 칸이 많으면(열흘 넘게) 요일 글자를 작게 (2026-11-29 사용자 요청: 예전엔 오늘·시험 말고는 숨겼음) */
 .sweep-strip.dense { gap: 4px; }
-.sweep-strip.dense .sd small { visibility: hidden; }
-.sweep-strip.dense .sd.now small, .sweep-strip.dense .sd.exam small { visibility: visible; }
+.sweep-strip.dense .sd small { font-size: 9.5px; letter-spacing: -.3px; }
+.sweep-strip.dense .sd.now small, .sweep-strip.dense .sd.exam small { font-size: 10.5px; }
 .sweep-round:not([hidden]) + #stage-extra:not([hidden]) { margin-top: 18px; }
 /* 2바퀴(약한 단어만) 날: 남은 칸은 점선 고리 */
 .sd.lap2.next i { box-shadow: none; outline: 1.5px dashed var(--soft); outline-offset: -1.5px; }
