@@ -968,9 +968,9 @@ test('코치와 이야기: 설정 표(<controls>)를 넘기고, set·go를 받�
   assert.equal(r.setNow, true);
   assert.equal(r.go, undefined);
   assert.equal(r.text, '글자를 크게 바꿨어요.');
-  // 상의(act "")인데 '바꿨어요'라고 하면 카드를 눌러 달라고
+  // 묻는 말이고 상의(act "")인데 '바꿨어요'라고 하면 카드를 눌러 달라고 (분명한 명령이면 act가 비어도 바로 함: 아래 saysDo)
   reply = claudeText('{"mood":"normal","text":"글자를 크게 바꿨어요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[{"k":"size","v":"l"}],"go":{"what":"","arg":""},"remember":""}');
-  const r2 = await aiCoachChat(args);
+  const r2 = await aiCoachChat({ ...args, message: '글자 크게 하는 게 좋을까?' });
   assert.equal(r2.setNow, undefined);
   assert.match(r2.text, /카드/);
   // 바로 가기: 없는 what은 버림, 퀴즈가 있으면 바로 가기는 안 받음
@@ -1002,4 +1002,26 @@ test('코치와 이야기: 설정·바로 가기 카드를 냈을 때도 앱 자
   assert.equal((await aiCoachChat(args)).text, '범위를 DAY 26~30으로 바꿨어요.');
   reply = claudeText('{"mood":"cheer","text":"새 단어 40개 해요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"today","arg":""},"remember":""}');
   assert.equal((await aiCoachChat({ ...args, message: '오늘 거 시작하자' })).text, '아래 버튼을 누르면 바로 해요.');
+});
+
+test('코치와 이야기: 형광펜(mark)·내 단어 넣기(add)를 받음 · 분명히 시켰으면 setNow', async () => {
+  const { cleanMark, cleanAdd } = await import('../js/ai.js');
+  assert.equal(cleanMark({ on: [], off: [] }), null);
+  assert.deepEqual(cleanMark({ on: ['fatal', 'fatal', '치명적', ' vivid '], off: ['fatal', 'grim'] }), { on: ['fatal', 'vivid'], off: ['grim'] });
+  assert.deepEqual(cleanAdd([{ w: 'ubiquitous', m: '어디에나 있는', ex: '', exko: '' }, { w: 'Ubiquitous', m: 'x', ex: '', exko: '' }, { w: '사과', m: 'apple', ex: '', exko: '' }, { w: 'zeal', m: '', ex: '', exko: '' }]),
+    [{ w: 'ubiquitous', m: '어디에나 있는', ex: '', exko: '' }]);
+  store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
+  reply = claudeText('{"mood":"happy","text":"fatal에 형광펜 칠하고 ubiquitous는 내 단어장에 넣었어요.","act":"apply","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"","arg":""},"mark":{"on":["fatal"],"off":[]},"add":[{"w":"ubiquitous","m":"어디에나 있는","ex":"","exko":""}],"remember":"학생이 fatal을 형광펜으로 원함"}');
+  const r = await aiCoachChat({ char: 'cat', facts: '', message: 'fatal 형광펜 쳐 주고 ubiquitous 내 단어장에 넣어 줘' });
+  assert.deepEqual(r.mark, { on: ['fatal'], off: [] });
+  assert.deepEqual(r.add, [{ w: 'ubiquitous', m: '어디에나 있는', ex: '', exko: '' }]);
+  assert.equal(r.setNow, true);
+  assert.equal(r.remember, ''); // 그때의 요청은 기억 아님
+  assert.match(sysText(JSON.parse(calls.at(-1).opts.body)), /mark: 형광펜/);
+});
+
+test('분명한 명령인지 (설정·단어장 일은 앱이 바로 함)', async () => {
+  const { saysDo } = await import('../js/ai.js');
+  for (const t of ['글자 좀 크게 해 줘', 'fatal 형광펜 쳐 줘', 'ubiquitous 내 단어장에 넣어 줘', '범위 26~30으로', '직접 입력으로 바꿔', '소리 꺼 줘', '네온으로 해줘']) assert.equal(saysDo(t), true, t);
+  for (const t of ['화면이 눈부신데 어떻게 할까?', '글자 크게 해 줄래?', '네온으로 하면 좋을까', 'fatal 뜻이 뭐야', '형광펜 칠할 수 있어?']) assert.equal(saysDo(t), false, t);
 });

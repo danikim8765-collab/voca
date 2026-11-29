@@ -6,7 +6,7 @@ import {
   willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, dueBacklog, spreadBacklog, SPREAD_MIN, withPause, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, WEAK_STAGE, KEEP_SIZE,
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
 } from './core.js';
-import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE } from './mywords.js';
+import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey } from './mywords.js';
 import { createSync } from './sync.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel } from './keys.js';
@@ -2436,6 +2436,83 @@ function undoSets(done) {
   for (const s of [...done].reverse()) { const c = CTRL_BY[s.k]; if (c && String(c.get()) !== s.from) c.set(s.from); }
 }
 
+// ---------- 코치의 단어장 일: 형광펜 칠하기·지우기, 내 단어장에 넣기 ----------
+// 단어 이름 → 단어책 단어들(같은 단어가 여러 DAY면 다), 없으면 내 단어
+const wordsNamed = w => { const k = myKey(w); const b = words.filter(x => myKey(x.word) === k); return b.length ? b : myWords.filter(x => myKey(x.word) === k); };
+// 코치가 낸 형광펜(mark)을 단어장에서 찾음 → { marks: [{ w, on, ids, day }], miss: [못 찾은 단어] }. 이미 그 상태면 뺌
+function pickMarks(mark) {
+  const marks = [], miss = [];
+  for (const [list, on] of [[(mark && mark.on) || [], true], [(mark && mark.off) || [], false]]) {
+    for (const w of list) {
+      const hit = wordsNamed(w);
+      if (!hit.length) { miss.push(w); continue; }
+      const ids = hit.filter(x => isUnknown(x.id) !== on).map(x => x.id);
+      if (ids.length) marks.push({ w: hit[0].word, on, ids, day: hit[0].day || 0 });
+    }
+  }
+  return { marks, miss };
+}
+function applyMarks(list) {
+  const done = [], now = Date.now();
+  for (const x of list) for (const id of x.ids) {
+    const from = isUnknown(id);
+    if (from === x.on) continue;
+    marks[id] = { on: x.on ? 1 : 0, t: now };
+    done.push({ id, w: x.w, on: x.on, from });
+  }
+  if (done.length) { save(KEY.marks, marks); sync.soon(); }
+  return done;
+}
+function undoMarks(done) {
+  const now = Date.now();
+  for (const x of done) marks[x.id] = { on: x.from ? 1 : 0, t: now };
+  if (done.length) { save(KEY.marks, marks); sync.soon(); }
+}
+// 코치가 낸 내 단어(add) → { adds: [{ row }] 새로 넣을 것, info: ['ubiquitous: 단어책 DAY 27에 있어요', …] }
+// 단어책 단어·이미 있는 내 단어는 넣지 않음 (넣으면 그 카드가 처음부터 다시가 됨. 단어책 단어는 형광펜으로)
+const coachRow = x => ({ line: 0, word: x.w, meaning: x.m, date: dateStr(), form: '', pos: '', ex: x.ex || '', exko: x.exko || '', ex2: '', ex2ko: '', src: '코치' });
+function pickAdds(add) {
+  const rows = (add || []).map(coachRow);
+  const adds = [], info = [];
+  matchRows(rows, words, myStore).forEach((en, i) => {
+    if (en.act === 'new' || en.act === 'deriv') adds.push({ row: rows[i] });
+    else if (en.act === 'book' && en.book) info.push(`${en.book.word}: 단어책 DAY ${en.book.day}에 있어서 안 넣었어요`);
+    else info.push(`${rows[i].word}: 이미 내 단어예요`);
+  });
+  return { adds, info };
+}
+function applyAdds(list) {
+  if (!list.length) return null;
+  const entries = matchRows(list.map(x => x.row), words, myStore).filter(en => en.act === 'new' || en.act === 'deriv');
+  if (!entries.length) return null;
+  const book = addBookPick() || DEFAULT_BOOK;
+  const { store, newMy } = applyImport(myStore, entries, { book });
+  saveMy(store);
+  sync.now();
+  return { book, keys: newMy.map(keyOfId), words: entries.map(en => en.row.word) };
+}
+function undoAdds(done) {
+  if (!done || !done.keys.length) return;
+  let st = myStore;
+  const now = Date.now();
+  for (const k of done.keys) st = deleteMy(st, k, now);
+  saveMy(st);
+  sync.now();
+}
+// 아직 안 한 카드의 줄: 설정은 지금 값 → 바꿀 값, 형광펜, 내 단어(뜻까지)
+function setItemLines(m) {
+  return [
+    ...(m.sets || []).map(s => setLine({ ...s, from: CTRL_BY[s.k] ? String(CTRL_BY[s.k].get()) : '' })),
+    ...(m.marks || []).map(x => `형광펜 ${x.on ? '칠하기' : '지우기'}: ${x.w}${x.day ? ` (DAY ${x.day})` : ''}`),
+    ...(m.adds || []).map(x => `내 단어장에 넣기: ${x.row.word} — ${x.row.meaning}`),
+  ];
+}
+// 카드·바뀐 줄에 보일 글 (설정 · 형광펜 · 내 단어)
+function bookLines({ k = [], a = null } = {}) {
+  const on = [...new Set(k.filter(x => x.on).map(x => x.w))], off = [...new Set(k.filter(x => !x.on).map(x => x.w))];
+  return [on.length ? `형광펜 칠함: ${on.join(', ')}` : '', off.length ? `형광펜 지움: ${off.join(', ')}` : '', a && a.words.length ? `'${bookName(a.book)}'에 넣음: ${a.words.join(', ')}` : ''].filter(Boolean);
+}
+
 // ---------- 코치의 바로 가기 (지금 할 것 · 열 화면) ----------
 const BOOK_FILTER = { all: '전체', wrong: '오답', new: '미학습', done: '암기 완료', unknown: '형광펜' };
 const goNum = g => { const n = parseInt(g.arg, 10); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -2451,6 +2528,7 @@ function goInfo(g) {
     case 'wrong': return ['범위의 다시 볼 단어', '시작'];
     case 'unknown': return ['형광펜 단어 테스트', '시작'];
     case 'book': return [`단어장 · ${BOOK_FILTER[g.arg] || '전체'}`, '열기'];
+    case 'dayBook': return days.includes(n) ? [`DAY ${n} 단어장`, '열기'] : null;
     case 'sched': return settings.exam ? ['내 일정표', '열기'] : null;
     case 'plan': return ['학습 계획', '열기'];
     case 'settings': return ['설정', '열기'];
@@ -2471,6 +2549,7 @@ function runGo(g) {
     case 'day': soloDay = n; return startSession('day');
     case 'wrong': case 'unknown': return startSession(g.what);
     case 'book': openBook(); if (BOOK_FILTER[g.arg]) { listFilter = g.arg; renderList(); } return;
+    case 'dayBook': return openDayBook(n);
     case 'sched': return openSched();
     case 'plan': planFrom = null; renderHome(); return show('plan');
     case 'settings': return openTab('settings');
@@ -2628,10 +2707,13 @@ function openCoachChat() {
             if (busy) return;
             m.undone = true;
             if (m.undoSet) {
-              undoSets(m.undoSet);
-              const said = m.undoSet.map(x => `${CTRL_BY[x.k] ? CTRL_BY[x.k].name : x.k} ${ctrlValName(x.k, x.from)}`).join(' · ');
-              chat.items.push({ who: 'note', text: `설정을 원래대로 돌렸어요: ${said}`, t: Date.now() });
-              chat.items.push({ who: 'app', text: `학생이 방금 바꾼 설정을 되돌림: ${said}`, t: Date.now(), hide: true });
+              const d = Array.isArray(m.undoSet) ? { s: m.undoSet } : m.undoSet; // 예전(설정만)은 배열
+              undoSets(d.s || []);
+              undoMarks(d.k || []);
+              undoAdds(d.a);
+              const said = [...(d.s || []).map(x => `${CTRL_BY[x.k] ? CTRL_BY[x.k].name : x.k} ${ctrlValName(x.k, x.from)}`), ...((d.k || []).length ? ['형광펜'] : []), ...(d.a && d.a.words.length ? [`내 단어 ${d.a.words.join(', ')} 뺌`] : [])].join(' · ');
+              chat.items.push({ who: 'note', text: `원래대로 돌렸어요: ${said}`, t: Date.now() });
+              chat.items.push({ who: 'app', text: `학생이 방금 코치가 한 것을 되돌림: ${said}`, t: Date.now(), hide: true });
               saveChat(chat);
               draw();
               toast('원래대로 돌렸어요', 2500);
@@ -2753,8 +2835,10 @@ function openCoachChat() {
   const lastSet = () => [...chat.items].reverse().find(m => m.who === 'app' && m.kind === 'set');
   const setCard = (m, liveCard) => {
     const box = el('div', 'chat-plan');
-    box.appendChild(el('div', 'cp-title', m.done ? m.done : '설정 바꾸기'));
-    for (const s of m.done && m.changed ? m.changed : m.sets) box.appendChild(el('div', 'cp-line', setLine({ ...s, from: s.from != null ? s.from : CTRL_BY[s.k] ? String(CTRL_BY[s.k].get()) : '' })));
+    const ch = m.done && m.changed ? (Array.isArray(m.changed) ? { s: m.changed } : m.changed) : null;
+    box.appendChild(el('div', 'cp-title', m.done ? m.done : ((m.marks || []).length || (m.adds || []).length) && !(m.sets || []).length ? '단어장' : '설정 바꾸기'));
+    const lines = ch ? [...(ch.s || []).map(setLine), ...bookLines(ch)] : setItemLines(m);
+    for (const l of lines) box.appendChild(el('div', 'cp-line', l));
     if (liveCard) {
       const ok = el('button', 'btn small cp-ok', '이렇게 할게요');
       ok.type = 'button';
@@ -2766,16 +2850,18 @@ function openCoachChat() {
   // auto: 학생이 분명히 시켜서 코치가 바로 바꾼 것 (아래 줄에서 되돌리기)
   const applySetItem = (m, auto = false) => {
     if (busy && !auto) return;
-    const done = applySets(m.sets);
-    m.done = done.length ? (auto ? '말한 대로 바꿨어요' : '바꿨어요') : '이미 그렇게 되어 있어요';
+    const done = { s: applySets(m.sets || []), k: applyMarks(m.marks || []), a: applyAdds(m.adds || []) };
+    const any = done.s.length || done.k.length || (done.a && done.a.words.length);
+    m.done = any ? (auto ? '말한 대로 했어요' : '했어요') : '이미 그렇게 되어 있어요';
     m.changed = done;
-    if (auto) m.hide = true; // 바로 바꾼 건 카드 없이 '설정을 바꿨어요 · 되돌리기' 줄만 (AI에겐 그대로 넘어감)
-    if (done.length) {
-      const said = done.map(setLine).join(' · ');
-      chat.items.push({ who: 'note', text: `설정을 바꿨어요: ${said}`, t: Date.now(), undoSet: done });
-      chat.items.push({ who: 'app', text: `${auto ? '학생이 시킨 대로 코치가 설정을 바로 바꿈' : "학생이 설정 카드에서 '이렇게 할게요'를 누름"}: ${said}`, t: Date.now(), hide: true });
+    if (auto) m.hide = true; // 바로 한 건 카드 없이 '…했어요 · 되돌리기' 줄만 (AI에겐 그대로 넘어감)
+    if (any) {
+      const said = [...done.s.map(setLine), ...bookLines(done)].join(' · ');
+      const what = !done.s.length ? '' : done.k.length || done.a ? '바꿨어요' : '설정을 바꿨어요'; // 단어장 일만이면 '형광펜 칠함: …' 그대로
+      chat.items.push({ who: 'note', text: what ? `${what}: ${said}` : said, t: Date.now(), undoSet: done });
+      chat.items.push({ who: 'app', text: `${auto ? '학생이 시킨 대로 코치가 바로 함' : "학생이 카드에서 '이렇게 할게요'를 누름"}: ${said}`, t: Date.now(), hide: true });
       mood = 'happy';
-      toast('설정을 바꿨어요', 2500);
+      toast(done.s.length ? '설정을 바꿨어요' : '단어장에 했어요', 2500);
     }
     saveChat(chat);
     if (!auto) draw();
@@ -2850,12 +2936,18 @@ function openCoachChat() {
       }
       if (res.quiz) chat.items.push({ who: 'app', kind: 'quiz', quiz: res.quiz, text: `[앱] 바로 풀기 카드: ${res.quiz.what}${res.quiz.words.length ? ` (${res.quiz.words.join(', ')})` : ''} ${res.quiz.n}개`, t: Date.now() });
       // 설정 바꾸기: 앱의 설정 표로 거름(없는 설정·고를 수 없는 값·지금과 같은 값은 버림). 분명히 시켰으면 바로 바꾸고 되돌리기
+      // 형광펜·내 단어도 같은 카드로: 단어장에서 찾고(없는 단어·단어책 단어는 알려 줌) 같은 규칙으로 바로 하거나 카드
       const sets = pickSets(res.set, ctrlTable());
-      if (sets.length) {
-        const m = { who: 'app', kind: 'set', sets, text: `[앱] 설정 바꾸기 카드: ${sets.map(x => setLine({ ...x, from: String(CTRL_BY[x.k].get()) })).join(' · ')}`, t: Date.now() };
+      const { marks: mk, miss } = pickMarks(res.mark);
+      const { adds, info } = pickAdds(res.add);
+      const notes = [...(miss.length ? [`단어장에 없어서 형광펜을 못 칠했어요: ${miss.join(', ')}`] : []), ...info];
+      if (sets.length || mk.length || adds.length) {
+        const m = { who: 'app', kind: 'set', sets, marks: mk, adds, t: Date.now() };
+        m.text = `[앱] 바꾸기 카드: ${setItemLines(m).join(' · ')}`;
         chat.items.push(m);
         if (res.setNow) applySetItem(m, true);
       }
+      if (notes.length) chat.items.push({ who: 'note', text: notes.join('\n'), t: Date.now() });
       const gi = res.go && goInfo(res.go);
       if (gi) chat.items.push({ who: 'app', kind: 'go', go: res.go, text: `[앱] 바로 가기 카드: ${gi[0]} [${gi[1]}]`, t: Date.now() });
     }
