@@ -2160,7 +2160,8 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 /* 때마다 색: 새 단어 = 강조 색, 총정리 = 불 색, 시험 주간 · 감 유지 = 청록 (총정리 홈·감 유지 홈과 같은 색) */
 .p-learn { --ph: var(--primary); }
 .p-sweep { --ph: #f76707; }
-.p-keep { --ph: #12b886; }
+.p-keep { --ph: #1f3a8a; } /* 시험 주간: 홈 남은 날 칸과 같은 남색 (사용자 요청) */
+:root[data-theme="dark"] .p-keep { --ph: #3b5bdb; }
 .p-exam { --ph: var(--text); }
 #sched.dialog { padding: 12px; }
 .sched-card { max-width: 560px; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px 14px; text-align: left; display: flex; flex-direction: column; gap: 10px; }
@@ -2225,3 +2226,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .sfix-pick span { color: var(--muted); font-weight: 700; }
 .sfix-pick.on { background: var(--primary); color: var(--on-primary); }
 .sfix-pick.on span { color: var(--on-primary); }
+.sfix-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.sfix-btns .btn { margin: 0; min-height: 46px; }
+/* 저장하기는 창 아래에 늘 보이게 (내용이 길어 창이 스크롤돼도) */
+#sfix .sfix-btns { position: sticky; bottom: -14px; z-index: 1; margin: 6px -14px -14px; padding: 10px 14px 14px; background: var(--card); box-shadow: 0 -1px 0 var(--line); }

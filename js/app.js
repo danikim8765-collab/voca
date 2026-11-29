@@ -760,7 +760,8 @@ function dueLoadOf(m) {
 // 총정리 문제 하나: 'w:<id>' 단어 문제 · 'e:<id>' 예문 문제. 그 밖의 학습은 단어 id 그대로(지금 보는 모드)
 const itemOf = k => { const p = parseSweepKey(k); return { id: p.id, m: p.m || ME }; };
 const seenKey = k => { const { id, m } = itemOf(k); const s = statsOf(m)[id]; return !!(s && s.s && dateStr(s.s) === dateStr()); };
-const sweepPick = () => pickBothSweep(reviewPool(), rangeWords(), { [ME]: stats, [OTHER_M]: statsOf(OTHER_M) }, { today: dateStr(), goal: sweepGoal(), exam: settings.exam, end: sweepUntil(), rest: restNow(), lap1: cleanSweepKind(settings.sweepKind).lap1, credit: sweepCredit() });
+// credit을 주면 그걸로 셈 (진도 맞추기 창에서 저장하기 전에 미리 보기)
+const sweepPick = (credit = sweepCredit()) => pickBothSweep(reviewPool(), rangeWords(), { [ME]: stats, [OTHER_M]: statsOf(OTHER_M) }, { today: dateStr(), goal: sweepGoal(), exam: settings.exam, end: sweepUntil(), rest: restNow(), lap1: cleanSweepKind(settings.sweepKind).lap1, credit });
 const sweepCredit = () => { const c = cleanSweepKind(settings.sweepKind).credit; return c && c.exam === settings.exam ? c : null; };
 // 총정리 설정 (두 모드가 같이 씀, sweepKindAt = 바꾼 시각): 단어 문제(처음엔 직접 입력)·예문 문제(처음엔 4지선다), 먼저 풀 문제(first, 처음엔 예문),
 // 1바퀴 날 수(lap1, 0 = 알아서 앞 70%쯤), 코치와 상의를 마친 총정리(talked = 그때의 총정리 첫날. 코치 탭 느낌표를 끔)
@@ -3084,66 +3085,77 @@ function openSweepFix() {
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
   const close = () => { d.hidden = true; d.onclick = $('#sfix-close').onclick = null; document.removeEventListener('keydown', key, true); if (prev && prev.focus) prev.focus(); };
   const done = () => { close(); modalDone(() => {}); };
-  const put = credit => {
-    setSweep({ credit });
-    toast('진도를 맞췄어요', 2200);
-    draw();
-  };
+  // 창 안에서 고른 것(pend)은 '저장하기'를 눌러야 바뀜. 닫기(X · 바깥 · Esc)는 저장 안 하고 나감
+  const start = sp.start, c0 = sweepCredit(), mine0 = c0 && c0.start === start ? c0 : null;
+  const pend = { ids: mine0 ? [...mine0.ids] : [], n: mine0 ? mine0.n : 0 };
+  const credOf = (ids, n) => (ids.length || n ? { start, exam: settings.exam, ids, n } : null);
+  const plain = sweepPick(null); // 맞춘 것 없이 실제 기록만으로
+  const lapEnd = sp.lap === 1 && sp.lap2Start ? sp.lap2Start : sp.end;
+  const rows = sp.lap === 1 ? sweepFound(start) : [];
+  let preview = null;
+  const doneWith = (ids, n) => sweepPick(credOf(ids, n)).done;
+  const showPreview = () => { if (preview) preview.textContent = `${doneWith(pend.ids, pend.n).toLocaleString('ko-KR')} / ${sp.total.toLocaleString('ko-KR')}`; };
   const draw = () => {
-    const p = sweepPick();
-    if (!p || p.phase !== 'final') { done(); return; }
-    const c = sweepCredit(), mine = c && c.start === p.start ? c : null;
-    const lapEnd = p.lap === 1 && p.lap2Start ? p.lap2Start : p.end;
     body.replaceChildren();
-    body.appendChild(el('p', 'sfix-lead', '기록이 날아갔거나 일정이 바뀌어서 한 게 안 쳐졌으면 여기서 맞춰요. 단어마다의 기록(맞힌 횟수 · 단계 · 복습일)은 그대로 두고, 이번 바퀴에 한 걸로만 쳐요.'));
+    body.appendChild(el('p', 'sfix-lead', '기록이 날아갔거나 일정이 바뀌어서 한 게 안 쳐졌으면 여기서 맞추고 \'저장하기\'를 눌러요. 단어마다의 기록(맞힌 횟수 · 단계 · 복습일)은 그대로 두고, 이번 바퀴에 한 걸로만 쳐요.'));
     const now = el('div', 'opt-rows');
-    for (const [k, v] of [['이번 바퀴', `${p.lap === 1 ? '1바퀴(전체)' : '2바퀴(약한 단어)'} · ${fmtDay(p.start)} ~ ${fmtDay(addDays(lapEnd, -1))}`], ['한 단어', `${p.done.toLocaleString('ko-KR')} / ${p.total.toLocaleString('ko-KR')}`], ...(mine ? [['맞춘 것', `${(p.creditIds + p.creditN).toLocaleString('ko-KR')}단어`]] : [])]) {
+    preview = el('b', null, '');
+    for (const [k, v] of [['이번 바퀴', `${sp.lap === 1 ? '1바퀴(전체)' : '2바퀴(약한 단어)'} · ${fmtDay(start)} ~ ${fmtDay(addDays(lapEnd, -1))}`], ['기록으로 한 단어', `${plain.done.toLocaleString('ko-KR')}`], ['저장하면', preview]]) {
       const r = el('div', 'opt-row');
-      r.append(el('span', null, k), el('b', null, v));
+      r.append(el('span', null, k), typeof v === 'string' ? el('b', null, v) : v);
       now.appendChild(r);
     }
     body.appendChild(now);
-    // 기록에서 찾기 (1바퀴만: 바퀴 첫날 전에 두 모드를 다 푼 단어)
-    if (p.lap === 1) {
-      const rows = sweepFound(p.start);
+    showPreview();
+    // 기록에서 찾기 (1바퀴만: 바퀴 첫날 전에 두 모드를 다 푼 단어). 다시 누르면 고른 것을 뺌
+    if (sp.lap === 1) {
       body.appendChild(el('div', 'label mt', '기록에서 찾기'));
-      if (!rows.length) body.appendChild(el('p', 'sfix-note', `총정리 첫날(${fmtDay(p.start)}) 전 7일 안에 예문 · 단어를 둘 다 푼 단어가 없어요. 기록이 없으면 아래에서 개수로 맞춰요.`));
+      if (!rows.length) body.appendChild(el('p', 'sfix-note', `총정리 첫날(${fmtDay(start)}) 전 7일 안에 예문 · 단어를 둘 다 푼 단어가 없어요. 기록이 없으면 아래에서 개수로 맞춰요.`));
       else {
-        body.appendChild(el('p', 'sfix-note', `총정리 첫날이 ${fmtDay(p.start)}로 잡혀 있어서 그 전에 푼 건 안 쳐졌어요. 실제로 총정리를 시작한 날을 고르면 그날부터 예문 · 단어를 둘 다 푼 단어를 한 걸로 쳐요.`));
+        body.appendChild(el('p', 'sfix-note', `총정리 첫날이 ${fmtDay(start)}로 잡혀 있어서 그 전에 푼 건 안 쳐졌어요. 실제로 총정리를 시작한 날을 고르면 그날부터 예문 · 단어를 둘 다 푼 단어를 한 걸로 쳐요.`));
         const list = el('div', 'sfix-list');
         for (const r of rows) {
-          const on = !!mine && mine.ids.length === r.ids.length && r.ids.every(id => mine.ids.includes(id));
+          const on = pend.ids.length === r.ids.length && r.ids.every(id => pend.ids.includes(id));
           const b = el('button', 'sfix-pick' + (on ? ' on' : ''));
           b.type = 'button';
+          b.setAttribute('aria-pressed', on);
           b.append(el('b', null, `${fmtDay(r.d)}(${weekday(r.d)})부터`), el('span', null, `${r.ids.length.toLocaleString('ko-KR')}단어`));
-          b.addEventListener('click', () => put({ start: p.start, exam: settings.exam, ids: r.ids, n: mine ? mine.n : 0 }));
+          b.addEventListener('click', () => { pend.ids = on ? [] : [...r.ids]; pend.n = 0; draw(); });
           list.appendChild(b);
         }
         body.appendChild(list);
       }
     }
-    // 개수로 맞추기: 이번 바퀴에서 한 단어 N개 → 모자란 만큼 앞의 단어를 한 걸로
+    // 개수로 맞추기: 이번 바퀴에서 한 단어 N개 → 모자란 만큼 앞의 단어를 한 걸로 (적는 대로 '저장하면'이 바뀜)
     body.appendChild(el('div', 'label mt', '개수로 맞추기'));
     body.appendChild(el('p', 'sfix-note', '이번 바퀴에서 한 단어가 모두 몇 개인지 적어요. 모자란 만큼 앱이 내는 순서대로 앞의 단어를 한 걸로 쳐요. 실제로 푼 기록보다 줄일 수는 없어요.'));
-    const base = p.done - p.creditN;
+    const base = doneWith(pend.ids, 0);
     const row = el('div', 'day-count');
     const inp = el('input', 'type-input dc-input');
-    Object.assign(inp, { type: 'number', inputMode: 'numeric', min: base, max: p.total, value: String(p.done) });
+    Object.assign(inp, { type: 'number', inputMode: 'numeric', min: base, max: sp.total, value: String(doneWith(pend.ids, pend.n)) });
     inp.setAttribute('aria-label', '이번 바퀴에서 한 단어 수');
-    const val = () => Math.max(base, Math.min(p.total, Math.round(Number(inp.value) || 0)));
-    const ok = el('button', 'btn small cp-ok dc-ok', '이 개수로');
-    ok.type = 'button';
-    const pick = () => put({ start: p.start, exam: settings.exam, ids: mine ? mine.ids : [], n: val() - base });
-    ok.addEventListener('click', pick);
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pick(); } });
-    row.append(inp, el('span', 'dc-unit', `/ ${p.total.toLocaleString('ko-KR')}단어`), ok);
+    inp.addEventListener('input', () => { pend.n = Math.max(0, Math.min(sp.total, Math.round(Number(inp.value) || 0)) - base); showPreview(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveFix(); } });
+    row.append(inp, el('span', 'dc-unit', `/ ${sp.total.toLocaleString('ko-KR')}단어`));
     body.appendChild(row);
-    if (mine) {
-      const clr = el('button', 'btn ghost small dc-clear', '맞춘 것 지우기');
-      clr.type = 'button';
-      clr.addEventListener('click', () => put(null));
-      body.appendChild(clr);
-    }
+    // 아래: 맞춘 것 지우기 · 저장하기
+    const btns = el('div', 'sfix-btns');
+    const clr = el('button', 'btn secondary', '맞춘 것 지우기');
+    clr.type = 'button';
+    clr.disabled = !pend.ids.length && !pend.n;
+    clr.addEventListener('click', () => { pend.ids = []; pend.n = 0; draw(); });
+    const ok = el('button', 'btn primary', '저장하기');
+    ok.type = 'button';
+    ok.addEventListener('click', saveFix);
+    btns.append(clr, ok);
+    body.appendChild(btns);
+  };
+  const saveFix = () => {
+    const next = credOf(pend.ids, pend.n);
+    const same = JSON.stringify(next && { i: next.ids, n: next.n }) === JSON.stringify(mine0 && { i: mine0.ids, n: mine0.n });
+    if (!same) setSweep({ credit: next });
+    done();
+    toast(same ? '바뀐 게 없어요' : next ? '진도를 맞췄어요' : '맞춘 것을 지웠어요', 2200);
   };
   d.hidden = false;
   modalOpen(close);
