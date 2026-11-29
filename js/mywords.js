@@ -7,7 +7,11 @@
 //              nc 1이면 '노트에만'(카드로 배우지 않음, 단어장에만), pr '먼저 배우기'를 누른 시각 }
 //  hit[단어책 id] = 단어책에 있는 단어를 또 적은 것 { w 단어, m 그 지문에서의 뜻, x: [지문 문장], n 횟수, d 마지막으로 적은 날, t 그 시각, u }
 //  지운 것은 { del: 1, u } (TOMB_KEEP 지나면 버림). round = '단어책 새로 시작' { n 몇 바퀴째, at, w: { 단어책 id: 지난 바퀴에 틀린 횟수 } }
-//  cfg = 두 모드가 같이 쓰는 설정 { per 하루 새 내 단어(숫자, 또는 'all' = 올린 단어 전부), at 바꾼 시각 }
+//  cfg = 두 모드가 같이 쓰는 설정 { per 하루 새 내 단어(숫자, 또는 'all' = 올린 단어 전부), main 주 단어장('' = 책, 아니면 내 단어장 id),
+//        restX 주 단어장이 아닌 단어장의 복습 간격 배수(REST_XS 중 하나), at 바꾼 시각 }
+//  books[단어장 id] = 학생이 만든 내 단어장 { n 이름, t 만든 시각, u 고친 시각 } (지운 건 { del: 1, u })
+//  my·hit의 bk = 어느 내 단어장에 어느 날 올렸나 { 단어장 id: ['YYYY-MM-DD', …] }. 같은 단어는 카드 하나이고 단어장 여러 개에 들 수 있음.
+//   bk가 없는 예전 것은 기본 단어장(DEFAULT_BOOK '내 단어장')에, 올린 날들로 (bookDates)
 import { parseCSV, mapColumns, formRegex, sameSense, makeBlanks, TOMB_KEEP } from './core.js';
 
 export const MY_KEY = 'voca.mywords.v1';
@@ -18,8 +22,92 @@ export const MAX_SENT = 3; // 단어 하나에 남기는 지문 문장 (새것�
 export const MY_PER_DAY = 'all';
 export const perLimit = per => (per === 'all' || !(+per > 0) ? Infinity : +per);
 
-export const myCfg = store => ({ per: MY_PER_DAY, at: 0, ...((store && store.cfg) || {}) });
-export const emptyMy = () => ({ v: 1, my: {}, hit: {}, round: null });
+// 주 단어장이 아닌 단어장의 복습 간격 배수 (학습 계획·코치에서 고름. 3배쯤이면 거의 잊어서 넣지 않음)
+export const REST_XS = [1, 1.25, 1.5, 2];
+export const REST_X = 1.5;
+export const cleanRestX = x => (REST_XS.includes(+x) ? +x : REST_X);
+export const myCfg = store => {
+  const c = { per: MY_PER_DAY, main: '', at: 0, ...((store && store.cfg) || {}) };
+  return { ...c, main: typeof c.main === 'string' ? c.main : '', restX: cleanRestX(c.restX) };
+};
+export const emptyMy = () => ({ v: 1, my: {}, hit: {}, books: {}, round: null });
+
+// ---------- 내 단어장 ----------
+export const DEFAULT_BOOK = 'my';
+export const DEFAULT_BOOK_NAME = '내 단어장';
+export const BOOK_NAME_MAX = 20;
+export const cleanBookName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, BOOK_NAME_MAX);
+const uniqDates = ds => [...new Set(ds.filter(d => /^\d{4}-\d\d-\d\d$/.test(d || '')))].sort();
+// 단어(내 단어·또 적은 단어책 단어)가 든 단어장과 그 단어장에 올린 날들. 예전 것(bk 없음)은 기본 단어장에 올린 날 전부로
+export function bookDates(it) {
+  if (!live(it)) return {};
+  if (it.bk && typeof it.bk === 'object') {
+    const out = {};
+    for (const [b, ds] of Object.entries(it.bk)) { const u = uniqDates(Array.isArray(ds) ? ds : []); if (u.length) out[b] = u; }
+    return out;
+  }
+  const ds = uniqDates([it.d, it.hd, ...(it.x || []).map(x => x && x.d)]);
+  return ds.length ? { [DEFAULT_BOOK]: ds } : {};
+}
+// 내 단어장 목록 (만든 순서). 예전 단어가 기본 단어장에 들어 있으면 이름을 안 지었어도 '내 단어장'으로 보여 줌
+export function myBooks(store) {
+  const books = (store && store.books) || {};
+  const out = Object.entries(books).filter(([, v]) => live(v)).map(([id, v]) => ({ id, name: cleanBookName(v.n) || DEFAULT_BOOK_NAME, t: v.t || 0 }));
+  if (!books[DEFAULT_BOOK]) {
+    const used = [...Object.values((store && store.my) || {}), ...Object.values((store && store.hit) || {})].some(it => bookDates(it)[DEFAULT_BOOK]);
+    if (used) out.push({ id: DEFAULT_BOOK, name: DEFAULT_BOOK_NAME, t: 0 });
+  }
+  return out.sort((a, b) => a.t - b.t || a.name.localeCompare(b.name));
+}
+const newBookId = now => 'b' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+/** 새 내 단어장 → { store, id } (이름이 비었으면 store 그대로, id '') */
+export function createBook(store, name, now = Date.now()) {
+  const n = cleanBookName(name);
+  if (!n) return { store, id: '' };
+  const id = newBookId(now);
+  return { store: { ...store, books: { ...(store.books || {}), [id]: { n, t: now, u: now } } }, id };
+}
+export function renameBook(store, id, name, now = Date.now()) {
+  const n = cleanBookName(name);
+  const b = (store.books || {})[id];
+  if (!n || (b && !live(b)) || (!b && id !== DEFAULT_BOOK)) return store;
+  return { ...store, books: { ...(store.books || {}), [id]: { ...(b || { t: 0 }), n, u: now } } };
+}
+// 단어 하나를 단어장 하나에서 뺌: 다른 단어장에도 있으면 거기서만 빼고, 그 단어장에만 있었으면 지움(지운 표시)
+function dropFrom(it, book, now) {
+  const bd = bookDates(it);
+  if (!bd[book]) return it;
+  const { [book]: _, ...rest } = bd;
+  return Object.keys(rest).length ? { ...it, bk: rest, u: now } : { del: 1, u: now };
+}
+/** 내 단어장 지우기 → { store, gone: [그 단어장에만 있어서 지운 단어 id(my|… 또는 단어책 id)] } */
+export function deleteBook(store, id, now = Date.now()) {
+  const my = { ...(store.my || {}) }, hit = { ...(store.hit || {}) }, gone = [];
+  for (const [k, it] of Object.entries(my)) { if (!live(it) || !bookDates(it)[id]) continue; my[k] = dropFrom(it, id, now); if (my[k].del) gone.push(myId(k)); }
+  for (const [k, it] of Object.entries(hit)) { if (!live(it) || !bookDates(it)[id]) continue; hit[k] = dropFrom(it, id, now); if (hit[k].del) gone.push(k); }
+  const books = { ...(store.books || {}), [id]: { del: 1, u: now } };
+  const c = store.cfg && store.cfg.main === id ? { cfg: { ...store.cfg, main: '', at: now } } : {};
+  return { store: { ...store, my, hit, books, ...c }, gone };
+}
+/** 단어 하나를 그 단어장에서 빼기 (my면 원형 key, 아니면 단어책 id) → { store, gone: 아예 지워졌으면 true } */
+export function removeFromBook(store, { key = '', bookId = '' }, book, now = Date.now()) {
+  if (key) {
+    const it = store.my && store.my[key];
+    if (!live(it)) return { store, gone: false };
+    const n = dropFrom(it, book, now);
+    return { store: { ...store, my: { ...store.my, [key]: n } }, gone: !!n.del };
+  }
+  const it = store.hit && store.hit[bookId];
+  if (!live(it)) return { store, gone: false };
+  const n = dropFrom(it, book, now);
+  return { store: { ...store, hit: { ...store.hit, [bookId]: n } }, gone: !!n.del };
+}
+// 단어장에 그날 올린 것으로 적음
+const addBookDate = (it, book, date) => {
+  if (!book) return it.bk ? { bk: it.bk } : {};
+  const bd = bookDates(it);
+  return { bk: { ...bd, [book]: uniqDates([...(bd[book] || []), date]) } };
+};
 export const myKey = w => String(w || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
 export const myId = key => 'my|' + key;
 export const keyOfId = id => String(id).slice(3);
@@ -231,20 +319,29 @@ export function matchRows(rows, bookWords, store = emptyMy()) {
  *  en.note: '노트에만' (새 내 단어는 카드로 배우지 않고 단어장에만. 이미 있는 내 단어면 처음부터 다시 하지 않고 문장만 더함)
  *  note를 고르지 않고 다시 올린 '노트에만' 단어는 카드가 됨 (또 막혔으니)
  */
-export function applyImport(store, entries, { now = Date.now() } = {}) {
+export function applyImport(store, entries, { now = Date.now(), book = '' } = {}) {
   const out = { ...store, v: 1, my: { ...(store.my || {}) }, hit: { ...(store.hit || {}) }, round: store.round || null };
+  if (book === DEFAULT_BOOK && !(out.books && out.books[DEFAULT_BOOK])) out.books = { ...(out.books || {}), [DEFAULT_BOOK]: { n: DEFAULT_BOOK_NAME, t: 0, u: now } };
   const newMy = [], hitMy = [], hitBook = [];
   const sent = r => ({ e: r.ex, ...(r.exko ? { ko: r.exko } : {}), ...(r.src ? { src: r.src } : {}), d: r.date });
   const addSent = (list, r) => (r.ex ? [sent(r), ...(list || []).filter(x => normSent(x.e) !== normSent(r.ex))] : list || []).slice(0, MAX_SENT);
   for (const en of entries) {
     const r = en.row;
     let act = en.act;
-    if (act === 'skip') continue;
+    // 이미 올린 문장: 카드는 그대로. 다른 단어장에 올렸으면 그 단어장에만 더함
+    if (act === 'skip') {
+      if (!book) continue;
+      const isMy = String(en.target).startsWith('my|');
+      const k = isMy ? keyOfId(en.target) : en.target, bag = isMy ? out.my : out.hit;
+      const it = bag[k];
+      if (live(it) && !(bookDates(it)[book] || []).includes(r.date)) bag[k] = { ...it, ...addBookDate(it, book, r.date), u: now };
+      continue;
+    }
     if (act === 'book' && !en.book) act = 'new';
     if (act === 'book') {
       const id = en.book.id;
       const h = live(out.hit[id]) ? out.hit[id] : { n: 0, x: [] };
-      out.hit[id] = { ...h, w: en.book.word, m: r.meaning, n: (h.n || 0) + 1, d: r.date, t: now, u: now, x: addSent(h.x, r) };
+      out.hit[id] = { ...h, w: en.book.word, m: r.meaning, n: (h.n || 0) + 1, d: r.date, t: now, u: now, x: addSent(h.x, r), ...addBookDate(h, book, r.date) };
       if (!hitBook.includes(id)) hitBook.push(id);
       continue;
     }
@@ -257,7 +354,7 @@ export function applyImport(store, entries, { now = Date.now() } = {}) {
         ...rest, m: it.m || r.meaning, p: it.p || r.pos, b: it.b || r.form,
         ...(r.ex2 ? { e2: r.ex2, e2ko: r.ex2ko } : {}),
         x: addSent(it.x, r), n: (it.n || 1) + 1, hd: r.date, u: now,
-        ...(en.note && nc ? { nc: 1 } : {}),
+        ...(en.note && nc ? { nc: 1 } : {}), ...addBookDate(it, book, r.date),
       };
       if (!en.note && !hitMy.includes(id) && !newMy.includes(id)) hitMy.push(id);
     } else {
@@ -265,7 +362,7 @@ export function applyImport(store, entries, { now = Date.now() } = {}) {
         w: r.word, ...(r.form ? { b: r.form } : {}), m: r.meaning, ...(r.pos ? { p: r.pos } : {}),
         x: addSent([], r), ...(r.ex2 ? { e2: r.ex2, ...(r.ex2ko ? { e2ko: r.ex2ko } : {}) } : {}),
         ...(act === 'deriv' && en.of ? { of: en.of } : {}), n: 1, d: r.date, t: now, u: now,
-        ...(en.note ? { nc: 1 } : {}),
+        ...(en.note ? { nc: 1 } : {}), ...(book ? { bk: { [book]: [r.date] } } : {}),
       };
       if (!en.note) newMy.push(id);
     }
@@ -303,6 +400,7 @@ export function myWordObjects(store) {
       star: false, koMark: '', pos: it.p || '', pron: '',
       extras, source: 'my', of: it.of || '', n: it.n || 1, note: !!it.nc, pr: it.pr || 0, t: it.t || 0,
       added: it.d || '', dates: [...new Set([it.d, ...x.map(s => s.d)].filter(Boolean))].sort(),
+      books: bookDates(it),
     };
   });
 }
@@ -338,7 +436,7 @@ export function mergeMy(a, b, { pruneBefore = 0 } = {}) {
   };
   const later = k => { const x = a && a[k], y = b && b[k]; return !x ? y || null : !y ? x : (x.at || 0) >= (y.at || 0) ? x : y; };
   const cfg = later('cfg');
-  return { v: 1, my: pick(a && a.my, b && b.my), hit: pick(a && a.hit, b && b.hit), round: later('round'), ...(cfg ? { cfg } : {}) };
+  return { v: 1, my: pick(a && a.my, b && b.my), hit: pick(a && a.hit, b && b.hit), books: pick(a && a.books, b && b.books), round: later('round'), ...(cfg ? { cfg } : {}) };
 }
 export const MY_PRUNE = TOMB_KEEP;
 export function sameMy(x, y) {
@@ -347,22 +445,12 @@ export function sameMy(x, y) {
     return kp.length === kq.length && kp.every(k => q[k] && (p[k].u || 0) === (q[k].u || 0) && !!p[k].del === !!q[k].del);
   };
   const r = (o, k) => (o && o[k] ? o[k].at || 0 : 0);
-  return eq(x && x.my, y && y.my) && eq(x && x.hit, y && y.hit) && r(x, 'round') === r(y, 'round') && r(x, 'cfg') === r(y, 'cfg');
+  return eq(x && x.my, y && y.my) && eq(x && x.hit, y && y.hit) && eq(x && x.books, y && y.books) && r(x, 'round') === r(y, 'round') && r(x, 'cfg') === r(y, 'cfg');
 }
 
-// 졸업한 내 단어는 가볍게: Claude 예문과 지난 지문 문장을 빼고 가장 최근 지문 문장 하나만 (기기마다 알아서, 고친 시각은 그대로)
-export function slimMy(store, isGrad) {
-  let changed = false;
-  const my = { ...store.my };
-  for (const [k, it] of Object.entries(my)) {
-    if (!live(it) || !isGrad(myId(k))) continue;
-    if (!it.e2 && !it.e2ko && (it.x || []).length <= 1) continue;
-    const { e2, e2ko, ...rest } = it;
-    my[k] = { ...rest, x: (it.x || []).slice(0, 1) };
-    changed = true;
-  }
-  return changed ? { ...store, my } : store;
-}
+// 내 단어 저장 크기 (계정 서버는 파일 하나에 FILE_MAX자까지, server/worker.js). 졸업해도 줄이지 않아서 설정에 얼마나 썼는지 보여 줌
+export const MY_FILE_MAX = 1_500_000;
+export const myUsage = store => JSON.stringify(store || {}).length / MY_FILE_MAX;
 
 const csvCell = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 /** 내 단어 내보내기: 올릴 때와 같은 형식 (다시 올려도 그대로, Claude에게 주고 시험지를 만들게 해도 됨). 단어책 단어를 또 적은 것도 같이 */

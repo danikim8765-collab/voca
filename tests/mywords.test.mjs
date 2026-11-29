@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rowsToWords, applyResult, questionKind, willGraduate, choicesFirst, mergeProgress, pickReview, isDue, buildPlan, GRAD_BOOK, GRAD_MY, addDays } from '../js/core.js';
-import { parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, slimMy, exportMyCSV, deleteMy, emptyMy, MY_HEADER, MY_COLS, CLAUDE_PROMPT, myId } from '../js/mywords.js';
+import { parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, deleteMy, emptyMy, MY_HEADER, MY_COLS, CLAUDE_PROMPT, myId } from '../js/mywords.js';
 
 const BOOK = rowsToWords([{ name: 'b.csv', text: `DAY,단어,뜻,파생어,예문,예문해석,예문2
 26,fatal,"치명적인, 결정적인","fatality 명 1. 사망자(수) / fatally 부 치명적으로",The fatal accident was caused by fog.,그 치명적인 사고는 안개 때문이었다.,It was a fatal mistake.
@@ -142,12 +142,9 @@ test('동기화 합치기: 단어마다 더 최근 것, 지운 표시, 오래된
   assert.ok(d.my.x.del && !myWordObjects(d).some(w => w.word === 'x'));
 });
 
-test('졸업한 내 단어는 가볍게, 내보내기는 다시 올릴 수 있는 형식', () => {
+test('내보내기는 다시 올릴 수 있는 형식', () => {
   const { rows } = parseMyText(FILE, { today: '2026-12-30' });
   const st = applyImport(emptyMy(), matchRows(rows, BOOK), { now: 1000 }).store;
-  const slim = slimMy(st, id => id === 'my|ubiquitous');
-  assert.ok(!slim.my.ubiquitous.e2);
-  assert.ok(slim.my.fatality === st.my.fatality);
   const csv = exportMyCSV(st);
   assert.ok(csv.startsWith(MY_HEADER));
   const back = parseMyText(csv, { today: 'x' }).rows;
@@ -270,4 +267,79 @@ test('AI 정리 부탁: 형식·오늘 날짜·목록을 담고, 받은 글의 �
   assert.equal(aiNote('빈 칸이 흐려서 1개는 못 읽었어요.\n' + FILE), '빈 칸이 흐려서 1개는 못 읽었어요.');
   const { rows } = parseMyText('정리했어요\n' + FILE, { today: '2026-12-30' });
   assert.equal(rows.length, 4);
+});
+
+// ---------- 내 단어장 (여러 개 · 카드는 하나) ----------
+test('내 단어장: 예전 단어는 기본 단어장, 올리면 고른 단어장에 그날로', async () => {
+  const { myBooks, createBook, renameBook, bookDates, DEFAULT_BOOK, DEFAULT_BOOK_NAME } = await import('../js/mywords.js');
+  const { rows } = parseMyText(FILE, { today: '2026-12-30' });
+  // 예전처럼 단어장 없이 올린 것 → 기본 단어장 '내 단어장'에 올린 날로
+  const old = applyImport(emptyMy(), matchRows(rows, BOOK), { now: 1000 }).store;
+  assert.deepEqual(myBooks(old).map(b => b.name), [DEFAULT_BOOK_NAME]);
+  assert.deepEqual(bookDates(old.my.ubiquitous), { [DEFAULT_BOOK]: ['2026-12-28'] });
+  assert.deepEqual(Object.keys(bookDates(old.hit['31|study'])), [DEFAULT_BOOK]);
+  // 새 단어장을 만들어 같은 단어를 다른 날 올리면: 카드는 하나, 단어장마다 그날
+  const mk = createBook(old, '  방학   모의고사 ', 2000);
+  assert.ok(mk.id);
+  assert.deepEqual(myBooks(mk.store).map(b => b.name), [DEFAULT_BOOK_NAME, '방학 모의고사']);
+  const again = parseMyText(FILE.replace(/2026[-.]12[-.]28/g, '2027-01-03'), { today: '2027-01-03' }).rows;
+  const two = applyImport(mk.store, matchRows(again, BOOK, mk.store), { now: 3000, book: mk.id }).store;
+  assert.deepEqual(bookDates(two.my.ubiquitous), { [DEFAULT_BOOK]: ['2026-12-28'], [mk.id]: ['2027-01-03'] });
+  assert.equal(Object.keys(two.my).length, Object.keys(old.my).length); // 카드는 하나
+  // 이름 바꾸기 (기본 단어장도)
+  const rn = renameBook(two, DEFAULT_BOOK, '학교 내신', 4000);
+  assert.deepEqual(myBooks(rn).map(b => b.name), ['학교 내신', '방학 모의고사']);
+  assert.equal(renameBook(rn, mk.id, '   ', 5000), rn);
+  assert.ok(!createBook(rn, '').id);
+});
+
+test('내 단어장: 같은 문장을 다른 단어장에 올리면 카드는 그대로, 그 단어장에만 더함', async () => {
+  const { createBook, bookDates } = await import('../js/mywords.js');
+  const { rows } = parseMyText(FILE, { today: '2026-12-30' });
+  const a = createBook(emptyMy(), 'A', 1);
+  const st = applyImport(a.store, matchRows(rows, BOOK, a.store), { now: 10, book: a.id }).store;
+  const b = createBook(st, 'B', 20);
+  const en = matchRows(rows, BOOK, b.store);
+  assert.ok(en.every(x => x.act === 'skip'));
+  const r = applyImport(b.store, en, { now: 30, book: b.id });
+  assert.equal(r.newMy.length + r.hitMy.length + r.hitBook.length, 0); // 처음부터 다시 하지 않음
+  assert.deepEqual(Object.keys(bookDates(r.store.my.ubiquitous)).sort(), [a.id, b.id].sort());
+  assert.ok(bookDates(r.store.hit['31|study'])[b.id]);
+});
+
+test('내 단어장 지우기: 그 단어장에만 있던 단어는 지우고, 다른 데도 있으면 거기서만 뺌', async () => {
+  const { createBook, deleteBook, removeFromBook, bookDates, myBooks, myCfg } = await import('../js/mywords.js');
+  const { rows } = parseMyText(FILE, { today: '2026-12-30' });
+  // A에 다 올리고, B에는 ubiquitous(내 단어)와 study(단어책 단어)만
+  const a = createBook(emptyMy(), 'A', 1);
+  let st = applyImport(a.store, matchRows(rows, BOOK, a.store), { now: 10, book: a.id }).store;
+  const b = createBook(st, 'B', 20);
+  const some = rows.filter(r => ['ubiquitous', 'study'].includes(r.word));
+  st = applyImport(b.store, matchRows(some, BOOK, b.store), { now: 30, book: b.id }).store;
+  st = { ...st, cfg: { per: 'all', main: a.id, at: 5 } };
+  const d = deleteBook(st, a.id, 40);
+  assert.ok(!myBooks(d.store).some(x => x.id === a.id));
+  assert.equal(myCfg(d.store).main, ''); // 주 단어장이던 걸 지우면 책으로
+  assert.deepEqual(d.gone.sort(), ['32|give up', 'my|fatality'].sort());
+  assert.deepEqual(Object.keys(bookDates(d.store.my.ubiquitous)), [b.id]);
+  assert.deepEqual(Object.keys(bookDates(d.store.hit['31|study'])), [b.id]);
+  // 단어 하나 빼기: 다른 단어장에도 있으면 거기서만, 아니면 지움
+  const r1 = removeFromBook(st, { key: 'ubiquitous' }, a.id, 50);
+  assert.ok(!r1.gone && !bookDates(r1.store.my.ubiquitous)[a.id]);
+  const r2 = removeFromBook(st, { key: 'fatality' }, a.id, 50);
+  assert.ok(r2.gone && r2.store.my.fatality.del);
+  const r3 = removeFromBook(st, { bookId: '32|give up' }, a.id, 50);
+  assert.ok(r3.gone && r3.store.hit['32|give up'].del);
+});
+
+test('내 단어장 설정: 주 단어장 · 복습 간격 배수, 합치기에 단어장도', async () => {
+  const { myCfg, cleanRestX, createBook, REST_X, myUsage } = await import('../js/mywords.js');
+  assert.deepEqual([myCfg(emptyMy()).main, myCfg(emptyMy()).restX], ['', REST_X]);
+  assert.equal(cleanRestX(3), REST_X);
+  assert.equal(cleanRestX('1.25'), 1.25);
+  const a = createBook(emptyMy(), 'A', 1), b = createBook(emptyMy(), 'B', 2);
+  const m = mergeMy(a.store, b.store);
+  assert.equal(Object.keys(m.books).length, 2);
+  assert.ok(!sameMy(m, a.store) && sameMy(m, mergeMy(m, b.store)));
+  assert.ok(myUsage(m) > 0 && myUsage(m) < 0.01);
 });

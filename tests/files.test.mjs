@@ -16,3 +16,10 @@ test('CSV 저장본: 예전 이름은 새 이름으로 옮김', async () => {
   store[CSV_CACHE_KEY] = JSON.stringify({ 'VOCA_26-37.csv': 'old', '능률보카 수능 고난도_VOCA_26-37.csv': 'new' });
   assert.deepEqual(cachedCSVTexts().map(t => t.text), ['new']);
 });
+
+test('단어장(책) 이름은 파일 이름에서', async () => {
+  const { bookNameOf } = await import('../js/files.js');
+  assert.equal(bookNameOf('능률보카 수능 고난도_VOCA_26-37.csv'), '능률보카 수능 고난도');
+  assert.equal(bookNameOf('local:수능특강_1.csv'), '수능특강');
+  assert.equal(bookNameOf('words.csv'), 'words');
+});
