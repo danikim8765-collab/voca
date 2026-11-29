@@ -307,6 +307,19 @@ test('코치와 이야기: 날짜별 개수(n) · 분명히 시킨 건 바로 �
   assert.equal(r3.plan, null);
   assert.equal(r3.apply, true);
   assert.equal(r3.options[0].perDay, 40);
+  // 총정리 첫날 바로잡기: 학생이 '그제'라고 했으면 AI가 날짜를 잘못 셈해도 앱이 그제로
+  reply = claudeText(JSON.stringify({ mood: 'normal', text: '그제로 바꿨어요.', act: 'apply', options: [{ label: '그제부터', why: '', days: [], exam: '', goal: '2026-11-26', rest: '', perDay: 0, review: 0, today: -1 }], quiz: { what: '', n: 0, words: [] }, remember: '' }));
+  const r4 = await aiCoachChat({ ...args, message: '총정리 그제부터 시작했는데 오늘부터로 되어 있어' });
+  assert.equal(r4.options[0].goal, '2026-11-27');
+  // AI가 '바꿨어요'라고만 하고 안을 안 내면 앱이 안을 만듦 (시키는 말이 없으면 카드로, 말은 카드를 누르라고)
+  reply = claudeText(JSON.stringify({ mood: 'normal', text: '총정리 시작일을 그제로 바꿨어요.', act: '', options: [], quiz: { what: '', n: 0, words: [] }, remember: '' }));
+  const r5 = await aiCoachChat({ ...args, message: '총정리 그제부터 시작했는데 오늘부터로 되어 있어' });
+  assert.equal(r5.options[0].goal, '2026-11-27');
+  assert.equal(r5.apply, undefined);
+  assert.match(r5.text, /이렇게 할게요/);
+  const r6 = await aiCoachChat({ ...args, message: '총정리 어제부터 했어. 어제부터로 바꿔줘' });
+  assert.equal(r6.options[0].goal, '2026-11-28');
+  assert.equal(r6.apply, true);
 });
 
 test('코치와 이야기: 앱 자료(<data>)와 학생 말에 나온 단어 자료(<lookup>)를 넘기고, 목표일·시험일 설명도 지시에 있음', async () => {
@@ -846,6 +859,13 @@ test('코치 안의 날짜: "다음 주 목" 같은 주·요일 표시를 앱이
   assert.equal(dayFromLabel('다음 주 화', '2026-11-30'), '2026-12-08'); // 월요일에 말하면 다음 주는 12/7부터
   assert.equal(dayFromLabel('2026-12-05', sat), '2026-12-05');
   assert.equal(dayFromLabel('언젠가', sat), '언젠가');
+  assert.equal(dayFromLabel('어제', sat), '2026-11-27');
+  assert.equal(dayFromLabel('그제', sat), '2026-11-26');
+  // 총정리 첫날은 이미 시작한 걸 바로잡을 때 지난 2주까지 (시험일은 앞날만)
+  const g = cleanOption({ label: 'x', days: [], exam: '어제', goal: '어제', rest: '', perDay: 0, review: 0, today: -1 }, sat);
+  assert.equal(g.goal, '2026-11-27');
+  assert.equal(g.exam, '');
+  assert.equal(cleanOption({ label: 'x', days: [], exam: '', goal: '2026-11-01', rest: '', perDay: 0, review: 0, today: -1 }, sat), null); // 2주 넘게 지난 날은 버림
   const o = cleanOption({ label: 'x', days: [{ date: '다음 주 목', load: 'light' }, { date: '이번 주 목', load: 'rest' }], exam: '', goal: '', rest: '', perDay: 0, review: 0, today: -1 }, sat);
   assert.deepEqual(o.days, [{ date: '2026-12-03', load: 'light' }]); // 이번 주 목(11/26)은 지난 날이라 버림
 });

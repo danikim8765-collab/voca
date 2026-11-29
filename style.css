@@ -2123,31 +2123,37 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }
 
 /* ---------- 시험 주간 · 감 유지 (총정리를 일찍 끝낸 뒤 시험 전날까지, app.js inKeep) ----------
-   총정리의 불 색 대신 차분한 청록. 이제 훑는 게 아니라 감만 이어 가는 때라는 게 한눈에 보이게 (2026-11-29 사용자와 정함) */
+   총정리의 불 색 대신 차분한 남색. 이제 훑는 게 아니라 감만 이어 가는 때라는 게 한눈에 보이게
+   (2026-11-29 처음엔 청록 → 사용자 요청으로 남색. 홈 남은 날 칸 · 내 일정표의 시험 주간과 같은 색. 보라는 앱 강조 색이라 피함) */
 #card-today.sweep-mode[data-heat="keep"],
 :root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"] {
-  --heat: #0ca678; --go-fg: #ffffff; --go-bg: linear-gradient(150deg, #38d9a9 0%, #12b886 50%, #0c8599 100%);
+  --heat: #1f3a8a; --go-fg: #ffffff; --go-bg: linear-gradient(150deg, #3b5bdb 0%, #243b9e 50%, #172566 100%);
 }
 :root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"].go::before,
 :root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"].go::after { content: none; }
 :root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"].go,
-#card-today.sweep-mode[data-heat="keep"].go { box-shadow: 0 16px 36px -14px rgba(12, 166, 120, .55); }
-/* 남은 날 칸: 감 유지 날은 작은 점 (총정리 날보다 가볍다는 뜻) */
-/* 2026-11-29 사용자 요청: 총정리 날과 헷갈리지 않게 더 작게 + 남색으로 채움 (보라는 앱 강조 색이라 피함) */
+#card-today.sweep-mode[data-heat="keep"].go { box-shadow: 0 16px 36px -14px rgba(23, 37, 102, .6); }
+:root[data-theme="dark"] #card-today.sweep-mode[data-heat="keep"]:not(.go) { --heat: #91a7ff; }
+/* 남은 날 칸: 감 유지 날은 작은 점 (총정리 날보다 가볍다는 뜻)
+   2026-11-29 사용자 요청: 총정리 날과 헷갈리지 않게 더 작게 + 남색으로 채움. 남색 카드(시험 주간이 된 뒤) 위에선 흰 점 */
 .sd.keep i { transform: scale(.6); }
 .sd.keep.next i, .sd.keep.rest i { background: #1f3a8a; box-shadow: none; opacity: 1; }
 .sd.keep.next small { opacity: .8; }
 :root[data-theme="dark"] .sd.keep.next i, :root[data-theme="dark"] .sd.keep.rest i { background: #3b5bdb; }
-:root[data-phase="keep"][data-view="sweep"] .sw-title, :root[data-phase="keep"] #sw-weak .prog-num b { color: #0ca678; }
-:root[data-theme="dark"][data-phase="keep"][data-view="sweep"] .sw-title, :root[data-theme="dark"][data-phase="keep"] #sw-weak .prog-num b { color: #63e6be; }
-:root[data-phase="keep"] .sweep-banner { background: linear-gradient(135deg, #38d9a9 0%, #12b886 55%, #0c8599 100%); }
+#card-today.go[data-heat="keep"] .sd.keep.next i, #card-today.go[data-heat="keep"] .sd.keep.rest i { background: color-mix(in srgb, var(--go-fg) 60%, transparent); }
+:root[data-phase="keep"][data-view="sweep"] .sw-title, :root[data-phase="keep"] #sw-weak .prog-num b { color: #1f3a8a; }
+:root[data-theme="dark"][data-phase="keep"][data-view="sweep"] .sw-title, :root[data-theme="dark"][data-phase="keep"] #sw-weak .prog-num b { color: #91a7ff; }
+:root[data-phase="keep"] .sweep-banner { background: linear-gradient(135deg, #3b5bdb 0%, #243b9e 55%, #172566 100%); }
 :root[data-phase="keep"] .sweep-banner .sb-fire { display: none; }
-:root[data-phase="keep"][data-view="sweep"] #resume-card #btn-resume { background: linear-gradient(135deg, #38d9a9 0%, #12b886 55%, #0c8599 100%); }
-:root[data-phase="keep"][data-view="sweep"] #resume-card { box-shadow: inset 0 0 0 2px color-mix(in srgb, #12b886 35%, transparent); }
-/* 네온: 청록 튜브 */
+:root[data-phase="keep"][data-view="sweep"] #resume-card #btn-resume { background: linear-gradient(135deg, #3b5bdb 0%, #243b9e 55%, #172566 100%); }
+:root[data-phase="keep"][data-view="sweep"] #resume-card { box-shadow: inset 0 0 0 2px color-mix(in srgb, #243b9e 35%, transparent); }
+/* 네온: 남색 튜브 (어두운 바탕에서 보이게 밝은 남청) */
 :root[data-skin="neon"] #card-today.go.sweep-mode[data-heat="keep"],
-:root[data-skin="neon"][data-view="sweep"] #card-today.go.sweep-mode[data-heat="keep"] { --primary: #3ee6c4; --neon2: #3fa9ff; --halo: 62, 230, 196; --halo2: 63, 169, 255; --heat: #3ee6c4; --on-primary: #04161a; }
-:root[data-skin="neon"][data-phase="keep"][data-view="sweep"] .sw-title, :root[data-skin="neon"][data-phase="keep"] #sw-weak .prog-num b { color: #3ee6c4; }
+:root[data-skin="neon"][data-view="sweep"] #card-today.go.sweep-mode[data-heat="keep"] { --primary: #6f86ff; --neon2: #3d5afe; --halo: 111, 134, 255; --halo2: 61, 90, 254; --heat: #6f86ff; --on-primary: #060a24; }
+:root[data-skin="neon"][data-phase="keep"][data-view="sweep"] .sw-title, :root[data-skin="neon"][data-phase="keep"] #sw-weak .prog-num b { color: #6f86ff; }
+:root[data-skin="neon"][data-phase="keep"] .sweep-banner,
+:root[data-skin="neon"][data-phase="keep"][data-view="sweep"] #resume-card #btn-resume { background: linear-gradient(135deg, #6f86ff 0%, #3d5afe 55%, #1e2a8a 100%); box-shadow: 0 0 18px rgba(111, 134, 255, .45); }
+:root[data-skin="neon"] .sd.keep.next i, :root[data-skin="neon"] .sd.keep.rest i { background: #6f86ff; box-shadow: 0 0 8px rgba(111, 134, 255, .7); }
 /* 총정리 끝 고르기 (학습 계획 · 총정리 계획 카드) */
 #sel-sweep-end {
   flex: none; max-width: 62%; padding: 9px 32px 9px 14px; border: 0; border-radius: var(--r-md); font-size: 15px; font-weight: 700;
@@ -2157,10 +2163,12 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 #sel-sweep-end:disabled { opacity: .55; cursor: default; }
 
 /* ---------- 내 일정표 (app.js openSched · renderSched · dayEditor) ---------- */
-/* 때마다 색: 새 단어 = 강조 색, 총정리 = 불 색, 시험 주간 · 감 유지 = 청록 (총정리 홈·감 유지 홈과 같은 색) */
+/* 때마다 색: 새 단어 = 강조 색, 총정리 = 불 색, 시험 주간 · 감 유지 = 남색 (총정리 홈·감 유지 홈과 같은 색) */
 .p-learn { --ph: var(--primary); }
 .p-sweep { --ph: #f76707; }
-.p-keep { --ph: #12b886; }
+.p-keep { --ph: #1f3a8a; } /* 시험 주간: 홈 남은 날 칸과 같은 남색 (사용자 요청) */
+:root[data-theme="dark"] .p-keep { --ph: #3b5bdb; }
+:root[data-skin="neon"] .p-keep { --ph: #6f86ff; }
 .p-exam { --ph: var(--text); }
 #sched.dialog { padding: 12px; }
 .sched-card { max-width: 560px; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px 14px; text-align: left; display: flex; flex-direction: column; gap: 10px; }
@@ -2225,3 +2233,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .sfix-pick span { color: var(--muted); font-weight: 700; }
 .sfix-pick.on { background: var(--primary); color: var(--on-primary); }
 .sfix-pick.on span { color: var(--on-primary); }
+.sfix-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.sfix-btns .btn { margin: 0; min-height: 46px; }
+/* 저장하기는 창 아래에 늘 보이게 (내용이 길어 창이 스크롤돼도) */
+#sfix .sfix-btns { position: sticky; bottom: -14px; z-index: 1; margin: 6px -14px -14px; padding: 10px 14px 14px; background: var(--card); box-shadow: 0 -1px 0 var(--line); }

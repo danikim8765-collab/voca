@@ -760,7 +760,8 @@ function dueLoadOf(m) {
 // 총정리 문제 하나: 'w:<id>' 단어 문제 · 'e:<id>' 예문 문제. 그 밖의 학습은 단어 id 그대로(지금 보는 모드)
 const itemOf = k => { const p = parseSweepKey(k); return { id: p.id, m: p.m || ME }; };
 const seenKey = k => { const { id, m } = itemOf(k); const s = statsOf(m)[id]; return !!(s && s.s && dateStr(s.s) === dateStr()); };
-const sweepPick = () => pickBothSweep(reviewPool(), rangeWords(), { [ME]: stats, [OTHER_M]: statsOf(OTHER_M) }, { today: dateStr(), goal: sweepGoal(), exam: settings.exam, end: sweepUntil(), rest: restNow(), lap1: cleanSweepKind(settings.sweepKind).lap1, credit: sweepCredit() });
+// credit을 주면 그걸로 셈 (진도 맞추기 창에서 저장하기 전에 미리 보기)
+const sweepPick = (credit = sweepCredit()) => pickBothSweep(reviewPool(), rangeWords(), { [ME]: stats, [OTHER_M]: statsOf(OTHER_M) }, { today: dateStr(), goal: sweepGoal(), exam: settings.exam, end: sweepUntil(), rest: restNow(), lap1: cleanSweepKind(settings.sweepKind).lap1, credit });
 const sweepCredit = () => { const c = cleanSweepKind(settings.sweepKind).credit; return c && c.exam === settings.exam ? c : null; };
 // 총정리 설정 (두 모드가 같이 씀, sweepKindAt = 바꾼 시각): 단어 문제(처음엔 직접 입력)·예문 문제(처음엔 4지선다), 먼저 풀 문제(first, 처음엔 예문),
 // 1바퀴 날 수(lap1, 0 = 알아서 앞 70%쯤), 코치와 상의를 마친 총정리(talked = 그때의 총정리 첫날. 코치 탭 느낌표를 끔)
@@ -888,7 +889,8 @@ function flowState() {
   const rv = reviewState();
   // 복습을 이미 시작했으면(그 사이 하루 새 단어 수를 늘렸어도) 복습부터 마저
   let stage = learnLeft && !rv.started ? 'learn' : !rv.done ? 'review' : learnLeft ? 'learn' : 'extra';
-  // 총정리: 몫을 다 하면 바로 '더 하기'. 남은 복습(몫과 안 겹치는 복습일 된 문제)은 거기서 골라서
+  // 총정리: 몫을 다 하면 그날 끝('더 하기'도 열림). 남은 복습(몫과 안 겹치는 복습일 된 문제)이 있으면 같은 총정리 카드에서 골라서 (stage 'due')
+  if (stage === 'extra' && rv.both && !inKeep() && rv.dueLeft.length) stage = 'due';
   return { plan, learnLeft, rv, stage };
 }
 // 추가 학습: 기다리는 내 단어 먼저, 그다음 범위의 새 단어
@@ -1262,6 +1264,14 @@ let coachMoved = false; // 목표일이 지나 일정을 미뤘다는 걸 말해
 function ensureCoachPlan() {
   if (!coachActive() || !words.length) return;
   const today = dateStr(), g = settings.coachGoal, left = leftNew();
+  // 총정리를 이미 시작했으면(첫날을 고정해 둠) 남은 새 단어가 있어도 목표일을 뒤로 미루지 않음. 예전엔 총정리 둘째 날에
+  // 새 단어가 남았다고 다시 짜서 총정리 첫날이 '오늘'로 밀리고 어제 한 총정리가 안 쳐졌음 (2026-11-29 사용자 신고)
+  const sk = cleanSweepKind(settings.sweepKind);
+  if (sk.start && sk.startExam === settings.exam && sk.start <= today) {
+    if (settings.coachKey !== coachKeyNow()) planCoach(false);
+    if (settings.coachGoal !== sk.start) { settings.coachGoal = sk.start; saveSettings(); }
+    return;
+  }
   if (settings.coachKey !== coachKeyNow() || !g || g > settings.exam) { planCoach(false); return; }
   // 하루 개수를 고정했으면 목표일이 진도를 따라 움직임 (덜 하면 뒤로, 더 하면 앞으로)
   if (settings.coachFix && left > 0) { const p = coachPlanNow(); if (p && p.goal !== g) planCoach(false); return; }
@@ -1763,7 +1773,10 @@ function optionIntoSettings(o, extra = {}) {
   if (o.rest) settings.coachRest = cleanRest(o.rest);
   if (o.perDay) { if (coach) Object.assign(settings, { coachFix: o.perDay, coachTail: '', coachReview: 0 }); else settings.newPerDay = o.perDay; }
   else if (o.review && ex) { if (coach) Object.assign(settings, { coachFix: 0, coachTail: '', coachReview: o.review }); else settings.goal = addDays(pe, -o.review); }
-  if (o.goal && ex && o.goal < pe) { if (coach) Object.assign(settings, { coachReview: daysBetween(o.goal, pe), coachFix: 0, coachTail: '' }); else settings.goal = o.goal; }
+  // 이미 시작한 총정리의 첫날을 지난 날로 (학생: "어제부터 총정리 했는데 오늘부터로 바뀌었어"): 두 모드·기기가 같이 쓰는 첫날(start)로 고정.
+  // 그날부터 푼 기록이 이번 바퀴에 다시 쳐짐
+  if (o.goal && ex && o.goal <= dateStr()) settings.sweepKind = cleanSweepKind({ ...cleanSweepKind(settings.sweepKind), start: o.goal, startExam: ex });
+  else if (o.goal && ex && o.goal < pe) { if (coach) Object.assign(settings, { coachReview: daysBetween(o.goal, pe), coachFix: 0, coachTail: '' }); else settings.goal = o.goal; }
   const loads = { ...loadsNow() };
   for (const d of o.days || []) loads[d.date] = dayLoad(d);
   for (const [d, w] of Object.entries(extra)) loads[d] = w;
@@ -1820,8 +1833,9 @@ function calendarText() {
   const byDay = new Map(f.days.map(x => [x.day, x]));
   // 시험 뒤 한 주도 보여 줌: 시험일을 주간 앞으로 잡아 둔 학생이 '시험 주간 화수목'이라고 하면 그 날짜가 여기 있어야 해서
   const end = f.exam && f.exam >= today ? addDays(f.exam, 8) : addDays(today, 14);
-  const lines = [];
-  for (let d = today; d < end && lines.length < 32; d = addDays(d, 1)) {
+  // 지난 이틀도 (학생이 "어제부터 총정리 했어"처럼 지난 날을 말할 때 날짜를 셈하지 않게)
+  const lines = [-2, -1].map(k => { const d = addDays(today, k); return `${d} (${weekTag(today, d)}${weekday(d)}) ${k === -1 ? '어제' : '그제'}: 지난 날`; });
+  for (let d = today; d < end && lines.length < 34; d = addDays(d, 1)) {
     const x = byDay.get(d), w = dayWeight(d, restNow()), pin = pinOf(d, restNow());
     const what = !x ? (f.exam && d > f.exam ? '앱 시험일 뒤 (앱 일정 없음)' : '') : x.kind === 'exam' ? '앱 시험일 (영어 단어 시험)' : x.kind === 'rest' ? (pin === 0 ? '쉬는 날 (학생이 0개로 정함)' : '쉬는 날') : x.kind === 'learn' ? `새 단어 ${x.words}` : x.kind === 'sweep' ? `총정리 ${x.problems}문제` : x.kind === 'lap2' ? `총정리 2바퀴(약한 단어) ${x.problems}문제` : x.kind === 'keep' ? `시험 주간 감 유지(총정리 아님): 약한 단어 ${x.problems}문제` : '';
     const tag = !x || x.kind === 'exam' || x.kind === 'after' || x.kind === 'rest' ? '' : pin != null ? ' · 학생이 개수를 정한 날' : w !== 1 ? ` · 공부량 ${LOAD_NAME[w]}` : '';
@@ -1836,10 +1850,16 @@ function calendarText() {
 function applyOption(o, extra = {}) {
   const day = loadDay();
   const sk0 = cleanSweepKind(settings.sweepKind);
-  const before = { exam: settings.exam, goal: settings.goal, coachRest: cleanRest(settings.coachRest), coachReview: settings.coachReview || 0, coachFix: settings.coachFix || 0, coachTail: settings.coachTail || '', newPerDay: settings.newPerDay, loads: loadsNow(), newTarget: day.newTarget ?? null, end: sk0.end, endExam: sk0.endExam };
+  const before = { exam: settings.exam, goal: settings.goal, coachRest: cleanRest(settings.coachRest), coachReview: settings.coachReview || 0, coachFix: settings.coachFix || 0, coachTail: settings.coachTail || '', newPerDay: settings.newPerDay, loads: loadsNow(), newTarget: day.newTarget ?? null, end: sk0.end, endExam: sk0.endExam, start: sk0.start, startExam: sk0.startExam };
   const examWas = settings.exam;
   optionIntoSettings(o, extra);
-  if (o.sweepEnd) { const sk = cleanSweepKind(settings.sweepKind); settings.sweepKind = sk0; setSweep({ end: sk.end, endExam: sk.endExam }, { quiet: true }); }
+  // 총정리 끝 · 지난 총정리 첫날은 두 모드가 같이 쓰는 총정리 설정으로 (setSweep이 바꾼 시각을 적고 다른 모드에도)
+  const pastGoal = o.goal && o.goal <= dateStr();
+  if (o.sweepEnd || pastGoal) {
+    const sk = cleanSweepKind(settings.sweepKind);
+    settings.sweepKind = sk0;
+    setSweep({ ...(o.sweepEnd ? { end: sk.end, endExam: sk.endExam } : {}), ...(pastGoal ? { start: sk.start, startExam: sk.startExam } : {}) }, { quiet: true });
+  }
   const now = Date.now();
   if (settings.exam !== examWas) { settings.examAt = now; shareExam(settings.exam, now); }
   if (o.rest) { const r = settings.coachRest; settings.coachRest = before.coachRest; setRest(r); }
@@ -1861,6 +1881,7 @@ function undoOption(before) {
   if (String(cleanRest(settings.coachRest)) !== String(before.coachRest)) setRest(before.coachRest);
   const sk = cleanSweepKind(settings.sweepKind);
   if (before.end != null && (sk.end !== before.end || sk.endExam !== before.endExam)) setSweep({ end: before.end, endExam: before.endExam }, { quiet: true });
+  if (before.start != null && (sk.start !== before.start || sk.startExam !== before.startExam)) setSweep({ start: before.start, startExam: before.startExam }, { quiet: true });
   const day = loadDay();
   if (before.newTarget == null) delete day.newTarget; else day.newTarget = before.newTarget;
   save(KEY.day, day);
@@ -2835,11 +2856,11 @@ function renderPlan() {
   ensureCoachPlan();
   const { plan, learnLeft, rv, stage: regular } = flowState();
   // 눌러서 갈 수 있는 단계: 학습·복습은 언제나(복습을 먼저 해도 됨), 더 하기는 둘 다 끝냈으면
-  const can = { learn: true, review: true, due: false, extra: !learnLeft && rv.done };
+  const can = { learn: true, review: true, due: true, extra: !learnLeft && rv.done };
   if (viewStage && !can[viewStage]) viewStage = null;
   // 총정리 기간의 예문·단어 모드 홈: 오늘 몫은 총정리 홈에만 있으니, 오늘 카드는 그 모드를 더 하고 싶을 때 쓰는 '더 하기'로 (2026-11-28 사용자와 정함)
   const modeView = inSweep() && modeHome; // data-view는 applyView가 나중에 바꾸니 modeHome으로 봄
-  const stage = soloDay != null && days.includes(soloDay) ? 'day' : modeView ? 'extra' : viewStage || regular;
+  const stage = soloDay != null && days.includes(soloDay) ? 'day' : modeView ? 'extra' : viewStage === 'review' && regular === 'due' ? 'due' : viewStage || regular;
   // items: [숫자, 이름, 누르면 할 일(있으면 눌러서 직접 정하기)]
   const fill = (box, items) => {
     box.innerHTML = '';
@@ -2854,7 +2875,7 @@ function renderPlan() {
   // 총정리: 학습 단계(내 단어)가 아니면 카드가 총정리 모양으로 (남은 날 칸 · 두 모드 문제 수 · 한 바퀴 막대)
   const sw = rv.both && !modeView && stage !== 'day' && stage !== 'learn';
   const keep = rv.both && inKeep(); // 시험 주간 · 감 유지 (총정리는 끝남)
-  $('#today-title').textContent = sw ? (keep ? { review: '시험 주간 · 감 유지', due: '감 유지 · 복습', extra: '오늘 감 유지 끝' } : { review: '총정리', due: '총정리 · 복습', extra: '오늘 총정리 끝' })[stage] : { learn: '오늘의 학습', review: '오늘의 복습', extra: '더 하기', day: `DAY ${soloDay} 학습` }[stage];
+  $('#today-title').textContent = sw ? (keep ? { review: '시험 주간 · 감 유지', due: '감 유지 · 복습', extra: '오늘 감 유지 끝' } : { review: '총정리', due: '오늘 총정리 끝', extra: '오늘 총정리 끝' })[stage] : { learn: '오늘의 학습', review: '오늘의 복습', extra: '더 하기', day: `DAY ${soloDay} 학습` }[stage];
   $('#today-flow').hidden = stage === 'day' || modeView;
   // 단계 줄: 평소엔 학습 › 복습 › 더 하기, 총정리엔 (내 단어가 있으면 학습 ›) 총정리 › 복습 › 더 하기 (복습할 게 없으면 복습은 뺌)
   const steps = rv.both ? [...(learnLeft ? [['learn', '학습']] : []), ['review', keep ? '감 유지' : '총정리'], ['extra', '더 하기']] // 남은 복습은 '더 하기' 안에
@@ -2930,16 +2951,15 @@ function renderPlan() {
       shown = list.length;
       const wN = list.filter(k => itemOf(k).m === 'w').length;
       const box = $('#review-info');
-      fill(box, [[shown, isDueStage ? (shown < all ? `남은 복습 · 오늘 ${all}` : '복습일 된 문제') : rv.started && shown < all ? `남은 문제 · 오늘 ${all}` : '오늘 문제', isDueStage ? null : editReviewToday]]);
+      fill(box, [[shown, isDueStage ? '남은 복습' : rv.started && shown < all ? `남은 문제 · 오늘 ${all}` : '오늘 문제', isDueStage ? null : editReviewToday]]);
       const split = el('div', 'sw-split');
       const chips = [el('span', 'kw', `단어 ${wN}`), el('span', 'ke', `예문 ${shown - wN}`)];
       split.append(...(sweepFirst() === 'w' ? chips : chips.reverse())); // 먼저 푸는 문제를 앞에
       box.appendChild(split);
       $('#btn-review').textContent = isDueStage ? (shown ? '복습 시작' : '오늘 복습 완료 ✓') : keep ? (shown ? '감 유지 시작' : '오늘 감 유지 완료 ✓') : shown ? '총정리 시작' : '오늘 총정리 몫 완료 ✓';
       const sp = sweepPick();
-      note = isDueStage ? `총정리 몫과 안 겹치는 복습일 된 문제예요. 어제 틀린 단어처럼 지금 흐린 단어가 많아요.`
-        : sp && sp.rest ? `오늘은 쉬는 날이라 ${keep ? '약한 단어' : '총정리'} 몫이 없어요. 복습일 된 문제만 있어요.`
-          : sp ? sweepNote(sp) + (rv.dueLeft.length ? ` · 복습일 된 ${rv.dueLeft.length}문제는 다 하면 '더 하기'에서 골라서` : '') : '';
+      // 카드는 단순하게: 맨 아래 설명 글은 쉬는 날일 때만 (몫 나누기 설명은 총정리 계획 카드에 있음. 2026-11-29 사용자와 정함)
+      note = !isDueStage && sp && sp.rest ? `오늘은 쉬는 날이라 ${keep ? '약한 단어' : '총정리'} 몫이 없어요. 복습일 된 문제만 있어요.` : '';
     } else {
       const dueIn = rv.left.filter(k => isDue(statsOf(itemOf(k).m)[itemOf(k).id], dateStr())).length;
       fill($('#review-info'), [[shown, '복습', editReviewToday], [dueIn, '복습일 된 단어']]);
@@ -2961,11 +2981,7 @@ function renderPlan() {
     br.textContent = nRev ? '추가 복습' : '복습할 단어 없음';
     bn.disabled = !nNew;
     br.disabled = !nRev;
-    // 총정리 몫을 다 하면 남은 복습(두 모드, 복습일 된 문제)도 여기서 골라서
-    const dn = sw && !keep ? rv.dueLeft.length : 0, bd = $('#btn-extra-due');
-    bd.hidden = !dn;
-    if (dn) bd.textContent = `남은 복습 ${dn}문제 하기`;
-    note = sw ? `${keep ? '오늘 감 유지 끝' : '오늘 몫을 다 했어요'} 👏 ${dn ? '복습일 된 문제는 하고 싶으면 위 \'남은 복습\'으로 해요. ' : ''}${sweepCheer()}` : modeView ? `${inKeep() ? '감 유지' : '총정리'}와 따로, ${WORD ? '단어' : '예문'} 모드만 더 하고 싶을 때 개수를 골라요.`
+    note = sw ? `${keep ? '오늘 감 유지 끝' : '오늘 몫을 다 했어요'} 👏 ${sweepCheer()}` : modeView ? `${inKeep() ? '감 유지' : '총정리'}와 따로, ${WORD ? '단어' : '예문'} 모드만 더 하고 싶을 때 개수를 골라요.`
       : nNew ? '오늘 할 건 다 했어요 👏 더 하고 싶으면 개수를 골라요.' : '이 범위의 새 단어를 다 배웠어요. 학습 범위를 넓히면 더 할 수 있어요.';
   }
   $('#today-note').textContent = note;
@@ -2995,17 +3011,6 @@ function sweepCheer() {
     : inKeep() ? `시험까지 ${L}일. 날마다 조금씩만 보면 감이 이어져요.`
     : L <= 3 ? `시험까지 ${L}일. 마지막 바퀴는 약한 단어가 시험에 가까이 나와요.`
       : `시험까지 ${L}일 남았어요.`;
-}
-function sweepNote(sp) {
-  const L = examLeft();
-  if (sp.keep) return `시험 주간이에요. 범위는 다 훑었으니 복습일 된 문제와 약한 단어 ${sp.size}개만 가볍게 봐요 · 시험까지 ${L}일`;
-  const head = L <= 1 ? '내일이 시험! 마지막 날이에요 · ' : L <= 3 ? '이제 정말 얼마 안 남았어요 · ' : '';
-  const until = sweepUntil(), tail = until < settings.exam ? ` · ${fmtDay(until)}부터 시험 주간은 감 유지만` : '';
-  if (sp.lap === 2) return `${head}2바퀴째: 약한 단어 ${sp.total}개를 약한 쪽 문제로 한 번 더 (하루 ${sp.size}단어쯤)${tail}`;
-  const per = `하루 ${sp.size}단어 × 단어·예문 두 문제`;
-  return head + (sp.lap2Start
-    ? `${fmtDay(addDays(sp.lap2Start, -1))}까지 범위 ${sp.n}단어를 한 바퀴 · ${per} · 남은 ${sp.days - sp.lap1Days}일은 약한 단어만 한 번 더`
-    : `범위 ${sp.n}단어를 ${tail ? `${fmtDay(addDays(until, -1))}까지` : '시험 전날까지'} ${sp.days}일에 나눠 두 모드로 훑어요 · ${per}`) + tail;
 }
 function renderSweep(on, rv) {
   const card = $('#card-today'), box = $('#sweep-box'), round = $('#sweep-round');
@@ -3099,66 +3104,77 @@ function openSweepFix() {
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
   const close = () => { d.hidden = true; d.onclick = $('#sfix-close').onclick = null; document.removeEventListener('keydown', key, true); if (prev && prev.focus) prev.focus(); };
   const done = () => { close(); modalDone(() => {}); };
-  const put = credit => {
-    setSweep({ credit });
-    toast('진도를 맞췄어요', 2200);
-    draw();
-  };
+  // 창 안에서 고른 것(pend)은 '저장하기'를 눌러야 바뀜. 닫기(X · 바깥 · Esc)는 저장 안 하고 나감
+  const start = sp.start, c0 = sweepCredit(), mine0 = c0 && c0.start === start ? c0 : null;
+  const pend = { ids: mine0 ? [...mine0.ids] : [], n: mine0 ? mine0.n : 0 };
+  const credOf = (ids, n) => (ids.length || n ? { start, exam: settings.exam, ids, n } : null);
+  const plain = sweepPick(null); // 맞춘 것 없이 실제 기록만으로
+  const lapEnd = sp.lap === 1 && sp.lap2Start ? sp.lap2Start : sp.end;
+  const rows = sp.lap === 1 ? sweepFound(start) : [];
+  let preview = null;
+  const doneWith = (ids, n) => sweepPick(credOf(ids, n)).done;
+  const showPreview = () => { if (preview) preview.textContent = `${doneWith(pend.ids, pend.n).toLocaleString('ko-KR')} / ${sp.total.toLocaleString('ko-KR')}`; };
   const draw = () => {
-    const p = sweepPick();
-    if (!p || p.phase !== 'final') { done(); return; }
-    const c = sweepCredit(), mine = c && c.start === p.start ? c : null;
-    const lapEnd = p.lap === 1 && p.lap2Start ? p.lap2Start : p.end;
     body.replaceChildren();
-    body.appendChild(el('p', 'sfix-lead', '기록이 날아갔거나 일정이 바뀌어서 한 게 안 쳐졌으면 여기서 맞춰요. 단어마다의 기록(맞힌 횟수 · 단계 · 복습일)은 그대로 두고, 이번 바퀴에 한 걸로만 쳐요.'));
+    body.appendChild(el('p', 'sfix-lead', '기록이 날아갔거나 일정이 바뀌어서 한 게 안 쳐졌으면 여기서 맞추고 \'저장하기\'를 눌러요. 단어마다의 기록(맞힌 횟수 · 단계 · 복습일)은 그대로 두고, 이번 바퀴에 한 걸로만 쳐요.'));
     const now = el('div', 'opt-rows');
-    for (const [k, v] of [['이번 바퀴', `${p.lap === 1 ? '1바퀴(전체)' : '2바퀴(약한 단어)'} · ${fmtDay(p.start)} ~ ${fmtDay(addDays(lapEnd, -1))}`], ['한 단어', `${p.done.toLocaleString('ko-KR')} / ${p.total.toLocaleString('ko-KR')}`], ...(mine ? [['맞춘 것', `${(p.creditIds + p.creditN).toLocaleString('ko-KR')}단어`]] : [])]) {
+    preview = el('b', null, '');
+    for (const [k, v] of [['이번 바퀴', `${sp.lap === 1 ? '1바퀴(전체)' : '2바퀴(약한 단어)'} · ${fmtDay(start)} ~ ${fmtDay(addDays(lapEnd, -1))}`], ['기록으로 한 단어', `${plain.done.toLocaleString('ko-KR')}`], ['저장하면', preview]]) {
       const r = el('div', 'opt-row');
-      r.append(el('span', null, k), el('b', null, v));
+      r.append(el('span', null, k), typeof v === 'string' ? el('b', null, v) : v);
       now.appendChild(r);
     }
     body.appendChild(now);
-    // 기록에서 찾기 (1바퀴만: 바퀴 첫날 전에 두 모드를 다 푼 단어)
-    if (p.lap === 1) {
-      const rows = sweepFound(p.start);
+    showPreview();
+    // 기록에서 찾기 (1바퀴만: 바퀴 첫날 전에 두 모드를 다 푼 단어). 다시 누르면 고른 것을 뺌
+    if (sp.lap === 1) {
       body.appendChild(el('div', 'label mt', '기록에서 찾기'));
-      if (!rows.length) body.appendChild(el('p', 'sfix-note', `총정리 첫날(${fmtDay(p.start)}) 전 7일 안에 예문 · 단어를 둘 다 푼 단어가 없어요. 기록이 없으면 아래에서 개수로 맞춰요.`));
+      if (!rows.length) body.appendChild(el('p', 'sfix-note', `총정리 첫날(${fmtDay(start)}) 전 7일 안에 예문 · 단어를 둘 다 푼 단어가 없어요. 기록이 없으면 아래에서 개수로 맞춰요.`));
       else {
-        body.appendChild(el('p', 'sfix-note', `총정리 첫날이 ${fmtDay(p.start)}로 잡혀 있어서 그 전에 푼 건 안 쳐졌어요. 실제로 총정리를 시작한 날을 고르면 그날부터 예문 · 단어를 둘 다 푼 단어를 한 걸로 쳐요.`));
+        body.appendChild(el('p', 'sfix-note', `총정리 첫날이 ${fmtDay(start)}로 잡혀 있어서 그 전에 푼 건 안 쳐졌어요. 실제로 총정리를 시작한 날을 고르면 그날부터 예문 · 단어를 둘 다 푼 단어를 한 걸로 쳐요.`));
         const list = el('div', 'sfix-list');
         for (const r of rows) {
-          const on = !!mine && mine.ids.length === r.ids.length && r.ids.every(id => mine.ids.includes(id));
+          const on = pend.ids.length === r.ids.length && r.ids.every(id => pend.ids.includes(id));
           const b = el('button', 'sfix-pick' + (on ? ' on' : ''));
           b.type = 'button';
+          b.setAttribute('aria-pressed', on);
           b.append(el('b', null, `${fmtDay(r.d)}(${weekday(r.d)})부터`), el('span', null, `${r.ids.length.toLocaleString('ko-KR')}단어`));
-          b.addEventListener('click', () => put({ start: p.start, exam: settings.exam, ids: r.ids, n: mine ? mine.n : 0 }));
+          b.addEventListener('click', () => { pend.ids = on ? [] : [...r.ids]; pend.n = 0; draw(); });
           list.appendChild(b);
         }
         body.appendChild(list);
       }
     }
-    // 개수로 맞추기: 이번 바퀴에서 한 단어 N개 → 모자란 만큼 앞의 단어를 한 걸로
+    // 개수로 맞추기: 이번 바퀴에서 한 단어 N개 → 모자란 만큼 앞의 단어를 한 걸로 (적는 대로 '저장하면'이 바뀜)
     body.appendChild(el('div', 'label mt', '개수로 맞추기'));
     body.appendChild(el('p', 'sfix-note', '이번 바퀴에서 한 단어가 모두 몇 개인지 적어요. 모자란 만큼 앱이 내는 순서대로 앞의 단어를 한 걸로 쳐요. 실제로 푼 기록보다 줄일 수는 없어요.'));
-    const base = p.done - p.creditN;
+    const base = doneWith(pend.ids, 0);
     const row = el('div', 'day-count');
     const inp = el('input', 'type-input dc-input');
-    Object.assign(inp, { type: 'number', inputMode: 'numeric', min: base, max: p.total, value: String(p.done) });
+    Object.assign(inp, { type: 'number', inputMode: 'numeric', min: base, max: sp.total, value: String(doneWith(pend.ids, pend.n)) });
     inp.setAttribute('aria-label', '이번 바퀴에서 한 단어 수');
-    const val = () => Math.max(base, Math.min(p.total, Math.round(Number(inp.value) || 0)));
-    const ok = el('button', 'btn small cp-ok dc-ok', '이 개수로');
-    ok.type = 'button';
-    const pick = () => put({ start: p.start, exam: settings.exam, ids: mine ? mine.ids : [], n: val() - base });
-    ok.addEventListener('click', pick);
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pick(); } });
-    row.append(inp, el('span', 'dc-unit', `/ ${p.total.toLocaleString('ko-KR')}단어`), ok);
+    inp.addEventListener('input', () => { pend.n = Math.max(0, Math.min(sp.total, Math.round(Number(inp.value) || 0)) - base); showPreview(); });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveFix(); } });
+    row.append(inp, el('span', 'dc-unit', `/ ${sp.total.toLocaleString('ko-KR')}단어`));
     body.appendChild(row);
-    if (mine) {
-      const clr = el('button', 'btn ghost small dc-clear', '맞춘 것 지우기');
-      clr.type = 'button';
-      clr.addEventListener('click', () => put(null));
-      body.appendChild(clr);
-    }
+    // 아래: 맞춘 것 지우기 · 저장하기
+    const btns = el('div', 'sfix-btns');
+    const clr = el('button', 'btn secondary', '맞춘 것 지우기');
+    clr.type = 'button';
+    clr.disabled = !pend.ids.length && !pend.n;
+    clr.addEventListener('click', () => { pend.ids = []; pend.n = 0; draw(); });
+    const ok = el('button', 'btn primary', '저장하기');
+    ok.type = 'button';
+    ok.addEventListener('click', saveFix);
+    btns.append(clr, ok);
+    body.appendChild(btns);
+  };
+  const saveFix = () => {
+    const next = credOf(pend.ids, pend.n);
+    const same = JSON.stringify(next && { i: next.ids, n: next.n }) === JSON.stringify(mine0 && { i: mine0.ids, n: mine0.n });
+    if (!same) setSweep({ credit: next });
+    done();
+    toast(same ? '바뀐 게 없어요' : next ? '진도를 맞췄어요' : '맞춘 것을 지웠어요', 2200);
   };
   d.hidden = false;
   modalOpen(close);
@@ -3184,6 +3200,10 @@ function sweepTalkPending() {
 }
 const canTalkSweep = () => { const g = sweepGoal(), ex = settings.exam; return !!(g && ex && dateStr() < ex && dateStr() >= addDays(g, -7)); };
 // 총정리 첫날 옮기기: 이 모드 목표일(코치면 총정리 날 수)을 맞추고, 두 모드·기기가 같이 쓰는 첫날(start)로 적어 둠
+function pinSweepStart() {
+  const g = sweepGoal(), ex = settings.exam, sk = cleanSweepKind(settings.sweepKind);
+  if (g && ex && g <= dateStr() && (sk.start !== g || sk.startExam !== ex)) setSweep({ start: g, startExam: ex }, { quiet: true });
+}
 function moveSweepStart(d) {
   const ex = settings.exam;
   if (coachActive()) {
@@ -3576,6 +3596,8 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
     const day = loadDay();
     both = inSweep();
     if (!Array.isArray(day.review) || !!day.both !== both) fixReview(day, reviewKeys());
+    // 총정리를 시작하면 그 첫날을 고정 (나중에 일정이 다시 짜여도 총정리 첫날이 밀려 한 게 안 쳐지는 일이 없게)
+    if (both && !inKeep()) pinSweepStart();
     // 총정리: 오늘 몫(part 'sweep'). 몫을 다 한 뒤 '더 하기'의 '남은 복습'은 part 'due'로 그때 복습일 된 문제(몫과 안 겹침)
     const rs = reviewState();
     let left = rs.left;
@@ -6750,7 +6772,6 @@ function bind() {
   $('#btn-unknown-test').addEventListener('click', () => startSession('unknown'));
   $('#btn-extra-new').addEventListener('click', () => startSession('extraNew'));
   $('#btn-extra-review').addEventListener('click', () => startSession('extraReview'));
-  $('#btn-extra-due').addEventListener('click', () => startSession('review', null, { part: 'due' }));
   onSeg('#seg-extra', v => { settings.extraN = +v; saveSettings(); renderPlan(); });
   // 슬라이더: 5개 단위로 5~100개
   $('#extra-range').addEventListener('input', e => { settings.extraN = +e.target.value; saveSettings(); renderPlan(); });
