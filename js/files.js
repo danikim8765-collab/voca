@@ -1,6 +1,6 @@
 // 단어 CSV 파일 (저장소 루트). 새 파일이 생기면 여기에 이름만 추가하면 됨.
 // 예문(빈칸 암기, index.html)과 단어(뜻 퀴즈, meaning.html)가 같이 씀.
-export const DATA_FILES = ['VOCA_26-37.csv', 'VOCA_38-50.csv'];
+export const DATA_FILES = ['능률보카 수능 고난도_VOCA_26-37.csv', '능률보카 수능 고난도_VOCA_38-50.csv'];
 
 // 마지막으로 받은 CSV를 저장해 두는 곳 (오프라인일 때 이걸로 동작)
 export const CSV_CACHE_KEY = 'voca.csvcache.v1';
@@ -12,8 +12,19 @@ async function fetchCSV(name) {
   return new TextDecoder('utf-8').decode(buf); // utf-8-sig의 BOM은 parseCSV에서 제거
 }
 
+// 이름을 바꾼 파일: 예전 이름으로 저장해 둔 것을 새 이름으로 옮겨서, 바꾼 뒤 처음 열 때 오프라인이어도 단어가 보이게
+const RENAMED = {
+  'VOCA_26-37.csv': '능률보카 수능 고난도_VOCA_26-37.csv',
+  'VOCA_38-50.csv': '능률보카 수능 고난도_VOCA_38-50.csv',
+};
 const loadCache = () => {
-  try { const v = localStorage.getItem(CSV_CACHE_KEY); return v ? JSON.parse(v) : {}; } catch { return {}; }
+  let c = {};
+  try { const v = localStorage.getItem(CSV_CACHE_KEY); c = v ? JSON.parse(v) : {}; } catch { return {}; }
+  for (const [from, to] of Object.entries(RENAMED)) {
+    if (c[from] && !c[to]) c[to] = c[from];
+    delete c[from];
+  }
+  return c;
 };
 
 // 저장해 둔 CSV를 바로 돌려줌 (네트워크 안 기다림). 처음 여는 기기면 빈 배열.
