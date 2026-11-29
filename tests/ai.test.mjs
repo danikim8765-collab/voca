@@ -1037,3 +1037,9 @@ test('코치와 이야기: Groq는 보내기 전에 크기를 어림해서 한�
   assert.doesNotMatch(b.messages[1].content, /<data>|<calendar>/);
   assert.match(b.messages[1].content, /<controls>/);
 });
+
+test('지금 바로 하자는 말인지 (바로 가기를 버튼 없이)', async () => {
+  const { saysGo } = await import('../js/ai.js');
+  for (const t of ['오늘 거 시작하자', 'DAY 30만 풀래', '오답 단어장 열어 줘', '추가 학습 30개 하자', '일정표 보여줘', 'ㄱㄱ']) assert.equal(saysGo(t), true, t);
+  for (const t of ['오늘 뭐부터 할까?', '시작해도 될까', '나중에 풀래', '단어장 열어 줄 수 있어?', 'fatal 뜻이 뭐야']) assert.equal(saysGo(t), false, t);
+});
