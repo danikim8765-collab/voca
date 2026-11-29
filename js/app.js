@@ -12,7 +12,7 @@ import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as a
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel } from './keys.js';
 import { aiGradeMeaning, aiExplainWrong, aiAskWord, aiHint, aiCoachSay, aiCoachResult, aiCoachChat, aiCoachSummary, chatStart, aiCoachError, aiConnect, aiDisconnect, aiEnabled, aiOnline, aiCoachOnline, aiCoachName, aiName, aiSwitch, setAiSwitch, aiHasKey, aiMakeWords, aiWordsReady } from './ai.js';
 import { DATA_FILES, CSV_CACHE_KEY, loadCSVTexts, cachedCSVTexts, sameTexts } from './files.js';
-import { COACH_ART, COACH_COLORS, COACH_NAMES, COACH_BIO } from './coach-art.js';
+import { COACH_ART, COACH_COLORS, COACH_NAMES, COACH_BIO, COACH_NEON } from './coach-art.js';
 import { reportRepo, reportReasons, reportText, issueUrl, pushError, REPORT_FORM, formReady, formRequest, queueReport } from './report.js';
 
 // 앱 버전: PR에선 바꾸지 않음. 정해진 시간 머지(GitHub Actions)가 version.txt와 같이 올림. 다르면 홈 화면 앱이 스스로 새로고침
@@ -1160,20 +1160,32 @@ function setCoach(on) {
 const COACH_MOOD = { normal: 'idle', happy: 'correct', worry: 'wrong', sleep: 'sleepy', cheer: 'cheer' };
 const coachChar = () => (COACH_ART[ui.coachChar] ? ui.coachChar : 'cat');
 const coachSvgCache = new Map();
-function coachSvg(mood = 'normal', char = coachChar()) {
-  const key = `${char}|${mood}`;
-  if (coachSvgCache.has(key)) return coachSvgCache.get(key);
-  const rows = COACH_ART[char][COACH_MOOD[mood]] || COACH_ART[char].idle;
-  let out = '<svg class="buddy-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">';
+// 픽셀 그림 한 장 → <rect>들 (같은 색이 이어진 칸은 한 줄로 묶어 그림)
+function pixelRects(rows, colors) {
+  let out = '';
   rows.forEach((row, y) => {
-    for (let x = 0; x < row.length;) { // 같은 색이 이어진 칸은 한 줄로 묶어 그림
+    for (let x = 0; x < row.length;) {
       const c = row[x];
       let n = 1;
       while (x + n < row.length && row[x + n] === c) n++;
-      if (c !== '.') out += `<rect fill="${COACH_COLORS[c]}" x="${x}" y="${y}" width="${n}" height="1"/>`;
+      if (c !== '.' && colors[c]) out += `<rect fill="${colors[c]}" x="${x}" y="${y}" width="${n}" height="1"/>`;
       x += n;
     }
   });
+  return out;
+}
+function coachSvg(mood = 'normal', char = coachChar()) {
+  // 네온 테마면 캐릭터마다 빛나는 장신구(고글·헤드폰·망토·날개)를 같이 (js/coach-art.js COACH_NEON)
+  const neon = document.documentElement.dataset.skin === 'neon' && COACH_NEON[char];
+  const key = `${char}|${mood}|${neon ? 'neon' : ''}`;
+  if (coachSvgCache.has(key)) return coachSvgCache.get(key);
+  const rows = COACH_ART[char][COACH_MOOD[mood]] || COACH_ART[char].idle;
+  // 빛: 장신구를 흐리게 번진 것 위에 또렷한 것을 겹침. 그림 밖으로 번지게 칸을 넉넉히
+  let out = `<svg class="buddy-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true"${neon ? ' overflow="visible"' : ''}>`;
+  if (neon) out += '<defs><filter id="coach-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="0.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+  if (neon && neon.back) out += `<g filter="url(#coach-glow)">${pixelRects(neon.back, neon.colors)}</g>`;
+  out += pixelRects(rows, COACH_COLORS);
+  if (neon && neon.front) out += `<g filter="url(#coach-glow)">${pixelRects(neon.front, neon.colors)}</g>`;
   out += '</svg>';
   coachSvgCache.set(key, out);
   return out;
@@ -2110,7 +2122,7 @@ function openCoachChat() {
     // 학생 말과 바로 앞 코치 말에 나온 단어를 찾아 그 자료를 같이 (퀴즈를 내고 학생이 답할 때도 그 단어를 알게)
     const prevCoach = [...history].reverse().find(h => h.who === 'coach');
     const prevMe = [...before].reverse().find(m => m.who === 'me');
-    const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), onText: liveSet });
+    const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: liveSet }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
     // 받은 말을 끝까지 보여 준 뒤에 이야기에 넣음 (실패면 받다 만 말은 지움)
     await liveEnd(res ? res.text : '');
     busy = false;
