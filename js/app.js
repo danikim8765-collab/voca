@@ -845,10 +845,12 @@ const pickToday = () => reviewPick().words;
 // 오늘의 복습 목록(고정해 둘 것): 총정리면 'w:id'·'e:id' 문제, 아니면 단어 id. limit > 0이면 그 개수까지
 const reviewKeys = (limit = 0) => {
   if (!inSweep()) return reviewPick(limit).words.map(w => w.id);
-  const keys = (sweepPick() || { items: [] }).items.map(x => sweepKey(x.m, x.id));
+  // 총정리는 오늘 몫만 (복습일 된 문제는 몫을 다 하면 '더 하기'에서 골라서). 감 유지는 복습일 된 문제가 그날 할 것이라 그대로
+  const sp = sweepPick() || { items: [] };
+  const keys = sp.items.filter(x => sp.keep || !x.due).map(x => sweepKey(x.m, x.id));
   return limit > 0 ? keys.slice(0, limit) : keys;
 };
-// 총정리에서 몫과 안 겹치는 복습 문제 (총정리 뒤 '복습' 단계로)
+// 총정리에서 몫과 안 겹치는 복습 문제 (몫을 다 하면 '더 하기'에서 골라서 하는 '남은 복습')
 const sweepDueKeys = () => (sweepPick() || { items: [] }).items.filter(x => x.due).map(x => sweepKey(x.m, x.id));
 // 오늘 목록을 고정: 총정리면 복습 문제도 따로 적어 둠 (day.due)
 function fixReview(day, keys) {
@@ -868,14 +870,15 @@ function reviewState() {
   const both = inSweep();
   // 고정해 둔 목록이 총정리인지가 지금과 다르면(목표일·시험일을 바꿈) 새로 고름
   const started = Array.isArray(day.review) && !!day.both === both;
-  const ids = started ? day.review.filter(k => byId.has(itemOf(k).id)) : reviewKeys();
+  // 총정리(감 유지 말고)는 오늘 몫만 하면 그날 끝. 몫과 안 겹치는 복습일 된 문제는 몫을 다 하면 '더 하기'에서 골라서 해요(dueLeft, 사용자와 정함).
+  // 예전 앱이 고정해 둔 목록에 섞인 복습 문제(day.due)는 몫에서 뺌
+  const sweepOnly = both && !inKeep();
+  const old = new Set(sweepOnly && started ? day.due || [] : []);
+  const ids = (started ? day.review.filter(k => byId.has(itemOf(k).id)) : reviewKeys()).filter(k => !old.has(k));
   const left = started ? ids.filter(k => !seenKey(k)) : ids;
-  // 총정리는 한 단계: 몫과 복습일 된 문제(두 모드 합쳐서)를 한 번에. 총정리만 하면 그날 할 게 끝남 (2026-11-29 사용자와 정함.
-  // 예전엔 몫(sweep) → 복습(due) 두 단계라 총정리를 끝내도 '복습'이 또 남았음). dueLeft·dueTotal은 늘 비어 있음
-  const dueSet = new Set();
-  const dueAll = ids.filter(k => dueSet.has(k));
-  const dueLeft = left.filter(k => dueSet.has(k)), sweepLeft = left.filter(k => !dueSet.has(k));
-  return { started, both, total: ids.length, left, done: !left.length, sweepLeft, dueLeft, sweepTotal: ids.length - dueAll.length, dueTotal: dueAll.length };
+  const inList = new Set(ids);
+  const dueLeft = sweepOnly ? sweepDueKeys().filter(k => !inList.has(k) && byId.has(itemOf(k).id) && !seenKey(k)) : [];
+  return { started, both, total: ids.length, left, done: !left.length, sweepLeft: left, dueLeft, sweepTotal: ids.length, dueTotal: dueLeft.length };
 }
 
 // 오늘의 학습 → 오늘의 복습 → 추가 학습·복습 순서로 열림
@@ -885,8 +888,7 @@ function flowState() {
   const rv = reviewState();
   // 복습을 이미 시작했으면(그 사이 하루 새 단어 수를 늘렸어도) 복습부터 마저
   let stage = learnLeft && !rv.started ? 'learn' : !rv.done ? 'review' : learnLeft ? 'learn' : 'extra';
-  // 총정리: 몫을 다 하면 '복습'(몫과 안 겹치는 복습일 된 문제)
-  if (stage === 'review' && rv.both && !rv.sweepLeft.length) stage = 'due';
+  // 총정리: 몫을 다 하면 바로 '더 하기'. 남은 복습(몫과 안 겹치는 복습일 된 문제)은 거기서 골라서
   return { plan, learnLeft, rv, stage };
 }
 // 추가 학습: 기다리는 내 단어 먼저, 그다음 범위의 새 단어
@@ -2833,7 +2835,7 @@ function renderPlan() {
   ensureCoachPlan();
   const { plan, learnLeft, rv, stage: regular } = flowState();
   // 눌러서 갈 수 있는 단계: 학습·복습은 언제나(복습을 먼저 해도 됨), 더 하기는 둘 다 끝냈으면
-  const can = { learn: true, review: true, due: !!(rv.both && rv.dueTotal), extra: !learnLeft && rv.done };
+  const can = { learn: true, review: true, due: false, extra: !learnLeft && rv.done };
   if (viewStage && !can[viewStage]) viewStage = null;
   // 총정리 기간의 예문·단어 모드 홈: 오늘 몫은 총정리 홈에만 있으니, 오늘 카드는 그 모드를 더 하고 싶을 때 쓰는 '더 하기'로 (2026-11-28 사용자와 정함)
   const modeView = inSweep() && modeHome; // data-view는 applyView가 나중에 바꾸니 modeHome으로 봄
@@ -2855,7 +2857,7 @@ function renderPlan() {
   $('#today-title').textContent = sw ? (keep ? { review: '시험 주간 · 감 유지', due: '감 유지 · 복습', extra: '오늘 감 유지 끝' } : { review: '총정리', due: '총정리 · 복습', extra: '오늘 총정리 끝' })[stage] : { learn: '오늘의 학습', review: '오늘의 복습', extra: '더 하기', day: `DAY ${soloDay} 학습` }[stage];
   $('#today-flow').hidden = stage === 'day' || modeView;
   // 단계 줄: 평소엔 학습 › 복습 › 더 하기, 총정리엔 (내 단어가 있으면 학습 ›) 총정리 › 복습 › 더 하기 (복습할 게 없으면 복습은 뺌)
-  const steps = rv.both ? [...(learnLeft ? [['learn', '학습']] : []), ['review', keep ? '감 유지' : '총정리'], ...(rv.dueTotal ? [['due', '복습']] : []), ['extra', '더 하기']]
+  const steps = rv.both ? [...(learnLeft ? [['learn', '학습']] : []), ['review', keep ? '감 유지' : '총정리'], ['extra', '더 하기']] // 남은 복습은 '더 하기' 안에
     : [['learn', '학습'], ['review', '복습'], ['extra', '더 하기']];
   const flowBox = $('#today-flow');
   flowBox.innerHTML = '';
@@ -2937,7 +2939,7 @@ function renderPlan() {
       const sp = sweepPick();
       note = isDueStage ? `총정리 몫과 안 겹치는 복습일 된 문제예요. 어제 틀린 단어처럼 지금 흐린 단어가 많아요.`
         : sp && sp.rest ? `오늘은 쉬는 날이라 ${keep ? '약한 단어' : '총정리'} 몫이 없어요. 복습일 된 문제만 있어요.`
-          : sp ? sweepNote(sp) + (rv.dueLeft.length ? ` · 끝나면 복습 ${rv.dueLeft.length}개` : '') : '';
+          : sp ? sweepNote(sp) + (rv.dueLeft.length ? ` · 복습일 된 ${rv.dueLeft.length}문제는 다 하면 '더 하기'에서 골라서` : '') : '';
     } else {
       const dueIn = rv.left.filter(k => isDue(statsOf(itemOf(k).m)[itemOf(k).id], dateStr())).length;
       fill($('#review-info'), [[shown, '복습', editReviewToday], [dueIn, '복습일 된 단어']]);
@@ -2959,7 +2961,11 @@ function renderPlan() {
     br.textContent = nRev ? '추가 복습' : '복습할 단어 없음';
     bn.disabled = !nNew;
     br.disabled = !nRev;
-    note = sw ? `${keep ? '오늘 감 유지 끝' : '오늘 몫을 다 했어요'} 👏 ${sweepCheer()}` : modeView ? `${inKeep() ? '감 유지' : '총정리'}와 따로, ${WORD ? '단어' : '예문'} 모드만 더 하고 싶을 때 개수를 골라요.`
+    // 총정리 몫을 다 하면 남은 복습(두 모드, 복습일 된 문제)도 여기서 골라서
+    const dn = sw && !keep ? rv.dueLeft.length : 0, bd = $('#btn-extra-due');
+    bd.hidden = !dn;
+    if (dn) bd.textContent = `남은 복습 ${dn}문제 하기`;
+    note = sw ? `${keep ? '오늘 감 유지 끝' : '오늘 몫을 다 했어요'} 👏 ${dn ? '복습일 된 문제는 하고 싶으면 위 \'남은 복습\'으로 해요. ' : ''}${sweepCheer()}` : modeView ? `${inKeep() ? '감 유지' : '총정리'}와 따로, ${WORD ? '단어' : '예문'} 모드만 더 하고 싶을 때 개수를 골라요.`
       : nNew ? '오늘 할 건 다 했어요 👏 더 하고 싶으면 개수를 골라요.' : '이 범위의 새 단어를 다 배웠어요. 학습 범위를 넓히면 더 할 수 있어요.';
   }
   $('#today-note').textContent = note;
@@ -3570,21 +3576,18 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
     const day = loadDay();
     both = inSweep();
     if (!Array.isArray(day.review) || !!day.both !== both) fixReview(day, reviewKeys());
-    // 총정리: 몫과 복습일 된 문제를 한 학습으로 (예전엔 part로 따로 시작했음. 예전 버튼·코치가 part 'due'를 줘도 같은 학습)
-    const dueSet = new Set();
-    let left = day.review.filter(k => byId.has(itemOf(k).id) && !seenKey(k));
-    if (both) {
-      const sw = left.filter(k => !dueSet.has(k));
-      if (!part) part = sw.length ? 'sweep' : 'due';
-      left = part === 'due' ? left.filter(k => dueSet.has(k)) : sw;
-    }
+    // 총정리: 오늘 몫(part 'sweep'). 몫을 다 한 뒤 '더 하기'의 '남은 복습'은 part 'due'로 그때 복습일 된 문제(몫과 안 겹침)
+    const rs = reviewState();
+    let left = rs.left;
+    if (both && part === 'due') left = rs.dueLeft;
+    else if (both && !left.length && rs.dueLeft.length && part !== 'sweep') { part = 'due'; left = rs.dueLeft; }
     ids = [];
     // 총정리: 단어 20개씩 묶어 먼저 풀 모드의 묶음 먼저, 그 묶음의 다른 모드 문제는 다음 묶음 뒤에 (core.js sweepOrder)
     if (both) ids = sweepOrder(left.map(itemOf), { first: sweepFirst() }).map(x => sweepKey(x.m, x.id));
     // '복습은 외운 단어만 4지선다'면 묶음 안에서 4지선다를 먼저 (키보드가 한 번만 올라오게)
     else for (let i = 0; i < left.length; i += 20) ids.push(...mixOrder(shuffle(left.slice(i, i + 20))));
     if (!ids.length) { toast('오늘 복습은 다 했어요'); return; }
-    label = !both ? '오늘의 복습' : inKeep() ? '감 유지' : '총정리';
+    label = !both ? '오늘의 복습' : inKeep() ? '감 유지' : part === 'due' ? '총정리 · 남은 복습' : '총정리';
   } else if (mode === 'extraNew') {
     ids = extraNew(settings.extraN).map(w => w.id);
     if (!ids.length) { toast('배울 새 단어가 없어요'); return; }
@@ -6747,6 +6750,7 @@ function bind() {
   $('#btn-unknown-test').addEventListener('click', () => startSession('unknown'));
   $('#btn-extra-new').addEventListener('click', () => startSession('extraNew'));
   $('#btn-extra-review').addEventListener('click', () => startSession('extraReview'));
+  $('#btn-extra-due').addEventListener('click', () => startSession('review', null, { part: 'due' }));
   onSeg('#seg-extra', v => { settings.extraN = +v; saveSettings(); renderPlan(); });
   // 슬라이더: 5개 단위로 5~100개
   $('#extra-range').addEventListener('input', e => { settings.extraN = +e.target.value; saveSettings(); renderPlan(); });
