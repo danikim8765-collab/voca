@@ -2225,3 +2225,14 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .sfix-pick span { color: var(--muted); font-weight: 700; }
 .sfix-pick.on { background: var(--primary); color: var(--on-primary); }
 .sfix-pick.on span { color: var(--on-primary); }
+
+/* 총정리 홈: 몫을 다 해도 불 색 카드 그대로. 그 안의 '남은 복습' · 더 하기 조절을 칠한 카드에 맞게 (app.js renderHome go) */
+.today.go #stage-extra { position: relative; z-index: 1; }
+.today.go #stage-extra .seg { background: color-mix(in srgb, var(--go-fg) 18%, transparent); }
+.today.go #stage-extra .seg button { color: color-mix(in srgb, var(--go-fg) 85%, transparent); }
+.today.go #stage-extra .seg button.on { background: var(--go-fg); color: var(--heat, var(--primary)); }
+.today.go #stage-extra .extra-range b { color: var(--go-fg); }
+.today.go #stage-extra .extra-range input { accent-color: var(--go-fg); }
+.today.go #stage-extra .btn.primary { background: var(--go-fg); color: var(--heat, var(--primary)); }
+.today.go #stage-extra .btn.secondary { background: color-mix(in srgb, var(--go-fg) 20%, transparent); color: var(--go-fg); }
+.today.go #stage-extra .btn:disabled { opacity: .55; }
