@@ -765,12 +765,9 @@ function renderMainBook() {
 }
 function openMainPicker() {
   openPickSheet('주 단어장', '오늘의 학습·복습은 주 단어장 것만 나와요. 다른 단어장 복습은 \'더 하기\'에서 해요.', (body, done) => {
-    for (const id of [BOOK_CSV, ...myBookList().map(b => b.id)]) {
-      const o = el('button', 'ps-opt' + (id === mainBook() ? ' on' : ''), bookName(id));
-      o.type = 'button';
-      o.addEventListener('click', () => { done(); if (id !== mainBook()) setMainBook(id); });
-      body.appendChild(o);
-    }
+    const list = el('div', 'book-list in-ps');
+    for (const id of [BOOK_CSV, ...myBookList().map(b => b.id)]) list.appendChild(bookRow(id, { on: id === mainBook(), onPick: () => { done(); if (id !== mainBook()) setMainBook(id); } }));
+    body.appendChild(list);
   });
 }
 // 오늘 카드(학습·복습)에 다른 단어장 복습이 쌓인 걸 알려 줌: '더 하기'까지 가야 보여서 모른 채 쌓이지 않게 (단어 수, 여러 단어장에 든 단어는 한 번)
@@ -5984,32 +5981,42 @@ function renderBookDays(scrollToSel) {
 }
 
 // 단어장 고르기 창: 책 · 내 단어장들 (★ 주 단어장) · 새 단어장 만들기. 내 단어장은 ⋯로 이름 바꾸기·지우기
+// 단어장 하나를 고르는 줄 (단어장 고르기 · 넣을 단어장 · 주 단어장 창이 같은 모양): 왼쪽 동그라미 · 이름(주 단어장이면 ★) · 아래 설명 줄 · 내 단어장은 ⋯
+//  on: 지금 고른 것, onPick: 눌렀을 때, onMore: 있으면 ⋯ 버튼(이름 바꾸기·지우기)
+function bookRow(id, { on = false, onPick, onMore = null } = {}) {
+  const name = bookName(id);
+  const r = el('div', 'book-row' + (on ? ' on' : ''));
+  const pick = el('button', 'book-pick-row');
+  pick.type = 'button';
+  const t = el('span', 'bp-text');
+  const nm = el('b', null, name);
+  if (id === mainBook()) nm.appendChild(el('span', 'main-badge', '★ 주 단어장'));
+  t.append(nm, el('small', null, bookSub(id)));
+  pick.append(el('i', 'bp-dot'), t);
+  pick.addEventListener('click', onPick);
+  r.appendChild(pick);
+  if (onMore) {
+    const more = el('button', 'icon-btn bp-more', '⋯');
+    more.type = 'button';
+    more.setAttribute('aria-label', `${name} 이름 바꾸기·지우기`);
+    more.addEventListener('click', onMore);
+    r.appendChild(more);
+  }
+  return r;
+}
+// 단어장 설명 줄: 책 · DAY 26~50 · 1,000단어 / 내 단어장 · 11/20~11/27 · 2단어
+function bookSub(id) {
+  const n = num => num.toLocaleString('ko-KR');
+  if (id === BOOK_CSV) return ['책', days.length ? (days.length > 1 ? `DAY ${days[0]}~${days[days.length - 1]}` : `DAY ${days[0]}`) : '', `${n(words.length)}단어`].filter(Boolean).join(' · ');
+  const m = myBookSum(id);
+  return ['내 단어장', m.span, `${n(m.n)}단어`].filter(Boolean).join(' · ');
+}
 function openBookPicker() {
   openPickSheet('단어장', '', (body, done) => {
     const list = el('div', 'book-list');
-    const row = (id, name, sub) => {
-      const r = el('div', 'book-row' + (id === curBook() ? ' on' : ''));
-      const pick = el('button', 'book-pick-row');
-      pick.type = 'button';
-      const t = el('span', 'bp-text');
-      const nm = el('b', null, name);
-      if (id === mainBook()) nm.appendChild(el('span', 'main-badge', '★ 주 단어장'));
-      t.append(nm, el('small', null, sub));
-      pick.append(el('i', 'bp-dot'), t);
-      pick.addEventListener('click', () => { done(); setBook(id); });
-      r.appendChild(pick);
-      if (id !== BOOK_CSV) {
-        const more = el('button', 'icon-btn bp-more', '⋯');
-        more.type = 'button';
-        more.setAttribute('aria-label', `${name} 이름 바꾸기·지우기`);
-        more.addEventListener('click', () => { done(); bookMenu(id); });
-        r.appendChild(more);
-      }
-      list.appendChild(r);
-    };
-    const n = num => num.toLocaleString('ko-KR');
-    row(BOOK_CSV, csvBookName(), `책 · ${days.length ? (days.length > 1 ? `DAY ${days[0]}~${days[days.length - 1]}` : `DAY ${days[0]}`) : ''} · ${n(words.length)}단어`);
-    for (const b of myBookList()) { const m = myBookSum(b.id); row(b.id, b.name, ['내 단어장', m.span, `${n(m.n)}단어`].filter(Boolean).join(' · ')); }
+    for (const id of [BOOK_CSV, ...myBookList().map(b => b.id)]) {
+      list.appendChild(bookRow(id, { on: id === curBook(), onPick: () => { done(); setBook(id); }, onMore: id === BOOK_CSV ? null : () => { done(); bookMenu(id); } }));
+    }
     const add = el('button', 'btn ghost stretch book-add', '+ 새 단어장 만들기');
     add.type = 'button';
     add.addEventListener('click', async () => { done(); const id = await newMyBook(); if (id) setBook(id); });
@@ -7072,7 +7079,11 @@ function renderMyPreview() {
         seg.appendChild(b);
       }
       main.appendChild(seg);
-    } else head.appendChild(el('span', 'w-state' + (en.act === 'skip' ? '' : en.act === 'my' ? ' bad' : ' ok'), actLabel(en)));
+    } else {
+      // 고를 게 없는 줄: 단어 옆에 작은 표 (오른쪽 칸을 차지해 안내 글을 좁게 밀지 않게. '처음부터'는 잘못이 아니라 빨강 대신 주황 = 아래 안내 글과 같은 색)
+      const tag = el('span', 'w-state my-tag' + (en.act === 'skip' ? '' : en.act === 'my' ? ' warn' : ' ok'), actLabel(en));
+      top.appendChild(tag);
+    }
     if (en.act === 'book' || (en.act === 'my' && !en.note)) main.appendChild(el('div', 'my-note', '아직 덜 외운 단어라 처음부터 다시 복습해요 · 독해 표시가 붙어요'));
     if (canNote(en)) {
       const seg = el('div', 'seg my-act my-card');
@@ -7101,12 +7112,9 @@ function renderMyPreview() {
 function pickDraftBook() {
   if (!myDraft) return;
   openPickSheet('넣을 단어장', '같은 단어를 여러 단어장에 넣어도 카드는 하나예요', (body, done) => {
-    for (const b of myBookList()) {
-      const o = el('button', 'ps-opt' + (b.id === myDraft.book ? ' on' : ''), b.name);
-      o.type = 'button';
-      o.addEventListener('click', () => { myDraft.book = b.id; done(); renderMyPreview(); });
-      body.appendChild(o);
-    }
+    const list = el('div', 'book-list in-ps');
+    for (const b of myBookList()) list.appendChild(bookRow(b.id, { on: b.id === myDraft.book, onPick: () => { myDraft.book = b.id; done(); renderMyPreview(); } }));
+    body.appendChild(list);
     const add = el('button', 'btn ghost stretch book-add', '+ 새 단어장 만들기');
     add.type = 'button';
     add.addEventListener('click', async () => { done(); const id = await newMyBook(); if (id && myDraft) { myDraft.book = id; renderMyPreview(); } });

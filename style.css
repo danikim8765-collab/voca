@@ -116,6 +116,9 @@ body {
   line-height: 1.5;
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
+  /* 한글은 띄어쓰기에서만 줄을 바꿈 ('단어장을'이 '단어/장을'로 끊기지 않게). 칸보다 긴 낱말만 넘칠 때 끊음 */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -358,7 +361,7 @@ button { cursor: pointer; }
 .ps-desc { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .ps-body { margin-top: 12px; }
 .ps-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 54px; padding: 0 4px; border: 0; background: none; color: var(--text); font-size: 16px; font-weight: 500; text-align: left; }
-.ps-opt::after { content: ''; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--line); flex: none; }
+.ps-opt::after { content: ''; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--muted) 65%, transparent); flex: none; } /* --line은 다크·네온에서 안 보였음 */
 .ps-opt.on { font-weight: 700; }
 .ps-two { min-height: 62px; } /* 이름 아래 작은 설명이 붙는 고르기 (밀린 복습 나누기) */
 .ps-t { display: flex; flex-direction: column; gap: 2px; }
@@ -497,6 +500,8 @@ button { cursor: pointer; }
 .w-state { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--fill); padding: 3px 8px; border-radius: var(--r-pill); white-space: nowrap; }
 .w-state.bad { color: var(--bad); background: var(--bad-soft); }
 .w-state.ok { color: var(--ok); background: var(--ok-soft); }
+.w-state.warn { color: var(--warn); background: var(--warn-soft); }
+.my-row .my-tag { display: inline-block; margin-left: 8px; vertical-align: 2px; }
 .mark { color: var(--primary); font-weight: 800; }
 .sticky-bottom {
   position: fixed; left: 0; right: 0; bottom: 0; max-width: none;
@@ -2245,11 +2250,17 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 
 /* ---------- 단어장 고르기 (책 · 내 단어장, app.js openBookPicker) ---------- */
 /* 단어장 고르기 칩: DAY ▾ 칩과 같은 크기·모양, 긴 이름은 말줄임 */
-.book-pick-chip { max-width: 11em; }
+.book-pick-chip { max-width: 12.5em; } /* 아이콘 몫만큼 넓힘 (DAY 칩과 한 줄: 320px 폰에서도) */
+.book-pick-chip .ic { flex: none; width: 15px; height: 15px; margin-left: -2px; } /* DAY 칩과 구별: 단어장 칩엔 책 아이콘 (아래 탭 단어장과 같은 그림) */
 /* 거르기 줄: 단어장 칩 · DAY 칩이 한 줄, 전체·오답·…·졸업은 그 아래 한 줄(옆으로 밀어서). 칩 둘이 한 줄을 다 써서 좁은 폰에선 거르기가 안 보였음 */
 #list .book-filters { flex-wrap: wrap; row-gap: 8px; overflow-x: visible; }
 #list .book-filters .seg { flex: 0 0 calc(100% + 32px); margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; box-sizing: border-box; }
 #list .book-filters .seg::-webkit-scrollbar { display: none; }
+/* 넓은 화면(패드·컴퓨터): 자리가 넉넉하니 단어장 이름을 다 보이고(정말 길 때만 말줄임), 거르기는 한 줄에 들어가면 같은 줄에 */
+@media (min-width: 700px) {
+  #list .book-filters .seg { flex: none; margin: 0; padding: 0; overflow: visible; }
+  .book-pick-chip { max-width: 22em; }
+}
 .book-pick-chip .bp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .book-pick-chip .bp-star { flex: none; color: var(--warn); font-size: 12px; }
 .main-badge { flex: none; font-size: 12px; font-weight: 700; letter-spacing: 0; color: var(--warn); background: var(--warn-soft); border-radius: var(--r-pill); padding: 2px 7px; margin-left: 6px; vertical-align: middle; }
@@ -2263,6 +2274,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .bp-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bp-text b { font-size: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; overflow-wrap: anywhere; }
 .bp-text small { font-size: 13px; color: var(--muted); word-break: keep-all; } /* '2단어'가 '2단/어'로 끊기지 않게 */
+.book-list.in-ps { margin-top: 4px; } /* 넣을 단어장 · 주 단어장 고르기도 같은 모양 (app.js bookOptRow) */
 .bp-more { flex: none; color: var(--muted); font-size: 20px; margin-right: 4px; }
 .book-add { margin-top: 10px; }
 .book-tip { font-size: 13px; margin: 10px 2px 0; }
@@ -2285,7 +2297,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .other-due .label { margin-bottom: 6px; }
 .od-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .od-row:first-of-type { border-top: 0; }
-.od-name { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.od-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .od-n { flex: none; color: var(--muted); font-size: 14px; }
 .od-tip { font-size: 12px; margin: 4px 0 0; }
 .my-usage { font-size: 13px; margin: 8px 2px 0; }
