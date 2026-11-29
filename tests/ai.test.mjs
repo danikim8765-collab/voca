@@ -843,3 +843,17 @@ test('코치 안: 앱은 day에 문장을 넘기고 today에 날짜를 넘김 ·
   assert.equal(r.options[0].days.length, 3);
   assert.equal(r.options[0].exam, '2026-12-10');
 });
+
+test('코치 안의 sweepEnd: 총정리 끝나는 날 (요일 표시도 날짜로, "-"는 시험 전날까지로 되돌림)', async () => {
+  const { cleanOption } = await import('../js/ai.js');
+  const sun = '2026-11-29'; // 일요일
+  const a = cleanOption({ label: '감 유지', why: '', days: [], exam: '2026-12-10', goal: '', sweepEnd: '다음 주 일', rest: '', perDay: 0, review: 0, today: -1 }, sun);
+  assert.equal(a.sweepEnd, '2026-12-06');
+  assert.equal(a.exam, '2026-12-10');
+  // sweepEnd만 바꿔도 안이 됨
+  assert.equal(cleanOption({ label: 'x', sweepEnd: '2026-12-06' }, sun).sweepEnd, '2026-12-06');
+  assert.equal(cleanOption({ label: 'x', sweepEnd: '-' }, sun).sweepEnd, '-');
+  // 지난 날·이상한 값은 버림 → 바꾸는 게 없으면 null
+  assert.equal(cleanOption({ label: 'x', sweepEnd: '2026-11-20' }, sun), null);
+  assert.equal(cleanOption({ label: 'x', sweepEnd: '언젠가' }, sun), null);
+});

@@ -1,4 +1,5 @@
 // 순수 로직(브라우저/Node 공용): CSV 파싱, 컬럼 매핑, 빈칸 만들기, 정답 비교, 복습 간격 계산
+import { NO_PAIRS } from './no-pairs.js';
 
 // ---------- CSV ----------
 export function parseCSV(text) {
@@ -832,6 +833,8 @@ export function coachPlan({ today = dateStr(), exam, total = 0, remaining = 0, r
  */
 export function dayForecast(o) {
   const { today, exam = '', goal = '', rest = [], coach = false, fix = 0, perDay = 0, total = 0, lap1 = 0, weak = 0 } = o;
+  // 총정리 끝(end 전날까지). 그 뒤 시험 전날까지는 감 유지 (pickBothSweep와 같게)
+  const end = goal && exam && o.end && o.end > goal && o.end < exam ? o.end : exam;
   const until = o.until || (exam ? addDays(exam, 1) : addDays(today, 14));
   const out = [];
   let left = Math.max(0, o.learnLeft || 0);
@@ -839,7 +842,7 @@ export function dayForecast(o) {
   // 총정리 바퀴 나누기 (pickBothSweep와 같게)
   let lap2Start = '', share = null;
   if (goal && exam && goal < exam) {
-    const D = Math.max(1, studyDays(goal, exam, rest));
+    const D = Math.max(1, studyDays(goal, end, rest));
     const L1 = lapOneDays(D, lap1);
     lap2Start = L1 < D ? nthStudyDay(goal, L1, rest) : '';
     // 구간 [a, b)에 T를 무게대로: 날마다 누적 몫의 차
@@ -855,10 +858,10 @@ export function dayForecast(o) {
       return m;
     };
   }
-  const lap1End = lap2Start || exam;
+  const lap1End = lap2Start || end;
   const lap1From = goal && today > goal ? today : goal;
   const s1 = share && lap1From < lap1End ? share(lap1From, lap1End, today > goal ? Math.max(0, o.sweepLeft ?? total) : total) : new Map();
-  const s2 = share && lap2Start ? share(today > lap2Start ? today : lap2Start, exam, weak) : new Map();
+  const s2 = share && lap2Start ? share(today > lap2Start ? today : lap2Start, end, weak) : new Map();
   for (let d = today; d < until; d = addDays(d, 1)) {
     const w = dayWeight(d, rest);
     if (exam && d === exam) { out.push({ day: d, kind: 'exam', w, words: 0, problems: 0 }); continue; }
@@ -873,6 +876,7 @@ export function dayForecast(o) {
       out.push({ day: d, kind: 'learn', w, words: n, problems: n * NEW_COST });
       continue;
     }
+    if (end < exam && d >= end) { const n = Math.min(weak, Math.ceil(KEEP_SIZE * w - 1e-9)); out.push({ day: d, kind: 'keep', w, words: n, problems: n }); continue; }
     if (lap2Start && d >= lap2Start) { const n = s2.get(d) || 0; out.push({ day: d, kind: 'lap2', w, words: n, problems: n }); continue; }
     const n = s1.get(d) || 0;
     out.push({ day: d, kind: 'sweep', w, words: n, problems: n * 2 });
@@ -935,18 +939,31 @@ export function pickSrsReview(allWords, rangeWords, stats, { today = dateStr(), 
  * 반환 { items: [{ id, m: 'w'|'e', due?: 몫과 안 겹치는 복습 }], words, phase: 'final', days, lap: 1|2, lap1Days, lap2Start(2바퀴 첫날, 없으면 ''), lapDays, start(이번 바퀴 첫날),
  *        idx(이번 바퀴에서 오늘 전까지 공부한 날), size(하루 몫 단어 수), total(이번 바퀴 단어 수), done(오늘 본 것까지 이번 바퀴에서 끝낸 단어), left, n, rest? }
  * 쉬는 날은 몫 없이 복습일 된 문제만. goal·exam이 맞지 않으면 null
+ *
+ * end(총정리를 끝내는 날의 다음 날, 처음 값은 exam): 총정리는 goal ~ end 전날. end부터 시험 전날까지는 '시험 주간 · 감 유지'
+ * (2026-11-29 사용자와 정함: "총정리는 일요일까지, 시험 주간 7·8·9일은 감만 놓지 않게"). 감 유지 날은 범위를 훑지 않고
+ *  복습일 된 문제(두 모드) + 약한 단어를 하루 KEEP_SIZE개쯤(공부량 무게대로)만, 그것도 약한 쪽 모드 문제로. 약한 것부터.
+ *  감 유지 날의 반환: { phase: 'keep', keep: true, days(감 유지 공부하는 날 수), start(감 유지 첫날), idx, size(오늘 약한 단어 몫),
+ *    total(감 유지에서 볼 약한 단어 = 남은 약한 단어 + 감 유지에서 이미 본 것), done, n, items, words, left, rest? }
  */
+export const KEEP_SIZE = 20; // 감 유지 날 하루에 보는 약한 단어 (보통 날 기준. 가볍게면 절반)
 export const SWEEP_MODES = ['w', 'e']; // 몫 안에서 단어마다 두 문제 (푸는 순서는 sweepOrder의 first)
 export const LAP1_SHARE = 0.7; // 1바퀴(전체)에 쓰는 날의 몫
 export const WEAK_STAGE = 3;   // 이 단계 아래면 약한 단어 (기본 간격으로 7일 단계 아래)
 // lap1: 코치와 정한 1바퀴 날 수(0 = 알아서). 공부하는 날 수(d) 안으로 맞춤 (d면 2바퀴 없음)
 export const lapOneDays = (d, lap1 = 0) => (lap1 > 0 ? Math.max(1, Math.min(d, Math.round(lap1))) : d >= 4 ? Math.min(d - 1, Math.max(1, Math.round(d * LAP1_SHARE))) : d);
-export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), goal, exam, rest = [], lap1 = 0 } = {}) {
+export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), goal, exam, end = '', rest = [], lap1 = 0 } = {}) {
   if (!goal || !exam || today < goal || goal >= exam || today >= exam) return null;
   rest = cleanRest(rest);
+  if (!end || end <= goal || end > exam) end = exam;
   const st = (m, id) => normalizeStat((stats[m] || {})[id]);
   const day = s => (s && s.s ? dateStr(s.s) : '');
-  const days = Math.max(1, studyDays(goal, exam, rest));
+  const weak = s => !s || (!s.g && (s.st || 0) < WEAK_STAGE);
+  // 복습일이 된 문제 (두 모드 각각, 까먹었을 가능성이 큰 것부터)
+  const dueOf = m => allWords.filter(w => { const s = st(m, w.id); return isDue(s, today) && s.f !== today && day(s) !== today; })
+    .sort(byRisk(today, id => st(m, id)));
+  if (today >= end) return keepPick({ allWords, rangeWords, st, day, weak, due: { w: dueOf('w'), e: dueOf('e') }, today, start: end, exam, rest });
+  const days = Math.max(1, studyDays(goal, end, rest));
   const n = rangeWords.length;
   const L1 = lapOneDays(days, lap1);
   const lap2Start = L1 < days ? nthStudyDay(goal, L1, rest) : '';
@@ -957,10 +974,6 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
   const idx = lap === 1 ? k : k - L1;
   const inLap = s => { const d = day(s); return !!d && d >= start && d < today; };
   const inLapNow = s => { const d = day(s); return !!d && d >= start && d <= today; };
-  const weak = s => !s || (!s.g && (s.st || 0) < WEAK_STAGE);
-  // 복습일이 된 문제 (두 모드 각각, 까먹었을 가능성이 큰 것부터)
-  const dueOf = m => allWords.filter(w => { const s = st(m, w.id); return isDue(s, today) && s.f !== today && day(s) !== today; })
-    .sort(byRisk(today, id => st(m, id)));
   const due = { w: dueOf('w'), e: dueOf('e') };
   const left = [], miss = (a, b) => ((a ? a.w || 0 : 0) + (b ? b.w || 0 : 0)) / Math.max(1, (a ? (a.c || 0) + (a.w || 0) : 0) + (b ? (b.c || 0) + (b.w || 0) : 0));
   let doneBefore = 0, done = 0;
@@ -976,7 +989,7 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
   });
   const total = left.length + doneBefore;
   const size = Math.max(1, Math.ceil(total / Math.max(1, lapDays)));
-  const base = { phase: 'final', days, lap, lap1Days: L1, lap2Start, lapDays, start, idx, size, total, done, n };
+  const base = { phase: 'final', days, lap, lap1Days: L1, lap2Start, lapDays, start, idx, size, total, done, n, end };
   const out = chunk => {
     const items = [], seen = new Set(), list = [], inList = new Set();
     const add = (w, m, isDue = false) => {
@@ -993,12 +1006,50 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
   if (isRestDay(today, rest)) return { ...out([]), rest: true };
   left.sort((a, b) => b.rank - a.rank || a.miss - b.miss || a.i - b.i);
   // 오늘까지 해 둘 몫. 날마다 공부량을 정했으면(가볍게·몰아서) 그 무게대로: 이번 바퀴 무게 합 중 오늘까지의 무게만큼
-  const lapEnd = lap === 1 && lap2Start ? lap2Start : exam;
+  const lapEnd = lap === 1 && lap2Start ? lap2Start : end;
   const upto = hasLoads(rest, start, lapEnd)
     ? Math.ceil(total * weightBetween(start, addDays(today, 1), rest) / Math.max(0.01, weightBetween(start, lapEnd, rest)) - 1e-9)
     : size * (idx + 1);
   const quota = Math.max(0, Math.min(total, upto) - doneBefore);
   return out(left.slice(0, quota));
+}
+
+// 시험 주간 · 감 유지 (pickBothSweep의 end ~ 시험 전날): 복습일 된 문제 + 약한 단어 하루 KEEP_SIZE개쯤(약한 쪽 모드만, 약한 것부터)
+function keepPick({ allWords, rangeWords, st, day, weak, due, today, start, exam, rest }) {
+  const days = Math.max(1, studyDays(start, exam, rest));
+  const idx = studyDays(start, today, rest);
+  const n = rangeWords.length;
+  const seenIn = s => { const d = day(s); return !!d && d >= start && d < today; };
+  const left = [];
+  let doneBefore = 0, done = 0;
+  rangeWords.forEach((w, i) => {
+    const sm = { w: st('w', w.id), e: st('e', w.id) };
+    // 감 유지에서 이미 본 모드는 약하든 아니든 한 셈 (복습으로 단계가 오르면 약한 단어에서 빠짐)
+    const want = SWEEP_MODES.filter(m => weak(sm[m]) || seenIn(sm[m]) || day(sm[m]) === today);
+    if (!want.length) return;
+    if (want.every(m => seenIn(sm[m]) || day(sm[m]) === today)) done++;
+    const need = want.filter(m => !seenIn(sm[m]));
+    if (!need.length) { doneBefore++; return; }
+    const rank = Math.min(sm.w ? sm.w.st || 0 : -1, sm.e ? sm.e.st || 0 : -1);
+    const miss = ((sm.w ? sm.w.w || 0 : 0) + (sm.e ? sm.e.w || 0 : 0)) / Math.max(1, (sm.w ? (sm.w.c || 0) + (sm.w.w || 0) : 0) + (sm.e ? (sm.e.c || 0) + (sm.e.w || 0) : 0));
+    left.push({ w, need, rank, miss, i });
+  });
+  // 약한 것부터: 단계 낮은 것, 많이 틀린 것 (안 배운 모드가 있는 단어가 맨 앞)
+  left.sort((a, b) => a.rank - b.rank || b.miss - a.miss || a.i - b.i);
+  const w = dayWeight(today, rest);
+  const size = isRestDay(today, rest) ? 0 : Math.max(1, Math.ceil(KEEP_SIZE * w - 1e-9));
+  const items = [], seen = new Set(), list = [], inList = new Set();
+  const add = (wd, m, isDue = false) => {
+    const key = m + wd.id;
+    if (seen.has(key) || day(st(m, wd.id)) === today) return;
+    seen.add(key);
+    items.push(isDue ? { id: wd.id, m, due: true } : { id: wd.id, m });
+    if (!inList.has(wd.id)) { inList.add(wd.id); list.push(wd); }
+  };
+  for (const { w: wd, need } of left.slice(0, size)) for (const m of need) add(wd, m);
+  for (const m of SWEEP_MODES) for (const wd of due[m]) add(wd, m, true);
+  const out = { phase: 'keep', keep: true, days, start, end: start, idx, size, total: left.length + doneBefore, done, n, lap: 0, lap1Days: 0, lap2Start: '', lapDays: days, items, words: list, left: left.length };
+  return isRestDay(today, rest) ? { ...out, rest: true } : out;
 }
 
 // 총정리 문제 순서: 단어 20개씩 묶어서 먼저 풀 모드(first, 처음 값은 예문)의 묶음을 먼저, 그 묶음의 다른 모드 문제는 다음 묶음 뒤에
@@ -1107,6 +1158,16 @@ function targetPos(w) {
 }
 
 // 오답 보기 고르기: 덩어리 수가 같고, 품사가 같고, 길이가 비슷한 단어 우선
+// 같이 나오면 안 되는 단어 묶음(js/no-pairs.js, 신고로 더함) → (a, b)가 같은 묶음이면 true
+export function noPairFrom(groups) {
+  const m = new Map();
+  for (const g of groups || []) {
+    const ws = (Array.isArray(g) ? g : []).map(x => String(x || '').trim().toLowerCase()).filter(Boolean);
+    for (const a of ws) for (const b of ws) if (a !== b) { if (!m.has(a)) m.set(a, new Set()); m.get(a).add(b); }
+  }
+  return (a, b) => { const s = m.get(String(a || '').trim().toLowerCase()); return !!(s && s.has(String(b || '').trim().toLowerCase())); };
+}
+export const noPair = noPairFrom(NO_PAIRS);
 export function pickDistractors(target, all, n = 3, rand = Math.random) {
   const tKey = normalizeAnswer(answerParts(target.blank).join(' '));
   const tParts = answerParts(target.blank).length;
@@ -1119,7 +1180,7 @@ export function pickDistractors(target, all, n = 3, rand = Math.random) {
   const tSyn = new Set(synList(target)), tKo = relLists(target).ko; // relLists는 단어마다 한 번만 풀어 둠 (단어장 전체를 훑어서)
   const fitsToo = w => {
     const k = String(w.word || '').toLowerCase();
-    if (tSyn.has(k) || synList(w).includes(tw)) return true;
+    if (tSyn.has(k) || synList(w).includes(tw) || noPair(tw, k)) return true;
     for (const x of relLists(w).ko) if (tKo.has(x)) return true; // 같은 뜻을 가진 단어 (sameSense와 같은 기준)
     return false;
   };
@@ -1704,7 +1765,10 @@ export function pickMeaningDistractors(target, all, n = 3, rand = Math.random) {
     if (p.size === tPos.size && [...p].every(k => tPos.has(k))) return 0;
     return [...p].some(k => tPos.has(k)) ? 1 : 2;
   };
-  const cands = shuffle(all.filter(w => w.word !== target.word && w.meaning && w.meaning !== target.meaning), rand)
+  // 정답의 유의어로 적힌 단어 · 같이 나오면 안 되는 묶음(신고)은 보기로 안 냄 (뜻 글자가 달라도 헷갈려서)
+  const tw = String(target.word || '').toLowerCase(), tSyn = new Set(synList(target));
+  const near = w => { const k = String(w.word || '').toLowerCase(); return tSyn.has(k) || synList(w).includes(tw) || noPair(tw, k); };
+  const cands = shuffle(all.filter(w => w.word !== target.word && w.meaning && w.meaning !== target.meaning && !near(w)), rand)
     .map((w, i) => ({ w, r: posRank(w), i })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.w);
   const out = [];
   for (const w of cands) {

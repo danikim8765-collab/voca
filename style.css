@@ -2092,3 +2092,63 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .moved-card .mv-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .moved-card .mv-go { margin: 0; background: var(--primary); color: var(--on-primary); text-decoration: none; }
 .moved-card .mv-url { font-size: 13px; color: var(--muted); }
+
+/* ---------- 사용법 둘러보기 (app.js startTour): 짚는 곳만 밝게, 코치 말풍선 ---------- */
+.tour { position: fixed; inset: 0; z-index: 60; }
+.tour-spot {
+  position: fixed; border-radius: 16px; pointer-events: none;
+  box-shadow: 0 0 0 3px var(--primary), 0 0 0 200vmax rgba(5, 8, 18, .62);
+  transition: top .28s cubic-bezier(.2, .8, .2, 1), left .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1), height .28s cubic-bezier(.2, .8, .2, 1);
+}
+.tour-spot.none { box-shadow: 0 0 0 200vmax rgba(5, 8, 18, .62); }
+.tour-card {
+  position: fixed; width: min(340px, calc(100vw - 32px)); padding: 16px 16px 12px; border-radius: 20px;
+  background: var(--card); color: var(--text); box-shadow: var(--shadow-pop);
+  transition: top .28s cubic-bezier(.2, .8, .2, 1), left .28s cubic-bezier(.2, .8, .2, 1);
+}
+.tour-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.tour-char { width: 48px; height: 48px; flex: none; }
+.tour-step { font-size: 12px; font-weight: 700; color: var(--muted); }
+.tour-title { font-size: 17px; font-weight: 800; letter-spacing: -.3px; margin-bottom: 4px; }
+.tour-text { margin: 0 0 12px; font-size: 14.5px; line-height: 1.6; color: var(--text2); word-break: keep-all; }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tour-skip { color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; padding: 8px 4px; }
+.tour-dots { display: flex; gap: 5px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.tour-dots i.on { background: var(--primary); width: 16px; border-radius: 3px; }
+.tour-next { margin: 0; min-width: 76px; }
+:root[data-skin="neon"] .tour-spot { box-shadow: 0 0 0 2px var(--primary), 0 0 18px rgba(var(--halo), .7), 0 0 0 200vmax rgba(2, 3, 8, .72); }
+:root[data-skin="neon"] .tour-spot.none { box-shadow: 0 0 0 200vmax rgba(2, 3, 8, .72); }
+:root[data-skin="neon"] .tour-card { background: linear-gradient(180deg, #121423, #0c0e18); box-shadow: inset 0 0 0 1px rgba(var(--halo), .35), 0 0 30px rgba(var(--halo), .18), var(--shadow-pop); }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }
+
+/* ---------- 시험 주간 · 감 유지 (총정리를 일찍 끝낸 뒤 시험 전날까지, app.js inKeep) ----------
+   총정리의 불 색 대신 차분한 청록. 이제 훑는 게 아니라 감만 이어 가는 때라는 게 한눈에 보이게 (2026-11-29 사용자와 정함) */
+#card-today.sweep-mode[data-heat="keep"],
+:root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"] {
+  --heat: #0ca678; --go-fg: #ffffff; --go-bg: linear-gradient(150deg, #38d9a9 0%, #12b886 50%, #0c8599 100%);
+}
+:root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"].go::before,
+:root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"].go::after { content: none; }
+:root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"].go,
+#card-today.sweep-mode[data-heat="keep"].go { box-shadow: 0 16px 36px -14px rgba(12, 166, 120, .55); }
+/* 남은 날 칸: 감 유지 날은 작은 점 (총정리 날보다 가볍다는 뜻) */
+.sd.keep.next i { box-shadow: inset 0 0 0 1.5px var(--soft); transform: scale(.72); }
+.sd.keep.next small { opacity: .8; }
+:root[data-phase="keep"][data-view="sweep"] .sw-title, :root[data-phase="keep"] #sw-weak .prog-num b { color: #0ca678; }
+:root[data-theme="dark"][data-phase="keep"][data-view="sweep"] .sw-title, :root[data-theme="dark"][data-phase="keep"] #sw-weak .prog-num b { color: #63e6be; }
+:root[data-phase="keep"] .sweep-banner { background: linear-gradient(135deg, #38d9a9 0%, #12b886 55%, #0c8599 100%); }
+:root[data-phase="keep"] .sweep-banner .sb-fire { display: none; }
+:root[data-phase="keep"][data-view="sweep"] #resume-card #btn-resume { background: linear-gradient(135deg, #38d9a9 0%, #12b886 55%, #0c8599 100%); }
+:root[data-phase="keep"][data-view="sweep"] #resume-card { box-shadow: inset 0 0 0 2px color-mix(in srgb, #12b886 35%, transparent); }
+/* 네온: 청록 튜브 */
+:root[data-skin="neon"] #card-today.go.sweep-mode[data-heat="keep"],
+:root[data-skin="neon"][data-view="sweep"] #card-today.go.sweep-mode[data-heat="keep"] { --primary: #3ee6c4; --neon2: #3fa9ff; --halo: 62, 230, 196; --halo2: 63, 169, 255; --heat: #3ee6c4; --on-primary: #04161a; }
+:root[data-skin="neon"][data-phase="keep"][data-view="sweep"] .sw-title, :root[data-skin="neon"][data-phase="keep"] #sw-weak .prog-num b { color: #3ee6c4; }
+/* 총정리 끝 고르기 (학습 계획 · 총정리 계획 카드) */
+#sel-sweep-end {
+  flex: none; max-width: 62%; padding: 9px 32px 9px 14px; border: 0; border-radius: var(--r-md); font-size: 15px; font-weight: 700;
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  background: var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23868e96' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 16px;
+}
+#sel-sweep-end:disabled { opacity: .55; cursor: default; }
