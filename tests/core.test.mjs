@@ -1293,6 +1293,30 @@ test('날짜별 개수 고정(loads {n}): 정한 날은 그 개수, 나머지는
   assert.equal(g.short.learn, 15);
 });
 
+test('총정리 진도 맞추기(credit): 기록이 날아간 만큼 개수로, 또는 찾은 단어를 한 걸로 · 바퀴 첫날이 다르면 안 씀', async () => {
+  const { pickBothSweep } = await import('../js/core.js');
+  const words = Array.from({ length: 12 }, (_, i) => ({ id: `26|c${i}` }));
+  const opt = { goal: '2026-12-01', exam: '2026-12-05', lap1: 4, today: '2026-12-02' }; // 4일에 12단어, 둘째 날
+  const pick = credit => pickBothSweep(words, words, { e: {}, w: {} }, { ...opt, credit });
+  const a = pick(null);
+  assert.deepEqual([a.done, a.words.length], [0, 6]); // 기록이 없으면 이틀 몫 6개
+  // '3개 했어요' → 앞의 3개를 한 걸로, 오늘 몫은 3개
+  const b = pick({ start: '2026-12-01', n: 3 });
+  assert.deepEqual([b.done, b.creditN, b.words.length, b.total], [3, 3, 3, 12]);
+  assert.ok(!b.words.some(w => a.words.slice(0, 3).includes(w))); // 앞의 3개(앱이 냈을 순서)가 빠짐
+  // 찾은 단어(ids)를 한 걸로
+  const c = pick({ start: '2026-12-01', ids: ['26|c5', '26|c6'] });
+  assert.deepEqual([c.done, c.creditIds, c.words.length], [2, 2, 4]);
+  assert.ok(!c.words.some(w => w.id === '26|c5'));
+  // 바퀴 첫날이 다르면(일정이 바뀜) 안 씀
+  assert.equal(pick({ start: '2026-11-30', n: 3 }).done, 0);
+  // 오늘 이미 두 모드를 다 푼 단어는 두 번 세지 않음
+  const T = Date.UTC(2026, 11, 2, 3);
+  const seen = { st: 1, c: 1, w: 0, due: '2026-12-03', s: T };
+  const d = pickBothSweep(words, words, { e: { '26|c0': seen }, w: { '26|c0': seen } }, { ...opt, credit: { start: '2026-12-01', ids: ['26|c0'] } });
+  assert.equal(d.done, 1);
+});
+
 test('코치가 부를 이름(who)은 기기끼리 더 최근에 정한 쪽으로, 모두 지우기와 상관없이 남음', async () => {
   const { mergeCoachChat } = await import('../js/core.js');
   const a = { items: [], notes: [], who: { name: '민지', at: 5 } };

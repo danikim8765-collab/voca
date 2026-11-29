@@ -2133,8 +2133,11 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-view="sweep"] #card-today.sweep-mode[data-heat="keep"].go,
 #card-today.sweep-mode[data-heat="keep"].go { box-shadow: 0 16px 36px -14px rgba(12, 166, 120, .55); }
 /* 남은 날 칸: 감 유지 날은 작은 점 (총정리 날보다 가볍다는 뜻) */
-.sd.keep.next i { box-shadow: inset 0 0 0 1.5px var(--soft); transform: scale(.72); }
+/* 2026-11-29 사용자 요청: 총정리 날과 헷갈리지 않게 더 작게 + 남색으로 채움 (보라는 앱 강조 색이라 피함) */
+.sd.keep i { transform: scale(.6); }
+.sd.keep.next i, .sd.keep.rest i { background: #1f3a8a; box-shadow: none; opacity: 1; }
 .sd.keep.next small { opacity: .8; }
+:root[data-theme="dark"] .sd.keep.next i, :root[data-theme="dark"] .sd.keep.rest i { background: #3b5bdb; }
 :root[data-phase="keep"][data-view="sweep"] .sw-title, :root[data-phase="keep"] #sw-weak .prog-num b { color: #0ca678; }
 :root[data-theme="dark"][data-phase="keep"][data-view="sweep"] .sw-title, :root[data-theme="dark"][data-phase="keep"] #sw-weak .prog-num b { color: #63e6be; }
 :root[data-phase="keep"] .sweep-banner { background: linear-gradient(135deg, #38d9a9 0%, #12b886 55%, #0c8599 100%); }
@@ -2209,3 +2212,16 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .day-count .dc-unit { flex: none; font-size: 13px; color: var(--muted); }
 .day-count .dc-ok { flex: none; margin: 0 0 0 auto; min-height: 40px; }
 .day-edit .dc-clear { align-self: flex-start; margin: 0; }
+
+/* ---------- 총정리 진도 맞추기 (app.js openSweepFix) ---------- */
+#sfix.dialog { padding: 12px; }
+.swp-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; margin-top: 12px; }
+.swp-links .swp-more { margin: 0; }
+.sfix-lead { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text2); word-break: keep-all; }
+.sfix-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+#sfix .label.mt { margin-top: 6px; }
+.sfix-list { display: flex; flex-direction: column; gap: 6px; }
+.sfix-pick { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-md); background: var(--fill); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+.sfix-pick span { color: var(--muted); font-weight: 700; }
+.sfix-pick.on { background: var(--primary); color: var(--on-primary); }
+.sfix-pick.on span { color: var(--on-primary); }
