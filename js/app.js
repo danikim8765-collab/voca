@@ -2970,8 +2970,7 @@ function renderPlan() {
   }
   $('#today-note').textContent = note;
   // 시작할 게 있으면 카드 전체가 시작 버튼 (인디고로 칠함). 다 했거나 '더 하기'면 흰 카드
-  // 총정리 홈은 몫을 다 해도 큰 불 색 카드 그대로 (남은 복습 · 더 하기가 그 안에. 2026-11-29 사용자 요청)
-  const go = { day: true, learn: !!learnLeft, review: !!(rv.both ? rv.sweepLeft : rv.left).length, due: !!rv.dueLeft.length, extra: sw }[stage];
+  const go = { day: true, learn: !!learnLeft, review: !!(rv.both ? rv.sweepLeft : rv.left).length, due: !!rv.dueLeft.length, extra: false }[stage];
   $('#card-today').classList.toggle('go', go);
   // 코치가 켜져 있으면 하루 새 단어 수는 코치가 정함 (버튼은 흐리게)
   const ca = coachActive(), vac = restBook();
