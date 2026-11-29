@@ -381,3 +381,28 @@ test('두 기기 합치기: 단어장 소속은 단어장마다 (같은 단어�
   assert.deepEqual(myBooks(m2).map(b => b.name), ['B']);
   assert.ok(m2.my.mitigate.del);
 });
+
+test('주 단어장 기간: 그날의 주 단어장 · 기간 정하기 · 지금 바꾸기 · 지운 단어장', async () => {
+  const { mainOn, mainPeriod, mainSpans, myCfg, deleteBook } = await import('../js/mywords.js');
+  const today = '2026-11-29';
+  // 12/18까지 내신(b2), 12/19부터 원래(책)로
+  const p = mainPeriod({ main: '', mains: [] }, { id: 'b2', until: '2026-12-19', today });
+  assert.deepEqual(p, { main: 'b2', mains: [{ d: '2026-12-19', b: '' }] });
+  assert.deepEqual([mainOn(p, today), mainOn(p, '2026-12-18'), mainOn(p, '2026-12-19')], ['b2', 'b2', '']);
+  assert.deepEqual(mainSpans(p, today), [{ from: today, b: 'b2', to: '2026-12-18' }, { from: '2026-12-19', b: '', to: '' }]);
+  // 날이 지나면 저절로 (12/20에 보면 책)
+  assert.equal(mainOn(p, '2026-12-20'), '');
+  // 앞당기기: 12/5부터 책
+  const q = mainPeriod(p, { id: '', from: '2026-12-05', today });
+  assert.deepEqual(q, { main: 'b2', mains: [{ d: '2026-12-05', b: '' }] });
+  // 기간 없이 지금부터 계속: 앞으로 정해 둔 바뀜은 지움
+  assert.deepEqual(mainPeriod(p, { id: 'b1', today }), { main: 'b1', mains: [] });
+  // 기간 중간에 끼우기: 책인 12/1~12/3 사이만 b1, 그 뒤 원래대로
+  const r = mainPeriod({ main: '', mains: [] }, { id: 'b1', from: '2026-12-01', until: '2026-12-04', today });
+  assert.deepEqual([mainOn(r, '2026-11-30'), mainOn(r, '2026-12-01'), mainOn(r, '2026-12-03'), mainOn(r, '2026-12-04')], ['', 'b1', 'b1', '']);
+  // 지운 단어장이 기간에 있으면 그 기간은 책으로
+  const st = { ...emptyMy(), books: { b2: { n: '내신', t: 1, u: 1 } }, cfg: { ...p, at: 1 } };
+  const d = deleteBook(st, 'b2', 5).store;
+  assert.deepEqual(myCfg(d).mains, [{ d: '2026-12-19', b: '' }]);
+  assert.equal(myCfg(d).main, '');
+});

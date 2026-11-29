@@ -1407,3 +1407,27 @@ test('밀린 복습 나누기: 까먹었을 가능성이 큰 것부터 오늘·�
   const r = spreadBacklog(ws, stats, { today, days: 3, rest: [2] });
   assert.deepEqual([...new Set(Object.values(r))].sort(), [addDays(today, 2), addDays(today, 3)]);
 });
+
+test('단어책을 쉬는 날(주 단어장이 내 단어장인 기간): 새 단어는 나머지 날에, 일정표엔 pause, 총정리는 그대로', async () => {
+  const { coachPlan, dayForecast } = await import('../js/core.js');
+  const today = '2026-11-30', exam = '2026-12-30';
+  const base = coachPlan({ today, exam, total: 600, remaining: 300 });
+  const pause = Array.from({ length: 10 }, (_, i) => addDays(today, i)); // 앞 10일은 내 단어장
+  const p = coachPlan({ today, exam, total: 600, remaining: 300, pause });
+  assert.ok(p.perDay > base.perDay); // 같은 단어를 더 적은 날에
+  assert.ok(p.goal > addDays(today, 10)); // 배우는 날은 쉬는 기간 뒤까지
+  const f = dayForecast({ today, exam, goal: p.goal, rest: [], coach: true, learnLeft: 300, total: 600, pause });
+  assert.deepEqual(f.slice(0, 10).map(x => x.kind), Array(10).fill('pause'));
+  assert.equal(f.filter(x => x.kind === 'learn').reduce((n, x) => n + x.words, 0), 300); // 남김없이 나머지 날에
+  // 총정리 기간에 걸친 쉬는 날은 총정리 그대로
+  const late = [addDays(p.goal, 1)];
+  const g = dayForecast({ today, exam, goal: p.goal, rest: [], coach: true, learnLeft: 300, total: 600, pause: late });
+  assert.equal(g.find(x => x.day === late[0]).kind, 'sweep');
+  // 시험 전날까지 다 쉬면 새 단어는 못 끝냄(short) · 총정리는 평소 길이로 그대로, 일정표엔 '새 단어 300개 남음'
+  const all = Array.from({ length: 30 }, (_, i) => addDays(today, i));
+  const q = coachPlan({ today, exam, total: 600, remaining: 300, pause: all });
+  assert.ok(q.paused && q.short === 300 && q.goal < exam && q.reviewDays === base.reviewDays);
+  const h = dayForecast({ today, exam, goal: q.goal, rest: [], coach: true, learnLeft: 300, total: 600, pause: all });
+  assert.ok(h.some(x => x.kind === 'sweep') && !h.some(x => x.kind === 'learn'));
+  assert.equal(h.short.learn, 300);
+});

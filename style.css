@@ -2277,7 +2277,19 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .bp-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bp-text b { font-size: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; overflow-wrap: anywhere; }
 .bp-text small { font-size: 13px; color: var(--muted); word-break: keep-all; } /* '2단어'가 '2단/어'로 끊기지 않게 */
-.book-list.in-ps { margin-top: 4px; } /* 넣을 단어장 · 주 단어장 고르기도 같은 모양 (app.js bookOptRow) */
+.book-list.in-ps { margin-top: 4px; }
+/* 주 단어장 기간 (app.js openMainPicker · askMainPeriod) */
+.main-plan-now { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); font-size: 14px; }
+.main-plan-now .muted { font-size: 12px; }
+.main-plan-now .btn { align-self: flex-start; margin: 4px 0 0 -8px; }
+.mp-date { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.mp-date .type-input { flex: 1; min-width: 0; margin: 0; padding: 10px 12px; font-size: 16px; min-height: 46px; background: var(--fill); }
+.mp-date .btn { flex: none; min-height: 46px; margin: 0; padding: 0 18px; }
+/* 일정표 · 코치 카드: 단어책을 쉬는 날(주 단어장이 내 단어장) */
+.p-pause { --ph: var(--muted); }
+.sd-day.k-pause, .opt-day.k-pause { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 16%, transparent) 0 2px, transparent 2px 7px), var(--fill); } /* 빗금: 쉬는 날(무늬 없음)과 구별 */
+.sd-day.k-pause .sd-n, .opt-day.k-pause .od-n { color: var(--muted); font-weight: 700; }
+.sd-day.k-pause .sd-unit { color: var(--muted); } /* 넣을 단어장 · 주 단어장 고르기도 같은 모양 (app.js bookOptRow) */
 .bp-more { flex: none; color: var(--muted); font-size: 20px; margin-right: 4px; }
 .book-add { margin-top: 10px; }
 .book-tip { font-size: 13px; margin: 10px 2px 0; }

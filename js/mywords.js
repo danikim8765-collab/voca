@@ -8,7 +8,8 @@
 //  hit[단어책 id] = 단어책에 있는 단어를 또 적은 것 { w 단어, m 그 지문에서의 뜻, x: [지문 문장], n 횟수, d 마지막으로 적은 날, t 그 시각, u }
 //  지운 것은 { del: 1, u } (TOMB_KEEP 지나면 버림). round = '단어책 새로 시작' { n 몇 바퀴째, at, w: { 단어책 id: 지난 바퀴에 틀린 횟수 } }
 //  cfg = 두 모드가 같이 쓰는 설정 { per 하루 새 내 단어(숫자, 또는 'all' = 올린 단어 전부), main 주 단어장('' = 책, 아니면 내 단어장 id),
-//        restX 주 단어장이 아닌 단어장의 복습 간격 배수(REST_XS 중 하나), at 바꾼 시각 }
+//        restX 주 단어장이 아닌 단어장의 복습 간격 배수(REST_XS 중 하나), at 바꾼 시각,
+//        mains 앞으로 주 단어장이 바뀌는 날 [{ d: 'YYYY-MM-DD', b: 단어장 id('' = 책) }] (날짜 순. 그날부터 b. 학생이 정한 기간: '12/18까지 내신, 12/19부터 책') }
 //  books[단어장 id] = 학생이 만든 내 단어장 { n 이름, t 만든 시각, u 고친 시각 } (지운 건 { del: 1, n, t, u }: 다른 기기가 모르고 단어를 넣으면 되살리려고 이름을 남김)
 //  my·hit의 bk = 어느 내 단어장에 어느 날 올렸나 { 단어장 id: ['YYYY-MM-DD', …] }. 같은 단어는 카드 하나이고 단어장 여러 개에 들 수 있음.
 //   bk가 없는 예전 것은 기본 단어장(DEFAULT_BOOK '내 단어장')에, 올린 날들로 (bookDates)
@@ -30,8 +31,55 @@ export const REST_X = 1.5;
 export const cleanRestX = x => (REST_XS.includes(+x) ? +x : REST_X);
 export const myCfg = store => {
   const c = { per: MY_PER_DAY, main: '', at: 0, ...((store && store.cfg) || {}) };
-  return { ...c, main: typeof c.main === 'string' ? c.main : '', restX: cleanRestX(c.restX) };
+  return { ...c, main: typeof c.main === 'string' ? c.main : '', restX: cleanRestX(c.restX), mains: cleanMains(c.mains) };
 };
+// ---------- 주 단어장 기간 ----------
+// 주 단어장은 지금 것(main)과 앞으로 바뀌는 날들(mains)로: 그날의 주 단어장 = 그날까지 바뀐 것 중 마지막, 없으면 main
+const YMD_RE = /^\d{4}-\d\d-\d\d$/;
+export function cleanMains(v) {
+  const by = new Map();
+  for (const e of Array.isArray(v) ? v : []) if (e && YMD_RE.test(e.d || '') && typeof (e.b ?? '') === 'string') by.set(e.d, e.b || '');
+  return [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([d, b]) => ({ d, b })).slice(0, 20);
+}
+export function mainOn(c, day) {
+  let b = (c && c.main) || '';
+  for (const e of cleanMains(c && c.mains)) if (e.d <= day) b = e.b;
+  return b;
+}
+// 오늘까지 지난 바뀜은 main으로 접고, 같은 단어장이 이어지는 바뀜은 뺌
+function foldMains(main, mains, today) {
+  let m = main || '';
+  const out = [];
+  for (const e of cleanMains(mains)) {
+    if (e.d <= today) { m = e.b; continue; }
+    if ((out.length ? out[out.length - 1].b : m) !== e.b) out.push(e);
+  }
+  return { main: m, mains: out };
+}
+/**
+ * 기간을 정해 주 단어장 바꾸기: from(없거나 오늘 이전이면 오늘)부터 until 전날까지 id, until부터는 원래 그날의 주 단어장으로 돌아감.
+ * until이 없으면 from부터 계속 id (그 뒤 정해 둔 바뀜은 지움). → cfg 조각 { main, mains }
+ */
+export function mainPeriod(c, { id = '', from = '', until = '', today }) {
+  const f = from && from > today ? from : today;
+  const back = until && until > f ? mainOn(c, until) : null;
+  const keep = ((c && c.mains) || []).filter(e => e.d < f || (back != null && e.d > until));
+  const list = [...keep, { d: f, b: id || '' }, ...(back != null ? [{ d: until, b: back }] : [])];
+  return foldMains((c && c.main) || '', list, today);
+}
+/** 앞으로의 주 단어장 기간 [{ from, to(이 날까지, 끝이 없으면 ''), b }] (today부터) */
+export function mainSpans(c, today) {
+  const out = [];
+  let cur = { from: today, b: mainOn(c, today) };
+  for (const e of cleanMains(c && c.mains)) {
+    if (e.d <= today || e.b === cur.b) continue;
+    out.push({ ...cur, to: prevDay(e.d) });
+    cur = { from: e.d, b: e.b };
+  }
+  out.push({ ...cur, to: '' });
+  return out;
+}
+const prevDay = d => { const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
 export const emptyMy = () => ({ v: 1, my: {}, hit: {}, books: {}, round: null });
 
 // ---------- 내 단어장 ----------
@@ -90,7 +138,9 @@ export function deleteBook(store, id, now = Date.now()) {
   for (const [k, it] of Object.entries(hit)) { if (!live(it) || !bookDates(it)[id]) continue; hit[k] = dropFrom(it, id, now); if (hit[k].del) gone.push(k); }
   const old = (store.books || {})[id];
   const books = { ...(store.books || {}), [id]: { del: 1, n: (live(old) && cleanBookName(old.n)) || (id === DEFAULT_BOOK ? DEFAULT_BOOK_NAME : ''), t: (old && old.t) || 0, u: now } };
-  const c = store.cfg && store.cfg.main === id ? { cfg: { ...store.cfg, main: '', at: now } } : {};
+  const cf = store.cfg || {};
+  const used = cf.main === id || (cf.mains || []).some(e => e && e.b === id);
+  const c = used ? { cfg: { ...cf, main: cf.main === id ? '' : cf.main, mains: cleanMains((cf.mains || []).map(e => (e && e.b === id ? { ...e, b: '' } : e))), at: now } } : {};
   return { store: { ...store, my, hit, books, ...c }, gone };
 }
 /** 단어 하나를 그 단어장에서 빼기 (my면 원형 key, 아니면 단어책 id) → { store, gone: 아예 지워졌으면 true } */
