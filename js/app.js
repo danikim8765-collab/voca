@@ -59,6 +59,7 @@ const ICON = {
   lines: svgIcon('<path d="M4 6h4M11 6h9M4 12h4M11 12h6M4 18h4M11 18h8"/>'),
   heat: svgIcon('<rect x="3.5" y="3.5" width="4" height="4" rx="1"/><rect x="10" y="3.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="16.5" y="3.5" width="4" height="4" rx="1"/><rect x="3.5" y="10" width="4" height="4" rx="1" fill="currentColor"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16.5" y="10" width="4" height="4" rx="1" fill="currentColor"/><rect x="3.5" y="16.5" width="4" height="4" rx="1"/><rect x="10" y="16.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="16.5" y="16.5" width="4" height="4" rx="1"/>'),
   down: svgIcon('<path d="m6 9 6 6 6-6"/>'),
+  flag: svgIcon('<path d="M5 21V4.5"/><path d="M5 4.5c4-2 7 2 11 0v9c-4 2-7-2-11 0"/>'), // 신고
   mark: svgIcon('<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>'),
   // 아래 탭
   tabHome: svgIcon('<path d="M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-6h-5.6v6H5A1.5 1.5 0 0 1 3.5 19z"/>'),
@@ -4462,6 +4463,7 @@ function renderSynQuestion(w) {
   $('#btn-hint').hidden = !mEl.textContent;
   setLabel($('#btn-hint'), '힌트'); $('#btn-hint').classList.remove('say');
   $('#btn-idk').hidden = false;
+  $('#btn-qreport').hidden = false;
   const actions = $('#q-actions');
   unpinChoices();
   actions.innerHTML = '';
@@ -4564,6 +4566,7 @@ function showSynFeedback(correct, given, kind, label) {
   box.appendChild(synCard(sq, w, true));
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
+  $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
   // 보기 풀이: 정답은 왜 정답인지, 다른 보기는 무슨 뜻인지
   const card = el('div', 'fb-card opts');
   card.appendChild(el('b', null, '보기 풀이'));
@@ -4618,6 +4621,7 @@ function renderQuestion() {
   showQKind(m);
   if (m === 'w') return renderWordQuestion(w, key);
   $('#btn-idk').hidden = true;
+  $('#btn-qreport').hidden = false;
   const b1 = w.ex1 ? makeBlanks(w.ex1, w.blank, w.word) : null;
   const b2 = w.ex2 ? makeBlanks(w.ex2, w.blank, w.word) : null;
   q = { w, key, m, b1, b2, kind: kindFor(w, m, key), answered: false, letterHint: false, revealed: false, usedHint: hintedId() === key };
@@ -4814,6 +4818,7 @@ function renderWordQuestion(w, key = w.id) {
   $('#btn-hint').hidden = !mEl.textContent;
   setLabel($('#btn-hint'), '힌트'); $('#btn-hint').classList.remove('say');
   $('#btn-idk').hidden = false;
+  $('#btn-qreport').hidden = false;
   const actions = $('#q-actions');
   unpinChoices();
   actions.innerHTML = '';
@@ -5562,6 +5567,7 @@ function showFeedback(correct, given, kind, label) {
   }
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
+  $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
   if (q.kind === 'type') {
     unpinChoices();
     $('#q-actions').innerHTML = '';
@@ -5650,7 +5656,8 @@ function reportCtx() {
   const opts = q.syn ? q.syn.options : q.choices;
   const text = o => (q.syn ? o.text : qWord() ? o.meaning : displayAnswer(o));
   const ctx = {
-    word: w.word, id: w.id, day: w.day, mode, how, label: q.fbLabel, given: q.fbGiven || q.userAnswer || '',
+    word: w.word, id: w.id, day: w.day, mode, how, label: q.answered ? q.fbLabel : '답하기 전 (푸는 중에 신고)', given: q.fbGiven || q.userAnswer || '',
+    pending: !q.answered,
     strict: mode === 'word' && how === 'type' ? `채점 ${{ easy: '느슨', mid: '보통', hard: '엄격' }[gradeStrict()] || '보통'}` : '',
     meaning: w.meaning, ex1: w.ex1, ex1ko: bold(w.ex1ko), ex2: w.ex2, ex2ko: bold(w.ex2ko), marked: w.koMark || '',
   };
@@ -5696,7 +5703,9 @@ function openReport(ctx) {
   const build = () => reportText({ reasons: [...picked], note: note.value, ctx, app: reportApp(), errors: load(ERR_KEY, []) });
   const refresh = () => { const r = build(); pre.textContent = `${r.title}\n\n${r.body}`; };
   $('#rp-title').textContent = ctx ? '이 문제 신고하기' : '이상한 점 알려 주기';
-  $('#rp-sub').textContent = ctx ? `${ctx.word} · ${ctx.day ? `DAY ${ctx.day}` : '내 단어'} — 무엇이 이상했나요?` : '무엇이 이상했나요? 학습 기록과 키는 보내지 않아요.';
+  // 예문 문제를 푸는 중이면 단어가 곧 정답이라 창 위에 쓰지 않음
+  const where = ctx ? [ctx.pending && ctx.mode === 'ex' ? '' : ctx.word, ctx.day ? `DAY ${ctx.day}` : '내 단어'].filter(Boolean).join(' · ') : '';
+  $('#rp-sub').textContent = ctx ? `${where} — 무엇이 이상했나요?` : '무엇이 이상했나요? 학습 기록과 키는 보내지 않아요.';
   box.innerHTML = '';
   for (const r of reportReasons(ctx)) {
     const b = el('button', 'chip', r);
@@ -7845,6 +7854,8 @@ function bind() {
   $('#btn-quit').addEventListener('click', quitQuiz);
   $('#btn-hint').addEventListener('click', useHint);
   $('#btn-idk').addEventListener('click', giveUp);
+  // 푸는 중에도 그 문제 신고 (해석 강조처럼 답하기 전에 보이는 것). 답한 걸로 치지 않고 문제는 그대로
+  $('#btn-qreport').addEventListener('click', () => { if (current === 'quiz' && q && !q.answered) openReport(reportCtx()); });
   $('#fb-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFbTab(b.dataset.t); });
   setupSheetDrag();
   $('#btn-next').addEventListener('click', next);
