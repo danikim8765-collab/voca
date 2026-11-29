@@ -211,6 +211,11 @@
         <button class="chat-who" id="cc-who" type="button" aria-label="코치 바꾸기"><b id="cc-name">코치</b><span id="cc-sub"></span></button>
         <button class="chat-ic-btn" id="cc-menu" type="button" data-icon="memo" aria-label="코치가 기억하는 것" title="코치가 기억하는 것"></button>
       </div>
+      <!-- 내 일정표: 시험까지 날마다 할 양. 날을 눌러 공부량·개수를 바로 바꿈 (app.js renderSched) -->
+      <div class="sched" id="cc-sched" hidden>
+        <button class="sched-sum" id="cc-sched-toggle" type="button" aria-expanded="false" aria-controls="cc-sched-body"><b>내 일정표</b><span class="sched-line" id="cc-sched-line"></span><i class="chev" aria-hidden="true">›</i></button>
+        <div class="sched-body" id="cc-sched-body" hidden></div>
+      </div>
       <div class="chat-body">
         <div class="chat-log" id="cc-log" aria-live="polite"></div>
         <div class="chat-mem" id="cc-mem" hidden>

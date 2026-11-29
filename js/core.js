@@ -428,17 +428,23 @@ export const cleanRest = rest => {
   if (rest && rest.loads) out.loads = rest.loads;
   return out;
 };
-// ---------- 날마다 공부량 (코치와 정함: '화·수는 가볍게, 목요일은 몰아서') ----------
-// loads = { 'YYYY-MM-DD': 0 | 0.5 | 1 | 1.5 } 쉬기·가볍게·보통·몰아서. 정하지 않은 날은 보통(쉬는 요일이면 쉬기).
+// ---------- 날마다 공부량 (코치와 정함: '화·수는 가볍게, 목요일은 몰아서', '월요일 125개') ----------
+// loads = { 'YYYY-MM-DD': 0 | 0.5 | 1 | 1.5 | { n } } 쉬기·가볍게·보통·몰아서, 또는 그날 할 개수를 딱 정함(n, 화면에 보이는 단위:
+// 새 단어 날은 새 단어 수, 총정리 날은 문제 수). 정하지 않은 날은 보통(쉬는 요일이면 쉬기).
 // 쉬는 요일 배열에 .loads로 붙여 넘겨서, 쉬는 날을 세는 곳(studyDays 등)이 그날 하루 쉬기도 알아봄.
-// 몫을 나누는 곳(총정리 하루 몫, 코치의 하루 새 단어)은 이 무게대로 나눔: 가볍게 = 보통의 절반, 몰아서 = 1.5배
+// 몫을 나누는 곳(총정리 하루 몫, 코치의 하루 새 단어)은 개수를 정한 날에 그 개수를 먼저 떼고, 남은 양을 정하지 않은 날에
+// 무게대로 나눔: 가볍게 = 보통의 절반, 몰아서 = 1.5배 (splitDays)
 export const LOADS = { rest: 0, light: 0.5, normal: 1, heavy: 1.5 };
 export const LOAD_NAME = { 0: '쉬기', 0.5: '가볍게', 1: '보통', 1.5: '몰아서' };
+export const PIN_MAX = 2000;
 const LOAD_VALUES = Object.values(LOADS);
+const isPin = v => !!v && typeof v === 'object';
 export function cleanLoads(v, from = '') {
   const out = {};
   for (const [d, w] of Object.entries(v || {})) {
-    if (/^\d{4}-\d\d-\d\d$/.test(d) && (!from || d >= from) && LOAD_VALUES.includes(+w)) out[d] = +w;
+    if (!/^\d{4}-\d\d-\d\d$/.test(d) || (from && d < from)) continue;
+    if (isPin(w)) { const n = Math.round(Number(w.n)); if (Number.isFinite(n) && n >= 0 && n <= PIN_MAX) out[d] = { n }; }
+    else if (LOAD_VALUES.includes(+w)) out[d] = +w;
   }
   return out;
 }
@@ -448,23 +454,65 @@ export const withLoads = (rest, loads) => {
   if (loads && Object.keys(loads).length) r.loads = loads;
   return r;
 };
+// 그날 개수를 딱 정했으면 그 개수, 아니면 null
+export const pinOf = (day, rest) => { const v = rest && rest.loads && rest.loads[day]; return isPin(v) ? v.n : null; };
+// 공부량 이름 (개수를 정한 날은 '125'처럼 숫자만. 단위는 그날 할 것에 따라 부르는 곳에서)
+export const loadName = v => (isPin(v) ? String(v.n) : LOAD_NAME[v] || '');
 export const isRestDay = (day, rest) => {
   const L = rest && rest.loads;
-  if (L && L[day] != null) return L[day] <= 0;
+  if (L && L[day] != null) return isPin(L[day]) ? L[day].n <= 0 : L[day] <= 0;
   return !!(rest && rest.length) && rest.includes(weekdayOf(day));
 };
-// 그날 공부량 (보통 1)
+// 그날 공부량 (보통 1. 개수를 정한 날은 공부하는 날이라 1, 0개면 쉬기)
 export const dayWeight = (day, rest) => {
   const L = rest && rest.loads;
-  if (L && L[day] != null) return L[day];
+  if (L && L[day] != null) return isPin(L[day]) ? (L[day].n > 0 ? 1 : 0) : L[day];
   return isRestDay(day, rest) ? 0 : 1;
 };
+// 남은 양을 나눠 맡는 무게: 개수를 정한 날은 0 (그날은 정한 개수만)
+export const freeWeight = (day, rest) => (pinOf(day, rest) != null ? 0 : dayWeight(day, rest));
 // from부터 to 전날까지 공부량 합 (정한 날이 없으면 studyDays와 같음)
-export function weightBetween(from, to, rest = []) {
+export function weightBetween(from, to, rest = [], w = dayWeight) {
   const n = daysBetween(from, to);
-  let w = 0;
-  for (let i = 0; i < n; i++) w += dayWeight(addDays(from, i), rest);
-  return w;
+  let s = 0;
+  for (let i = 0; i < n; i++) s += w(addDays(from, i), rest);
+  return s;
+}
+export const freeWeightBetween = (from, to, rest = []) => weightBetween(from, to, rest, freeWeight);
+// from부터 to 전날까지 개수를 정한 날의 개수 합 (per: 화면 단위 몇 개가 하나인지. 총정리 1바퀴는 단어 하나 = 두 문제)
+export function pinSum(from, to, rest, per = 1) {
+  let s = 0;
+  for (let d = from; d < to; d = addDays(d, 1)) { const p = pinOf(d, rest); if (p != null) s += Math.ceil(p / per - 1e-9); }
+  return s;
+}
+const hasPins = (rest, from, to) => !!(rest && rest.loads) && Object.entries(rest.loads).some(([d, v]) => isPin(v) && d >= from && d < to);
+/**
+ * [from, to)에 T를 날마다 나눔. 개수를 정한 날은 그 개수(per로 나눠 올림)를 날짜 순으로 먼저 떼고(T를 넘으면 거기까지),
+ * 남은 양은 정하지 않은 날에 무게대로(누적 몫을 올림해서 앞날이 조금 더). 개수를 정한 날이 없으면 예전 무게 나누기와 같음.
+ * 반환 { m: Map(날짜 → 몫), short: 나눌 날이 없어 남은 양 }
+ */
+export function splitDays(from, to, T, rest = [], per = 1) {
+  const m = new Map(), days = [];
+  for (let d = from; d < to; d = addDays(d, 1)) days.push(d);
+  let left = Math.max(0, T);
+  for (const d of days) {
+    const p = pinOf(d, rest);
+    if (p == null) continue;
+    const k = Math.min(left, Math.ceil(p / per - 1e-9));
+    m.set(d, k);
+    left -= k;
+  }
+  const W = days.reduce((s, d) => s + freeWeight(d, rest), 0);
+  let given = 0, cum = 0;
+  for (const d of days) {
+    if (m.has(d)) continue;
+    if (W <= 0) { m.set(d, 0); continue; }
+    cum += freeWeight(d, rest);
+    const upto = Math.min(left, Math.ceil(left * cum / W - 1e-9));
+    m.set(d, upto - given);
+    given = upto;
+  }
+  return { m, short: left - given };
 }
 const hasLoads = (rest, from, to) => !!(rest && rest.loads) && Object.keys(rest.loads).some(d => d >= from && d < to);
 // from부터 to 전날까지 공부하는 날 수 (쉬는 요일 빼고)
@@ -840,47 +888,46 @@ export function dayForecast(o) {
   let left = Math.max(0, o.learnLeft || 0);
   const learnEnd = goal || exam || until;
   // 총정리 바퀴 나누기 (pickBothSweep와 같게)
-  let lap2Start = '', share = null;
+  let lap2Start = '', on = false;
   if (goal && exam && goal < exam) {
     const D = Math.max(1, studyDays(goal, end, rest));
     const L1 = lapOneDays(D, lap1);
     lap2Start = L1 < D ? nthStudyDay(goal, L1, rest) : '';
-    // 구간 [a, b)에 T를 무게대로: 날마다 누적 몫의 차
-    share = (a, b, T) => {
-      const W = Math.max(0.01, weightBetween(a, b, rest)), m = new Map();
-      let cum = 0, prev = 0;
-      for (let d = a; d < b; d = addDays(d, 1)) {
-        cum += dayWeight(d, rest);
-        const upto = Math.min(T, Math.ceil(T * cum / W - 1e-9));
-        m.set(d, upto - prev);
-        prev = upto;
-      }
-      return m;
-    };
+    on = true;
   }
   const lap1End = lap2Start || end;
   const lap1From = goal && today > goal ? today : goal;
-  const s1 = share && lap1From < lap1End ? share(lap1From, lap1End, today > goal ? Math.max(0, o.sweepLeft ?? total) : total) : new Map();
-  const s2 = share && lap2Start ? share(today > lap2Start ? today : lap2Start, end, weak) : new Map();
+  // 1바퀴는 단어 하나에 두 문제라, 개수를 정한 날(문제 수)은 단어 수로 바꿔 나눔
+  const e = { m: new Map(), short: 0 };
+  const s1 = on && lap1From < lap1End ? splitDays(lap1From, lap1End, today > goal ? Math.max(0, o.sweepLeft ?? total) : total, rest, 2) : e;
+  const s2 = on && lap2Start ? splitDays(today > lap2Start ? today : lap2Start, end, weak, rest, 1) : e;
   for (let d = today; d < until; d = addDays(d, 1)) {
     const w = dayWeight(d, rest);
     if (exam && d === exam) { out.push({ day: d, kind: 'exam', w, words: 0, problems: 0 }); continue; }
     if (exam && d > exam) { out.push({ day: d, kind: 'after', w, words: 0, problems: 0 }); continue; }
     if (!w) { out.push({ day: d, kind: 'rest', w, words: 0, problems: 0 }); continue; }
+    const pin = pinOf(d, rest);
     if (d < learnEnd) {
       let n = 0;
-      if (coach && fix) n = Math.min(fix, left);
-      else if (coach) n = Math.min(left, Math.ceil(left * w / Math.max(0.01, weightBetween(d, learnEnd, rest)) - 1e-9));
-      else n = Math.min(left, Math.round(perDay * w));
+      if (pin != null) n = Math.min(left, pin);
+      else if (coach && fix) n = Math.min(fix, left);
+      else if (coach) {
+        // 남은 새 단어에서 뒤에 개수를 정한 날 몫을 빼고, 정하지 않은 날의 무게로 나눈 오늘 몫 (coachDaily와 같은 셈)
+        const free = Math.max(0, left - Math.min(left, pinSum(addDays(d, 1), learnEnd, rest)));
+        n = Math.min(left, Math.ceil(free * w / Math.max(0.01, freeWeightBetween(d, learnEnd, rest)) - 1e-9));
+      } else n = Math.min(left, Math.round(perDay * w));
       left -= n;
-      out.push({ day: d, kind: 'learn', w, words: n, problems: n * NEW_COST });
+      out.push({ day: d, kind: 'learn', w, words: n, problems: n * NEW_COST, ...(pin != null ? { pin } : {}) });
       continue;
     }
-    if (end < exam && d >= end) { const n = Math.min(weak, Math.ceil(KEEP_SIZE * w - 1e-9)); out.push({ day: d, kind: 'keep', w, words: n, problems: n }); continue; }
-    if (lap2Start && d >= lap2Start) { const n = s2.get(d) || 0; out.push({ day: d, kind: 'lap2', w, words: n, problems: n }); continue; }
-    const n = s1.get(d) || 0;
-    out.push({ day: d, kind: 'sweep', w, words: n, problems: n * 2 });
+    // 감 유지 날: 약한 단어 하루 KEEP_SIZE개쯤(무게대로). 개수를 정했으면 그 개수 (pickBothSweep의 keepPick과 같게)
+    if (end < exam && d >= end) { const n = Math.min(weak, pin != null ? pin : Math.ceil(KEEP_SIZE * w - 1e-9)); out.push({ day: d, kind: 'keep', w, words: n, problems: n, ...(pin != null ? { pin } : {}) }); continue; }
+    if (lap2Start && d >= lap2Start) { const n = s2.m.get(d) || 0; out.push({ day: d, kind: 'lap2', w, words: n, problems: n, ...(pin != null ? { pin } : {}) }); continue; }
+    const n = s1.m.get(d) || 0;
+    out.push({ day: d, kind: 'sweep', w, words: n, problems: n * 2, ...(pin != null ? { pin } : {}) });
   }
+  // 정한 개수대로면 끝내지 못하는 양 (코치일 때 새 단어, 총정리 1바퀴 단어, 2바퀴 약한 단어)
+  out.short = { learn: coach && learnEnd <= until ? left : 0, lap1: s1.short, lap2: s2.short };
   return out;
 }
 
@@ -1007,7 +1054,10 @@ export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), 
   left.sort((a, b) => b.rank - a.rank || a.miss - b.miss || a.i - b.i);
   // 오늘까지 해 둘 몫. 날마다 공부량을 정했으면(가볍게·몰아서) 그 무게대로: 이번 바퀴 무게 합 중 오늘까지의 무게만큼
   const lapEnd = lap === 1 && lap2Start ? lap2Start : end;
-  const upto = hasLoads(rest, start, lapEnd)
+  // 오늘부터 이 바퀴 끝까지 개수를 딱 정한 날이 있으면: 남은 단어를 오늘부터 나눠(정한 날은 그 개수) 오늘 몫만.
+  // (정한 날은 밀린 몫을 떠안지 않고 정한 개수 그대로, 밀린 건 정하지 않은 날이 나눠 맡음)
+  const upto = hasPins(rest, today, lapEnd) ? doneBefore + (splitDays(today, lapEnd, total - doneBefore, rest, lap === 1 ? 2 : 1).m.get(today) || 0)
+    : hasLoads(rest, start, lapEnd)
     ? Math.ceil(total * weightBetween(start, addDays(today, 1), rest) / Math.max(0.01, weightBetween(start, lapEnd, rest)) - 1e-9)
     : size * (idx + 1);
   const quota = Math.max(0, Math.min(total, upto) - doneBefore);
@@ -1037,7 +1087,8 @@ function keepPick({ allWords, rangeWords, st, day, weak, due, today, start, exam
   // 약한 것부터: 단계 낮은 것, 많이 틀린 것 (안 배운 모드가 있는 단어가 맨 앞)
   left.sort((a, b) => a.rank - b.rank || b.miss - a.miss || a.i - b.i);
   const w = dayWeight(today, rest);
-  const size = isRestDay(today, rest) ? 0 : Math.max(1, Math.ceil(KEEP_SIZE * w - 1e-9));
+  const pin = pinOf(today, rest); // 개수를 딱 정한 날은 그 개수 (문제 수 ≈ 약한 단어 수)
+  const size = isRestDay(today, rest) ? 0 : pin != null ? pin : Math.max(1, Math.ceil(KEEP_SIZE * w - 1e-9));
   const items = [], seen = new Set(), list = [], inList = new Set();
   const add = (wd, m, isDue = false) => {
     const key = m + wd.id;

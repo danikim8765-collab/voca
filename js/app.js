@@ -4,7 +4,7 @@ import {
   highlightMeaning, nextLetterHint, nearLetters, typingHintTarget, blankUnit, answerWordCount, coachFeedback, makeWordFinder, addDays, gradeMeaning, pickMeaningDistractors,
   synAnt, mergeMarks, nearestKey, makeSynQuestion, hasSynAnt, shortMeaning, examAt, restAt, mergeChats, mergeCoachChat, mergeCoachData, sameCoachData, cleanLog, activityDigest, AGAIN_SLOTS, AGAIN_REC, AGAIN_OLD, AGAIN_FULL, cleanAgain, sameAgain, requeue, findMentioned, coachPlan, cleanRest, isRestDay, studyDays, questionKind,
   willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, WEAK_STAGE, KEEP_SIZE,
-  LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST,
+  LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
 } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, slimMy, exportMyCSV, deleteMy, editMy, MY_PRUNE } from './mywords.js';
 import { createSync } from './sync.js';
@@ -533,7 +533,7 @@ function tourSteps() {
     { at: '#plan-sum-card', t: '학습 계획', d: '범위, 문제 방식, 하루 새 단어, 시험일을 여기서 정해요. 단어 코치를 켜면 시험일에 맞춰 하루 분량을 짜 줘요.' },
     { at: '#tabbar [data-tab="days"]', t: '진도', d: 'DAY마다 얼마나 외웠는지 한눈에 봐요. 칸을 누르면 그 DAY 단어장이에요.' },
     { at: '#tabbar [data-tab="list"]', t: '단어장', d: '단어를 찾고, 형광펜 친 단어만 모아 보고, 오른쪽 위 +로 내 단어를 올려요.' },
-    ...(coachOn ? [{ at: '#tabbar [data-tab="coach"]', t: '코치', d: '일정을 상의하거나 퀴즈를 내 달라고 해요. 코치 탭 위 코치를 누르면 다른 코치로 바꿔요.' }] : []),
+    ...(coachOn ? [{ at: '#tabbar [data-tab="coach"]', t: '코치', d: '일정을 상의하거나 퀴즈를 내 달라고 해요. "월요일 125개"처럼 말하면 바로 바꿔 주고, 위 \'내 일정표\'에서 날마다 할 양을 직접 고칠 수도 있어요. 코치 탭 위 코치를 누르면 다른 코치로 바꿔요.' }] : []),
     { at: '#tabbar [data-tab="settings"]', t: '설정', d: '테마(오리지널 · 네온), 글자 크기, 소리, 백업이 있어요. 이 둘러보기도 설정 > 연결에서 다시 볼 수 있어요.' },
     { at: '#btn-account', t: '계정', d: '로그인하면 폰 · 패드 · 컴퓨터 어디서든 같은 진도로 이어서 공부해요.' },
     { t: '문제 풀 때', d: '막히면 전구(힌트)를 눌러요. 헷갈리는 단어는 정답 칸의 형광펜으로 표시해 두면, 단어장에서 형광펜 단어만 모아 테스트할 수 있어요.', mood: 'happy', last: true },
@@ -817,7 +817,7 @@ const isWrongNote = s => isWrongRaw(s) && s.r !== dateStr();
 // 오늘 배운 새 단어 수: 단어책 몫(newToday)과 내 단어 몫(myNewToday)을 따로
 const newToday = () => { const t = dateStr(); return Object.entries(stats).filter(([id, s]) => s && s.f === t && !viaMy(id)).length; };
 const myNewToday = () => { const t = dateStr(); return Object.entries(stats).filter(([id, s]) => s && s.f === t && viaMy(id)).length; };
-const todayNewTarget = () => { const d = loadDay(); return d.newTarget != null ? d.newTarget : settings.vac ? 0 : coachActive() ? coachDaily() : Math.round(settings.newPerDay * dayWeight(dateStr(), restNow())); };
+const todayNewTarget = () => { const d = loadDay(); return d.newTarget != null ? d.newTarget : settings.vac ? 0 : coachActive() ? coachDaily() : pinOf(dateStr(), restNow()) ?? Math.round(settings.newPerDay * dayWeight(dateStr(), restNow())); };
 const newTargetMine = () => loadDay().newTarget != null; // 오늘 새 단어 수를 맨 위 숫자로 직접 정했는지
 // 오늘의 학습: 단어책 몫(fresh, 내 단어 대기열에 든 단어는 빼고) + 내 단어 몫(mine)
 function todayPlan() {
@@ -1213,9 +1213,15 @@ const coachKeyNow = () => { const r = cleanRest(settings.coachRest); return [set
 function coachDaily() {
   const today = dateStr(), goal = settings.coachGoal, rest = restNow();
   if (!goal || today >= goal || isRestDay(today, rest)) return 0;
+  const left = leftNew() + newToday();
+  // 오늘 개수를 딱 정했으면 그 개수 (남은 새 단어까지)
+  const pin = pinOf(today, rest);
+  if (pin != null) return Math.min(pin, left);
   if (settings.coachFix) { const p = coachPlanNow(); if (p && p.fix) return p.todayNew; }
-  // 남은 새 단어를 남은 공부량 무게로 나눈 오늘 몫 (정한 날이 없으면 남은 공부하는 날 수로 나눈 것과 같음)
-  return Math.ceil((leftNew() + newToday()) * dayWeight(today, rest) / Math.max(0.01, weightBetween(today, goal, rest)) - 1e-9);
+  // 남은 새 단어에서 뒤에 개수를 정한 날 몫을 빼고, 정하지 않은 날의 공부량 무게로 나눈 오늘 몫
+  // (정한 날이 없으면 남은 공부하는 날 수로 나눈 것과 같음. core.js dayForecast와 같은 셈)
+  const free = Math.max(0, left - Math.min(left, pinSum(addDays(today, 1), goal, rest)));
+  return Math.ceil(free * dayWeight(today, rest) / Math.max(0.01, freeWeightBetween(today, goal, rest)) - 1e-9);
 }
 // 쉬는 요일 (코치가 켜져 있을 때만 씀)
 // 쉬는 요일(코치가 켜져 있을 때만) + 날마다 공부량(코치가 꺼져 있어도: 코치와 정한 걸 하루 새 단어 수·총정리 몫에 씀)
@@ -1718,6 +1724,11 @@ const coachName = () => { const w = load(CHAT_KEY, null); return (w && w.who && 
 // AI가 학생 사정에 맞춰 안을 1~3개 내면(ai.js cleanOption) 앱이 안마다 날짜별 양을 계산해(core.js dayForecast) 카드로 보여 줌.
 // 학생은 안을 탭으로 바꿔 보고, 날짜 칸을 눌러 쉬기·가볍게·보통·몰아서로 고치고, '이렇게 할게요'를 눌러야 바뀜. 바꾼 건 되돌릴 수 있음
 const LOAD_OF = { rest: LOADS.rest, light: LOADS.light, normal: LOADS.normal, heavy: LOADS.heavy };
+// 안의 날 하나 → loads 값 (개수를 말했으면 { n }, 아니면 무게)
+const dayLoad = d => (d.n != null ? { n: d.n } : LOAD_OF[d.load]);
+const sameLoad = (a, b) => (a != null && typeof a === 'object' ? b != null && typeof b === 'object' && a.n === b.n : a === b);
+// 그날 공부량을 글로: '가볍게' · '125문제' · '새 단어 30' (kind: dayForecast의 그날 할 것)
+const loadText = (v, kind) => (v != null && typeof v === 'object' ? (kind === 'learn' ? `새 단어 ${v.n}` : `${v.n}문제`) + (v.n ? '' : '(쉬기)') : LOAD_NAME[v] || '');
 const MIN_PER = 3; // 문제 셋에 1분쯤 (날짜 칸의 '약 n분')
 // 약한 단어: 두 모드 중 하나라도 단계가 WEAK_STAGE 아래이거나 안 배운 범위 단어 수 (총정리 2바퀴와 같은 기준)
 function weakCount() {
@@ -1739,7 +1750,7 @@ function optionIntoSettings(o, extra = {}) {
   else if (o.review && ex) { if (coach) Object.assign(settings, { coachFix: 0, coachTail: '', coachReview: o.review }); else settings.goal = addDays(pe, -o.review); }
   if (o.goal && ex && o.goal < pe) { if (coach) Object.assign(settings, { coachReview: daysBetween(o.goal, pe), coachFix: 0, coachTail: '' }); else settings.goal = o.goal; }
   const loads = { ...loadsNow() };
-  for (const d of o.days || []) loads[d.date] = LOAD_OF[d.load];
+  for (const d of o.days || []) loads[d.date] = dayLoad(d);
   for (const [d, w] of Object.entries(extra)) loads[d] = w;
   settings.loads = cleanLoads(loads);
 }
@@ -1768,6 +1779,15 @@ function forecastWith(o = null, extra = {}) {
     Object.assign(settings, JSON.parse(snap));
   }
 }
+// 정한 개수대로면 시험 전까지 못 끝내는 양 (dayForecast의 short), 없으면 ''
+function shortText(days) {
+  const sh = days && days.short;
+  if (!sh) return '';
+  const out = [];
+  if (sh.learn > 0) out.push(`새 단어 ${sh.learn}개`);
+  if (sh.lap1 > 0 || sh.lap2 > 0) out.push(`총정리 ${sh.lap1 * 2 + sh.lap2}문제`);
+  return out.join('와 ');
+}
 const dayCellText = x => (x.kind === 'exam' ? '시험' : x.kind === 'rest' ? '쉼' : x.kind === 'after' ? '' : String(x.kind === 'learn' ? x.words : x.problems));
 const dayCellUnit = x => (x.kind === 'learn' ? '새 단어' : x.kind === 'sweep' || x.kind === 'lap2' || x.kind === 'keep' ? '문제' : '');
 const minutesOf = x => Math.max(0, Math.round(x.problems / MIN_PER));
@@ -1787,11 +1807,14 @@ function calendarText() {
   const end = f.exam && f.exam >= today ? addDays(f.exam, 8) : addDays(today, 14);
   const lines = [];
   for (let d = today; d < end && lines.length < 32; d = addDays(d, 1)) {
-    const x = byDay.get(d), w = dayWeight(d, restNow());
-    const what = !x ? (f.exam && d > f.exam ? '앱 시험일 뒤 (앱 일정 없음)' : '') : x.kind === 'exam' ? '앱 시험일 (영어 단어 시험)' : x.kind === 'rest' ? '쉬는 날' : x.kind === 'learn' ? `새 단어 ${x.words}` : x.kind === 'sweep' ? `총정리 ${x.problems}문제` : x.kind === 'lap2' ? `총정리 2바퀴(약한 단어) ${x.problems}문제` : x.kind === 'keep' ? `시험 주간 감 유지(총정리 아님): 약한 단어 ${x.problems}문제` : '';
-    lines.push(`${d} (${weekTag(today, d)}${weekday(d)})${d === today ? ' 오늘' : d === addDays(today, 1) ? ' 내일' : ''}: ${what || '-'}${x && x.kind !== 'exam' && x.kind !== 'after' && w !== 1 && w ? ` · 공부량 ${LOAD_NAME[w]}` : ''}`);
+    const x = byDay.get(d), w = dayWeight(d, restNow()), pin = pinOf(d, restNow());
+    const what = !x ? (f.exam && d > f.exam ? '앱 시험일 뒤 (앱 일정 없음)' : '') : x.kind === 'exam' ? '앱 시험일 (영어 단어 시험)' : x.kind === 'rest' ? (pin === 0 ? '쉬는 날 (학생이 0개로 정함)' : '쉬는 날') : x.kind === 'learn' ? `새 단어 ${x.words}` : x.kind === 'sweep' ? `총정리 ${x.problems}문제` : x.kind === 'lap2' ? `총정리 2바퀴(약한 단어) ${x.problems}문제` : x.kind === 'keep' ? `시험 주간 감 유지(총정리 아님): 약한 단어 ${x.problems}문제` : '';
+    const tag = !x || x.kind === 'exam' || x.kind === 'after' || x.kind === 'rest' ? '' : pin != null ? ' · 학생이 개수를 정한 날' : w !== 1 ? ` · 공부량 ${LOAD_NAME[w]}` : '';
+    lines.push(`${d} (${weekTag(today, d)}${weekday(d)})${d === today ? ' 오늘' : d === addDays(today, 1) ? ' 내일' : ''}: ${what || '-'}${tag}`);
   }
   lines.push('(복습일이 된 단어는 날마다 따로 더해짐)');
+  const sh = shortText(f.days);
+  if (sh) lines.push(`정한 개수대로면 시험 전까지 ${sh}가 남아요 (개수를 정하지 않은 날이 없어서 나눠 맡을 날이 없음)`);
   return lines.join('\n');
 }
 // 안을 실제로 적용. 되돌리기용으로 전의 값을 돌려줌
@@ -1842,10 +1865,13 @@ function optionChanges(o, extra = {}) {
       : `${fmtDay(o.sweepEnd)} (${weekday(o.sweepEnd)}) · ${fmtDay(addDays(o.sweepEnd, 1))}~${fmtDay(addDays(ex, -1))}은 시험 주간 감 유지`]);
   }
   const loads = {};
-  for (const d of o.days || []) loads[d.date] = LOAD_OF[d.load];
+  for (const d of o.days || []) loads[d.date] = dayLoad(d);
   Object.assign(loads, extra);
   const ds = Object.keys(loads).sort();
-  if (ds.length) out.push(['공부량', ds.map(d => `${+d.slice(5, 7)}/${+d.slice(8)}(${weekday(d)}) ${LOAD_NAME[loads[d]]}`).join(', ')]);
+  if (ds.length) {
+    const kind = new Map(forecastWith(o, extra).days.map(x => [x.day, x.kind]));
+    out.push(['공부량', ds.map(d => `${+d.slice(5, 7)}/${+d.slice(8)}(${weekday(d)}) ${loadText(loads[d], kind.get(d))}`).join(', ')]);
+  }
   if (o.rest) out.push(['쉬는 요일', o.rest.length ? restLabel(o.rest) : '없음']);
   if (o.perDay) out.push(['하루 새 단어', `${o.perDay}개`]);
   if (o.review) out.push(['총정리', `시험 전 ${o.review}일`]);
@@ -1863,6 +1889,62 @@ function stripRange(fc, o, extra) {
   if (daysBetween(from, to) > 13) to = addDays(from, 13);
   if (marks.length && marks[marks.length - 1] > to) { to = marks[marks.length - 1]; from = addDays(to, -13) < today ? today : addDays(to, -13); }
   return fc.days.filter(x => x.day >= from && x.day <= to);
+}
+// 그날 개수의 단위가 무엇인지(새 단어 날인지 총정리 날인지). 쉬는 날도 그날 공부하게 되면 어느 쪽인지
+function kindOn(day, fc) {
+  const x = fc.days.find(y => y.day === day);
+  if (x && (x.kind === 'learn' || x.kind === 'sweep' || x.kind === 'lap2' || x.kind === 'keep')) return x.kind;
+  return fc.goal && day >= fc.goal ? 'sweep' : 'learn';
+}
+// 하루 공부량 고르기: 쉬기·가볍게·보통·몰아서, 또는 개수를 딱 정하기 (코치 카드의 '조금 바꿀래요'와 '내 일정표'가 같이 씀)
+// cur: 지금 값(무게 또는 { n }), shown: 지금 그날 개수(화면 단위), onPick(값, 또는 clear면 null = 정한 것 지우기)
+function dayEditor(day, kind, cur, shown, onPick, { clear = false } = {}) {
+  const box = el('div', 'day-edit');
+  const unit = kind === 'learn' ? '새 단어' : '문제';
+  box.appendChild(el('div', 'opt-hint', `${fmtDay(day)}(${weekday(day)}) · ${kind === 'learn' ? '새 단어 배우는 날' : kind === 'lap2' ? '총정리 2바퀴' : kind === 'keep' ? '시험 주간 · 감 유지' : '총정리'}`));
+  const row = el('div', 'opt-levels');
+  row.setAttribute('role', 'radiogroup');
+  row.setAttribute('aria-label', `${fmtDay(day)} 공부량`);
+  for (const [name, w] of [['쉬기', LOADS.rest], ['가볍게', LOADS.light], ['보통', LOADS.normal], ['몰아서', LOADS.heavy]]) {
+    const on = sameLoad(cur, w);
+    const b = el('button', 'opt-level' + (on ? ' on' : ''), name);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', on);
+    b.addEventListener('click', () => onPick(w));
+    row.appendChild(b);
+  }
+  box.appendChild(row);
+  // 개수 직접: − [숫자] + 단위 [이 개수로]. 총정리 1바퀴는 단어 하나에 두 문제라 2씩
+  const step = kind === 'sweep' ? 2 : 1;
+  const pinned = cur != null && typeof cur === 'object';
+  const nrow = el('div', 'day-count' + (pinned ? ' on' : ''));
+  const inp = el('input', 'type-input dc-input');
+  Object.assign(inp, { type: 'number', inputMode: 'numeric', min: 0, max: 2000, step, value: String(pinned ? cur.n : shown) });
+  inp.setAttribute('aria-label', `${fmtDay(day)} 개수 (${unit})`);
+  const val = () => Math.max(0, Math.min(2000, Math.round(Number(inp.value) || 0)));
+  const bump = d => { inp.value = String(Math.max(0, val() + d)); };
+  const minus = el('button', 'dc-step', '−'), plus = el('button', 'dc-step', '+');
+  minus.type = plus.type = 'button';
+  minus.setAttribute('aria-label', `${step}개 줄이기`);
+  plus.setAttribute('aria-label', `${step}개 늘리기`);
+  minus.addEventListener('click', () => bump(-step));
+  plus.addEventListener('click', () => bump(step));
+  const ok = el('button', 'btn small cp-ok dc-ok', '이 개수로');
+  ok.type = 'button';
+  const pick = () => onPick({ n: val() });
+  ok.addEventListener('click', pick);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pick(); } });
+  nrow.append(minus, inp, plus, el('span', 'dc-unit', unit), ok);
+  box.appendChild(nrow);
+  if (kind === 'sweep') box.appendChild(el('div', 'opt-hint', '총정리는 단어 하나에 예문·단어 두 문제라 2문제씩 바뀌어요'));
+  if (clear) {
+    const c = el('button', 'btn ghost small dc-clear', '정한 것 지우기 (앱이 알아서)');
+    c.type = 'button';
+    c.addEventListener('click', () => onPick(null));
+    box.appendChild(c);
+  }
+  return box;
 }
 // 비교 카드. item = 이야기 속 카드 { opts, pick, extra, done }. live = 아직 누를 수 있는 카드(가장 최근)
 function optionsCard(item, live, onApply) {
@@ -1896,11 +1978,11 @@ function optionsCard(item, live, onApply) {
     strip.style.setProperty('--n', shown.length);
     const max = Math.max(1, ...shown.map(x => x.problems));
     for (const x of shown) {
-      const c = el('button', `opt-day k-${x.kind}` + (changed.has(x.day) ? ' changed' : '') + (editing === x.day ? ' editing' : ''));
+      const c = el('button', `opt-day k-${x.kind}` + (changed.has(x.day) ? ' changed' : '') + (editing === x.day ? ' editing' : '') + (x.pin != null && x.pin > 0 ? ' pinned' : ''));
       c.type = 'button';
       const lvl = x.kind === 'exam' || x.kind === 'rest' || x.kind === 'after' ? 0 : Math.min(3, Math.ceil(3 * x.problems / max));
       c.dataset.lvl = lvl;
-      c.append(el('small', 'od-wd', x.day === dateStr() ? '오늘' : weekday(x.day)), el('span', 'od-date', `${+x.day.slice(5, 7)}/${+x.day.slice(8)}`), el('b', 'od-n', dayCellText(x)), el('small', 'od-unit', dayCellUnit(x)));
+      c.append(el('small', 'od-wd', x.day === dateStr() ? '오늘' : weekday(x.day)), el('span', 'od-date', `${+x.day.slice(5, 7)}/${+x.day.slice(8)}`), el('b', 'od-n', dayCellText(x)), el('small', 'od-unit', x.pin != null && x.pin > 0 ? '정함' : dayCellUnit(x)));
       c.setAttribute('aria-label', `${fmtDay(x.day)} ${weekday(x.day)}요일: ${x.kind === 'exam' ? '시험' : x.kind === 'rest' ? '쉼' : `${dayCellText(x)} ${dayCellUnit(x)}, 약 ${minutesOf(x)}분`}`);
       c.disabled = !live || !tweak || x.kind === 'exam' || x.kind === 'after';
       c.addEventListener('click', () => { editing = editing === x.day ? null : x.day; render(); });
@@ -1908,26 +1990,16 @@ function optionsCard(item, live, onApply) {
     }
     box.appendChild(strip);
     if (live && tweak && editing) {
-      const row = el('div', 'opt-levels');
-      row.setAttribute('role', 'radiogroup');
-      row.setAttribute('aria-label', `${fmtDay(editing)} 공부량`);
       const inOpt = (o.days || []).find(x => x.date === editing);
-      const cur = extra[editing] ?? (inOpt ? LOAD_OF[inOpt.load] : dayWeight(editing, restNow()));
-      for (const [name, w] of [['쉬기', LOADS.rest], ['가볍게', LOADS.light], ['보통', LOADS.normal], ['몰아서', LOADS.heavy]]) {
-        const b = el('button', 'opt-level' + (cur === w ? ' on' : ''), name);
-        b.type = 'button';
-        b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', cur === w);
-        b.addEventListener('click', () => { extra[editing] = w; item.extra = { ...extra }; render(); });
-        row.appendChild(b);
-      }
-      box.appendChild(el('div', 'opt-hint', `${fmtDay(editing)}(${weekday(editing)}) 공부량`));
-      box.appendChild(row);
-    } else if (live && tweak) box.appendChild(el('div', 'opt-hint', '바꿀 날을 눌러요. 다른 날이 나머지를 나눠 맡아요.'));
+      const cur = extra[editing] ?? (inOpt ? dayLoad(inOpt) : loadsNow()[editing] ?? dayWeight(editing, restNow()));
+      const x = fc.days.find(y => y.day === editing);
+      box.appendChild(dayEditor(editing, kindOn(editing, fc), cur, x ? (x.kind === 'learn' ? x.words : x.problems) : 0, v => { extra[editing] = v; item.extra = { ...extra }; render(); }));
+    } else if (live && tweak) box.appendChild(el('div', 'opt-hint', '바꿀 날을 눌러요. 개수를 정하지 않은 날이 나머지를 나눠 맡아요.'));
     // 요약: 보이는 날의 합 · 바뀌는 것
     const sum = shown.reduce((n, x) => n + x.problems, 0);
     // 적용한 카드는 그때 바뀐 것(적용 뒤엔 지금 설정과 같아서 다시 셀 수 없음)
-    const rows = [['모두', `${sum.toLocaleString('ko-KR')}문제 · 약 ${Math.round(sum / MIN_PER)}분 (+ 그날 복습)`], ...(item.done && item.changes ? item.changes : optionChanges(o, extra))];
+    const sh = shortText(fc.days);
+    const rows = [['모두', `${sum.toLocaleString('ko-KR')}문제 · 약 ${Math.round(sum / MIN_PER)}분 (+ 그날 복습)`], ...(item.done && item.changes ? item.changes : optionChanges(o, extra)), ...(sh && !item.done ? [['남는 양', `정한 개수대로면 시험 전까지 ${sh}가 남아요`]] : [])];
     const tbl = el('div', 'opt-rows');
     for (const [k, v] of rows) { const r = el('div', 'opt-row'); r.append(el('span', null, k), el('b', null, v)); tbl.appendChild(r); }
     box.appendChild(tbl);
@@ -2061,6 +2133,7 @@ function openCoachChat() {
   };
   const draw = () => {
     $('#cc-char').innerHTML = coachSvg(mood);
+    renderSched(); // 코치 말로 일정을 바꾸거나 되돌리면 위 일정표도 같이
     log.innerHTML = '';
     let day = '';
     for (const m of chat.items.slice(-80)) {
@@ -2170,14 +2243,16 @@ function openCoachChat() {
   };
   // 코치 안 비교 카드: 가장 최근 것만 누를 수 있음
   const lastOpts = () => [...chat.items].reverse().find(m => m.who === 'app' && m.kind === 'opts');
-  const applyOpts = (m, o, extra) => {
+  // auto: 학생이 분명히 시켜서 코치가 바로 적용한 것 (누르지 않아도 바뀌고, 아래 줄에서 되돌리기)
+  const applyOpts = (m, o, extra, auto = false) => {
     if (busy) return;
     const rows = optionChanges(o, extra);
     const changes = rows.map(([k, v]) => `${k} ${v}`).join(' · ');
     const before = applyOption(o, extra);
-    Object.assign(m, { done: `'${o.label}'(으)로 했어요`, extra, pick: m.opts.indexOf(o), changes: rows });
-    chat.items.push({ who: 'note', text: `일정을 바꿨어요: ${changes}`, t: Date.now(), undo: before });
-    chat.items.push({ who: 'app', text: `학생이 안 '${o.label}'을 골라 '이렇게 할게요'를 누름 (${changes}). 바뀐 달력:\n${calendarText()}`, t: Date.now(), hide: true });
+    Object.assign(m, { done: auto ? '말한 대로 바꿨어요' : `'${o.label}'(으)로 했어요`, extra, pick: m.opts.indexOf(o), changes: rows });
+    const sh = shortText(forecastWith().days);
+    chat.items.push({ who: 'note', text: `일정을 바꿨어요: ${changes}${sh ? ` · 정한 개수대로면 시험 전까지 ${sh}가 남아요` : ''}`, t: Date.now(), undo: before });
+    chat.items.push({ who: 'app', text: `${auto ? `학생이 시킨 대로 코치가 바로 바꿈` : `학생이 안 '${o.label}'을 골라 '이렇게 할게요'를 누름`} (${changes}). 바뀐 달력:\n${calendarText()}`, t: Date.now(), hide: true });
     saveChat(chat);
     mood = 'happy';
     draw();
@@ -2244,7 +2319,11 @@ function openCoachChat() {
         chat.items.push({ who: 'note', text: `기억해 둘게요: ${res.remember}`, t: Date.now() });
       }
       if (res.plan) { saveChat(chat); if (open) showCard(res.plan); else { const data = modeProposal(res.plan); if (data) chat.items.push({ who: 'app', text: [data.title, ...data.lines].join('\n'), t: Date.now() }); } }
-      if (res.options && res.options.length) chat.items.push({ who: 'app', kind: 'opts', opts: res.options, pick: 0, text: optsText(res.options), t: Date.now() });
+      if (res.options && res.options.length) {
+        const m = { who: 'app', kind: 'opts', opts: res.options, pick: 0, text: optsText(res.options), t: Date.now() };
+        chat.items.push(m);
+        if (res.apply) applyOpts(m, res.options[0], {}, true);
+      }
       if (res.quiz) chat.items.push({ who: 'app', kind: 'quiz', quiz: res.quiz, text: `[앱] 바로 풀기 카드: ${res.quiz.what}${res.quiz.words.length ? ` (${res.quiz.words.join(', ')})` : ''} ${res.quiz.n}개`, t: Date.now() });
     }
     saveChat(chat);
@@ -2354,6 +2433,8 @@ function openCoachChat() {
   grow();
   // 동기화로 다른 기기의 이야기가 오면 합쳐서 다시 그림 (받는 중이면 그리기만 미룸)
   liveChat = () => { saveChat(chat); if (open && !busy) draw(); };
+  // '내 일정표'에서 바꾸면 코치도 알게 이야기에 숨은 줄로 (다음 말에 같이 넘어감)
+  schedHook = text => { chat.items.push({ who: 'app', text, t: Date.now(), hide: true }); saveChat(chat); if (open && !busy) draw(); };
   sync.now();
   if (DESK) setTimeout(() => inp.focus(), 50); // 폰은 키보드가 바로 올라오지 않게
   const key = e => {
@@ -2363,6 +2444,7 @@ function openCoachChat() {
   // 다른 탭으로 가면 (show가 부름): 받는 중인 말은 마저 받아 저장만 하고 화면은 그만 그림
   coachLeave = () => {
     open = false;
+    schedHook = null;
     d.style.height = d.style.top = '';
     document.body.classList.remove('kb-up');
     document.removeEventListener('keydown', key, true);
@@ -2596,7 +2678,66 @@ function renderCoach() {
 function openCoach() {
   if (coachLeave) { const f = coachLeave; coachLeave = null; f(); }
   show('coach');
+  schedEdit = null;
+  schedHook = null;
   if (aiCoachOnline()) openCoachChat(); else drawCoachPlain();
+  renderSched();
+}
+// ---------- 코치 탭 위 '내 일정표' (docs/기능기록서.md '내 일정표') ----------
+// 시험까지 날마다 할 양을 달력처럼 늘 보여 줌. 날을 누르면 공부량(쉬기·가볍게·보통·몰아서)이나 개수를 바로 바꿈.
+// 코치에게 말로 바꾼 것도 여기 그대로 보이고, 여기서 바꾼 것도 코치가 앎(schedHook으로 이야기에 숨은 줄)
+const SCHED_OPEN = 'voca.sched.open';
+let schedEdit = null, schedHook = null;
+function renderSched() {
+  const wrap = $('#cc-sched'), body = $('#cc-sched-body'), tg = $('#cc-sched-toggle');
+  const today = dateStr(), ex = settings.exam;
+  if (!ex || ex <= today || !words.length) { wrap.hidden = true; return; }
+  const fc = forecastWith();
+  const days = fc.days.filter(x => x.kind !== 'after');
+  wrap.hidden = false;
+  const open = !!load(SCHED_OPEN, false);
+  const sum = days.reduce((n, x) => n + x.problems, 0);
+  const sh = shortText(fc.days);
+  const line = $('#cc-sched-line');
+  line.replaceChildren(document.createTextNode(`시험 D-${daysBetween(today, ex)} · 남은 ${sum.toLocaleString('ko-KR')}문제`));
+  if (sh) line.appendChild(el('span', 'sched-warn', ` · ${sh} 남음`));
+  tg.setAttribute('aria-expanded', open);
+  wrap.classList.toggle('open', open);
+  body.hidden = !open;
+  if (!open) { body.replaceChildren(); return; }
+  const grid = el('div', 'sched-grid');
+  for (const w of '월화수목금토일') grid.appendChild(el('span', 'sd-wd', w));
+  for (let i = 0; i < (weekdayIdx(today) + 6) % 7; i++) grid.appendChild(el('span', 'sd-blank'));
+  const L = loadsNow(), max = Math.max(1, ...days.map(x => x.problems));
+  for (const x of days) {
+    const v = L[x.day], pin = v != null && typeof v === 'object';
+    const c = el('button', `sd-day k-${x.kind}` + (pin ? ' pinned' : '') + (x.day === today ? ' today' : '') + (schedEdit === x.day ? ' editing' : ''));
+    c.type = 'button';
+    c.dataset.lvl = x.kind === 'exam' || x.kind === 'rest' ? 0 : Math.min(3, Math.ceil(3 * x.problems / max));
+    const dd = +x.day.slice(8);
+    const tag = pin ? '정함' : v === LOADS.light ? '가볍게' : v === LOADS.heavy ? '몰아서' : '';
+    c.append(el('span', 'sd-date', x.day === today ? '오늘' : dd === 1 || x === days[0] ? `${+x.day.slice(5, 7)}/${dd}` : String(dd)), el('b', 'sd-n', dayCellText(x)), el('small', 'sd-unit', tag || dayCellUnit(x)));
+    c.setAttribute('aria-label', `${fmtDay(x.day)} ${weekday(x.day)}요일: ${x.kind === 'exam' ? '시험' : x.kind === 'rest' ? '쉼' : `${dayCellText(x)} ${dayCellUnit(x)}`}${tag ? ` (${tag})` : ''}`);
+    c.disabled = x.kind === 'exam';
+    c.addEventListener('click', () => { schedEdit = schedEdit === x.day ? null : x.day; renderSched(); });
+    grid.appendChild(c);
+  }
+  body.replaceChildren(grid);
+  const x = schedEdit && days.find(y => y.day === schedEdit);
+  if (x && x.kind !== 'exam') {
+    const cur = L[x.day] ?? dayWeight(x.day, restNow());
+    body.appendChild(dayEditor(x.day, kindOn(x.day, fc), cur, x.kind === 'learn' ? x.words : x.problems, v => setSchedDay(x.day, v), { clear: L[x.day] != null }));
+  } else body.appendChild(el('p', 'sched-note', '날을 눌러 바꿔요. 개수를 정한 날은 그 개수만 하고, 나머지 날이 남은 양을 나눠 맡아요. 코치에게 말로 해도 돼요.'));
+}
+function setSchedDay(day, v) {
+  const fc = forecastWith(), kind = kindOn(day, fc);
+  setLoads({ [day]: v });
+  if (coachActive()) planCoach(true);
+  schedEdit = null;
+  const said = v == null ? '정한 것을 지움(앱이 알아서)' : loadText(v, kind);
+  toast(`${fmtDay(day)}(${weekday(day)}) ${v == null ? '앱이 알아서 해요' : said}`, 2500);
+  if (schedHook) schedHook(`학생이 '내 일정표'에서 ${fmtDay(day)}(${weekday(day)})을 바꿈: ${said}. 바뀐 달력:\n${calendarText()}`);
+  renderSched();
 }
 function drawCoachPlain() {
   const say = coachSay();
@@ -2702,7 +2843,8 @@ function renderPlan() {
   const lw = (loadsNow()[dateStr()]);
   const lt = $('#load-tag');
   lt.hidden = lw == null || lw === LOADS.normal || stage === 'day';
-  if (!lt.hidden) lt.textContent = lw === LOADS.rest ? '오늘은 쉬는 날' : `오늘은 ${LOAD_NAME[lw]}`;
+  const lpin = lw != null && typeof lw === 'object';
+  if (!lt.hidden) lt.textContent = lw === LOADS.rest || (lpin && !lw.n) ? '오늘은 쉬는 날' : lpin ? `오늘은 ${loadText(lw, inSweep() ? 'sweep' : 'learn')}로 정함` : `오늘은 ${LOAD_NAME[lw]}`;
   let note = '';
 
   if (stage === 'day') {
@@ -6643,6 +6785,7 @@ function bind() {
   });
   $('#btn-acct-login').addEventListener('click', () => openAccount('login'));
   $('#btn-account').addEventListener('click', () => openAccountScreen());
+  $('#cc-sched-toggle').addEventListener('click', () => { save(SCHED_OPEN, !load(SCHED_OPEN, false)); schedEdit = null; renderSched(); });
   $('#btn-set-account').addEventListener('click', () => openAccountScreen({ from: 'settings' }));
   $('#btn-account-back').addEventListener('click', () => {
     if (accountFrom === 'settings') { accountFrom = null; renderSettings(); renderSyncStatus(); show('settings', false); }
