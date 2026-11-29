@@ -29,6 +29,7 @@ test('부탁 문구에 형식이 다 들어 있음', () => {
   assert.match(CLAUDE_PROMPT, /초록색 펜으로 네모나 동그라미/);
   assert.match(CLAUDE_PROMPT, /풀이 표시라서 빼/);
   assert.match(CLAUDE_PROMPT, /손글씨 노트 사진이면/);
+  assert.match(CLAUDE_PROMPT, /20단어가 넘으면/); // 4~5줄짜리 모의고사 문장은 줄임
 });
 
 test('내 단어 글 읽기: 코드 블록째, 날짜 모양, 빈 줄·한글 단어는 걸러 냄', () => {
