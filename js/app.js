@@ -10,7 +10,7 @@ import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, empty
 import { createSync } from './sync.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel } from './keys.js';
-import { aiGradeMeaning, aiExplainWrong, aiAskWord, aiHint, aiCoachSay, aiCoachResult, aiCoachChat, aiCoachSummary, chatStart, aiCoachError, aiConnect, aiDisconnect, aiEnabled, aiOnline, aiCoachOnline, aiCoachName, aiName, aiSwitch, setAiSwitch, aiHasKey, aiMakeWords, aiWordsReady } from './ai.js';
+import { aiGradeMeaning, aiExplainWrong, aiAskWord, aiHint, aiCoachSay, aiCoachResult, aiCoachChat, aiCoachSummary, chatStart, aiCoachError, aiConnect, aiDisconnect, aiEnabled, aiOnline, aiCoachOnline, aiCoachName, aiName, aiSwitch, setAiSwitch, aiHasKey, aiMakeWords, aiWordsReady, pickSets, controlsText } from './ai.js';
 import { DATA_FILES, CSV_CACHE_KEY, loadCSVTexts, cachedCSVTexts, sameTexts, bookNameOf } from './files.js';
 import { COACH_NAMES, COACH_BIO, COACH_LIST, coachRects } from './coach-art.js';
 import { reportRepo, reportReasons, reportText, issueUrl, pushError, REPORT_FORM, formReady, formRequest, queueReport } from './report.js';
@@ -2349,6 +2349,149 @@ function quizWords(q) {
   const sc = w => { const s = normalizeStat(stats[w.id]); return s ? (s.st || 0) * 10 - (s.w || 0) * 3 + (s.c || 0) : 999; };
   return rangeWords().filter(w => { const s = normalizeStat(stats[w.id]); return s && !s.g && (s.st || 0) < WEAK_STAGE; }).sort((a, b) => sc(a) - sc(b)).slice(0, q.n);
 }
+// ---------- 코치가 바꿀 수 있는 설정 (설정·학습 계획 화면에 가지 않고 말로) ----------
+// 화면의 그 버튼·스위치를 대신 눌러서 바꿈 → 화면에서 바꿀 때와 똑같이 저장·동기화·다시 그리기. 고를 값의 이름도 화면 글자 그대로.
+// 새 설정이 생기면 여기에 한 줄 더하면 코치도 바로 다룸 (docs/기능기록서.md '코치가 바꾸는 설정·바로 가기')
+const segVals = sel => [...document.querySelectorAll(`${sel} button[data-v]`)].map(b => [b.dataset.v, b.textContent.trim() || b.getAttribute('aria-label') || b.dataset.v]);
+const pressSeg = (sel, v) => { const b = [...document.querySelectorAll(`${sel} button[data-v]`)].find(x => x.dataset.v === v); if (b) b.click(); };
+const flipSwitch = (sel, on) => { const e = $(sel); if (!e) return; e.checked = on; e.dispatchEvent(new Event('change', { bubbles: true })); };
+const ON_OFF = [['on', '켜기'], ['off', '끄기']];
+// 이 모드·기기에서 보이는 설정만 (예문 모드만 있는 것, 폰에서만 쓰는 것 등)
+const ctrlShown = sel => { const e = $(sel); return !!e && !e.closest(`[data-only="${WORD ? 'ex' : 'word'}"]`) && !(DESK && e.closest('.touch-only')) && !(!DESK && e.closest('.desk-only')); };
+const segCtl = (k, sel, name, get, more = {}) => ({ k, name, kind: 'pick', vals: () => segVals(sel), get, set: v => pressSeg(sel, v), when: () => ctrlShown(sel), ...more });
+const swCtl = (k, sel, name, get, more = {}) => ({ k, name, kind: 'pick', vals: () => ON_OFF, get: () => (get() ? 'on' : 'off'), set: v => flipSwitch(sel, v === 'on'), when: () => ctrlShown(sel), ...more });
+// HOME_PART는 아래쪽에 있어서 이름은 쓸 때 읽음
+const homePart = k => ({ k: `home_${k}`, get name() { return `홈에 ${HOME_PART[k] || k} 보이기`; }, when: () => !!HOME_PART[k], kind: 'pick', vals: () => ON_OFF, get: () => (LOOK.get().hide.includes(k) ? 'off' : 'on'),
+  set: v => { const hide = LOOK.get().hide.filter(x => x !== k); if (v === 'off') hide.push(k); LOOK.set({ hide }); renderLook(); renderHome(); } });
+const CTRL = [
+  // 학습 계획
+  { k: 'range', name: '학습 범위', kind: 'range', get: () => `${Math.min(settings.from, settings.to)}-${Math.max(settings.from, settings.to)}`, set: v => { const [a, b] = v.split('-').map(Number); setRange(a, b); } },
+  segCtl('kind', '#seg-kind', '문제 방식', () => settings.kind),
+  swCtl('reviewMix', '#opt-review-mix', '복습은 외운 단어만 4지선다', () => settings.reviewMix, { note: '직접 입력일 때' }),
+  segCtl('showKo', '#seg-ko', '예문 해석', () => (settings.showKo ? 'show' : 'hide')),
+  // 단어 코치(settings.coach)는 안 넣음: 끄면 코치 탭이 사라져서 코치 화면에서 쫓겨남
+  segCtl('newPerDay', '#seg-new', '하루 새 단어', () => String(settings.newPerDay), { when: () => ctrlShown('#seg-new') && !coachActive() }),
+  segCtl('myPer', '#seg-my-per', '하루 새 내 단어', () => String(cfg().per), { when: () => ctrlShown('#seg-my-per') && myWords.length > 0 }),
+  { k: 'extraN', name: '추가 학습·복습 개수', kind: 'num', min: 5, max: 100, step: 5, get: () => String(settings.extraN), set: v => { settings.extraN = +v; saveSettings(); renderPlan(); } },
+  segCtl('sweepFirst', '#seg-sweep-first', '총정리 먼저 풀 문제', sweepFirst),
+  segCtl('sweepW', '#seg-sweep-w', '총정리 단어 → 뜻 문제', () => sweepKind('w')),
+  segCtl('sweepE', '#seg-sweep-e', '총정리 예문 빈칸 문제', () => sweepKind('e')),
+  segCtl('sweepStrict', '#seg-sweep-strict', '총정리 단어 채점', sweepStrict),
+  // 설정 > 공부
+  swCtl('meaning', '#opt-meaning', '단어 뜻 미리 보기', () => settings.showMeaning),
+  segCtl('layout', '#seg-layout', '4지선다 선지 배치', () => ui.choiceLayout),
+  segCtl('base', '#seg-base', '원형만 써도 정답', () => settings.baseAccept),
+  segCtl('strict', '#seg-strict', '직접 입력 채점', () => settings.strict),
+  segCtl('again', '#again-preset', '틀린 단어 다시 나오기', () => Object.keys(AGAIN_PRESETS).find(k => sameAgain(cleanAgain(settings.again), AGAIN_PRESETS[k])) || '직접 고름'),
+  { k: 'srs', name: '복습 주기', kind: 'pick', vals: () => Object.entries(PRESET_LABEL), get: () => settings.srsPreset, set: v => { settings.srsPreset = v; settings.prefsAt = Date.now(); saveSettings(); sync.soon(); renderSrs(); renderHome(); } },
+  swCtl('appKb', '#opt-appkb', '직접 입력 때 앱 키보드', () => settings.appKeyboard),
+  segCtl('kbH', '#seg-kb', '앱 키보드 키 높이', () => LOOK.get().kb),
+  swCtl('kbSound', '#opt-kb-sound', '키 누를 때 소리', () => LOOK.get().kbSound),
+  // 설정 > 화면 · 소리
+  segCtl('skin', '#seg-skin', '테마', () => LOOK.get().skin),
+  segCtl('theme', '#seg-theme', '밝기', () => LOOK.get().theme, { note: '오리지널 테마만. 네온은 늘 어두움' }),
+  segCtl('size', '#seg-size', '글자 크기', () => LOOK.get().size),
+  segCtl('font', '#seg-font', '예문 글꼴', () => LOOK.get().font),
+  segCtl('react', '#seg-react', '정답 반응', () => LOOK.get().react),
+  swCtl('sound', '#opt-fx-sound', '맞히면 효과음', () => LOOK.get().sound),
+  swCtl('buzz', '#opt-fx-buzz', '틀리면 진동', () => LOOK.get().buzz, { when: () => !!navigator.vibrate }),
+  swCtl('speak', '#opt-autospeak', '정답 확인 후 단어 자동 발음', () => settings.autoSpeak),
+  segCtl('accent', '#seg-accent', '발음 억양', () => settings.accent),
+  { k: 'rate', name: '말하기 속도', kind: 'num', min: 0.6, max: 1.2, step: 0.1, get: () => String(settings.rate), set: v => { const r = $('#rate'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); } },
+  swCtl('simpleHome', '#opt-simplehome', '홈 간단히 보기', () => ui.simpleHome, { note: '켜면 범위·문제 방식은 학습 계획 화면으로' }),
+  segCtl('days', '#seg-days', '홈 DAY별 진도 보기', () => LOOK.get().days),
+  ...LOOK.HIDE.map(homePart),
+];
+const CTRL_BY = Object.fromEntries(CTRL.map(c => [c.k, c]));
+// 지금 이 기기에서 코치가 바꿀 수 있는 설정과 지금 값 (ai.js pickSets · controlsText)
+function ctrlTable() {
+  return CTRL.filter(c => !c.when || c.when()).map(c => ({ k: c.k, name: c.name, kind: c.kind, note: c.note || '', now: String(c.get()),
+    ...(c.kind === 'pick' ? { vals: c.vals() } : c.kind === 'num' ? { min: c.min, max: c.max, step: c.step } : { days }) }));
+}
+// 값을 화면 이름으로 (카드·바뀐 줄)
+function ctrlValName(k, v) {
+  const c = CTRL_BY[k];
+  if (!c) return v;
+  if (c.kind === 'range') { const [a, b] = String(v).split('-'); return a === b ? `DAY ${a}` : `DAY ${a}~${b}`; }
+  if (c.kind === 'num') return k === 'rate' ? `${v}x` : `${v}개`;
+  const hit = c.vals().find(([x]) => x === v);
+  return hit ? hit[1] : v;
+}
+const setLine = s => `${CTRL_BY[s.k] ? CTRL_BY[s.k].name : s.k} ${ctrlValName(s.k, s.from)} → ${ctrlValName(s.k, s.v)}`;
+// 설정을 바꾸고 되돌릴 값을 돌려줌. 이미 그 값이면 건너뜀
+function applySets(sets) {
+  const done = [];
+  for (const s of sets) {
+    const c = CTRL_BY[s.k];
+    if (!c) continue;
+    const from = String(c.get());
+    if (from === s.v) continue;
+    c.set(s.v);
+    done.push({ k: s.k, v: s.v, from });
+  }
+  return done;
+}
+// 되돌리기: 거꾸로 (테마 → 밝기처럼 서로 걸린 것도 원래대로)
+function undoSets(done) {
+  for (const s of [...done].reverse()) { const c = CTRL_BY[s.k]; if (c && String(c.get()) !== s.from) c.set(s.from); }
+}
+
+// ---------- 코치의 바로 가기 (지금 할 것 · 열 화면) ----------
+const BOOK_FILTER = { all: '전체', wrong: '오답', new: '미학습', done: '암기 완료', unknown: '형광펜' };
+const goNum = g => { const n = parseInt(g.arg, 10); return Number.isFinite(n) && n > 0 ? n : 0; };
+// [이름, 버튼 글자] · 못 하는 것이면 null
+function goInfo(g) {
+  const n = goNum(g);
+  switch (g.what) {
+    case 'today': return [inSweep() ? (inKeep() ? '오늘 감 유지' : '오늘 총정리') : '오늘의 학습', '시작'];
+    case 'review': return ['오늘의 복습', '시작'];
+    case 'extraNew': return [`추가 학습 ${n ? Math.min(100, Math.max(5, n)) : settings.extraN}개`, '시작'];
+    case 'extraReview': return [`추가 복습 ${n ? Math.min(100, Math.max(5, n)) : settings.extraN}개`, '시작'];
+    case 'day': return days.includes(n) ? [`DAY ${n} 학습`, '시작'] : null;
+    case 'wrong': return ['범위의 다시 볼 단어', '시작'];
+    case 'unknown': return ['형광펜 단어 테스트', '시작'];
+    case 'book': return [`단어장 · ${BOOK_FILTER[g.arg] || '전체'}`, '열기'];
+    case 'sched': return settings.exam ? ['내 일정표', '열기'] : null;
+    case 'plan': return ['학습 계획', '열기'];
+    case 'settings': return ['설정', '열기'];
+    case 'account': return ['계정 · 다른 기기와 진도 맞추기', '열기'];
+    case 'tour': return ['사용법 둘러보기', '시작'];
+    case 'report': return ['이상한 점 알려 주기', '열기'];
+  }
+  return null;
+}
+function runGo(g) {
+  const n = goNum(g);
+  const extra = () => { if (n) { settings.extraN = Math.min(100, Math.max(5, Math.round(n / 5) * 5)); saveSettings(); } };
+  switch (g.what) {
+    case 'today': return inSweep() ? startSession('review') : startSession('today');
+    case 'review': return startSession('review');
+    case 'extraNew': extra(); return startSession('extraNew');
+    case 'extraReview': extra(); return startSession('extraReview');
+    case 'day': soloDay = n; return startSession('day');
+    case 'wrong': case 'unknown': return startSession(g.what);
+    case 'book': openBook(); if (BOOK_FILTER[g.arg]) { listFilter = g.arg; renderList(); } return;
+    case 'sched': return openSched();
+    case 'plan': planFrom = null; renderHome(); return show('plan');
+    case 'settings': return openTab('settings');
+    case 'account': return openAccountScreen();
+    case 'tour': goHome(false); setTimeout(startTour, 250); return;
+    case 'report': return openReport(null);
+  }
+}
+function goCard(g) {
+  const box = el('div', 'chat-plan quiz-card');
+  const info = goInfo(g) || ['지금은 할 수 없어요', '시작'];
+  const text = el('div', 'qc-text');
+  text.append(el('b', null, info[0]), el('span', null, info[1] === '열기' ? '눌러서 그 화면으로 가요' : '눌러서 바로 시작해요'));
+  const go = el('button', 'btn small cp-ok', info[1]);
+  go.type = 'button';
+  go.disabled = !goInfo(g);
+  go.addEventListener('click', () => runGo(g));
+  box.append(text, go);
+  return box;
+}
+
 function quizCard(q) {
   const box = el('div', 'chat-plan quiz-card');
   const list = q.what === 'due' ? null : quizWords(q);
@@ -2478,13 +2621,23 @@ function openCoachChat() {
       if (m.who === 'note') {
         const n = el('div', 'chat-note', m.text);
         // 코치 안을 적용한 줄: 되돌리기 (한 번만)
-        if (m.undo && !m.undone) {
+        if ((m.undo || m.undoSet) && !m.undone) {
           const u = el('button', 'note-undo', '되돌리기');
           u.type = 'button';
           u.addEventListener('click', () => {
             if (busy) return;
-            undoOption(m.undo);
             m.undone = true;
+            if (m.undoSet) {
+              undoSets(m.undoSet);
+              const said = m.undoSet.map(x => `${CTRL_BY[x.k] ? CTRL_BY[x.k].name : x.k} ${ctrlValName(x.k, x.from)}`).join(' · ');
+              chat.items.push({ who: 'note', text: `설정을 원래대로 돌렸어요: ${said}`, t: Date.now() });
+              chat.items.push({ who: 'app', text: `학생이 방금 바꾼 설정을 되돌림: ${said}`, t: Date.now(), hide: true });
+              saveChat(chat);
+              draw();
+              toast('원래대로 돌렸어요', 2500);
+              return;
+            }
+            undoOption(m.undo);
             chat.items.push({ who: 'note', text: '일정을 원래대로 돌렸어요', t: Date.now() });
             chat.items.push({ who: 'app', text: `학생이 방금 적용한 일정을 되돌림. 지금 달력:\n${calendarText()}`, t: Date.now(), hide: true });
             saveChat(chat);
@@ -2498,6 +2651,8 @@ function openCoachChat() {
       }
       if (m.who === 'app' && m.kind === 'opts') { log.appendChild(optionsCard(m, m === lastOpts() && !m.done && dateStr(m.t) === today, (o, extra) => applyOpts(m, o, extra))); continue; }
       if (m.who === 'app' && m.kind === 'quiz') { log.appendChild(quizCard(m.quiz)); continue; }
+      if (m.who === 'app' && m.kind === 'go') { log.appendChild(goCard(m.go)); continue; }
+      if (m.who === 'app' && m.kind === 'set') { log.appendChild(setCard(m, m === lastSet() && !m.done && dateStr(m.t) === today)); continue; }
       if (m.who === 'app') { log.appendChild(card && card.item === m ? cardBox(card.data, true) : cardBox(m.card || { title: '코치 계산', lines: m.text.split('\n') }, false)); continue; }
       const b = el('div', `chat-msg ${m.who === 'me' ? 'me' : 'bot'}` + (m.err ? ' err' : ''), m.text);
       if (m.err && m.retry) {
@@ -2594,6 +2749,37 @@ function openCoachChat() {
     draw();
     toast('일정을 바꿨어요', 2500);
   };
+  // 설정 바꾸기 카드 (코치가 권하거나 학생이 분명히 고르지 않았을 때). 가장 최근 것만 누를 수 있음
+  const lastSet = () => [...chat.items].reverse().find(m => m.who === 'app' && m.kind === 'set');
+  const setCard = (m, liveCard) => {
+    const box = el('div', 'chat-plan');
+    box.appendChild(el('div', 'cp-title', m.done ? m.done : '설정 바꾸기'));
+    for (const s of m.done && m.changed ? m.changed : m.sets) box.appendChild(el('div', 'cp-line', setLine({ ...s, from: s.from != null ? s.from : CTRL_BY[s.k] ? String(CTRL_BY[s.k].get()) : '' })));
+    if (liveCard) {
+      const ok = el('button', 'btn small cp-ok', '이렇게 할게요');
+      ok.type = 'button';
+      ok.addEventListener('click', () => applySetItem(m));
+      box.appendChild(ok);
+    }
+    return box;
+  };
+  // auto: 학생이 분명히 시켜서 코치가 바로 바꾼 것 (아래 줄에서 되돌리기)
+  const applySetItem = (m, auto = false) => {
+    if (busy && !auto) return;
+    const done = applySets(m.sets);
+    m.done = done.length ? (auto ? '말한 대로 바꿨어요' : '바꿨어요') : '이미 그렇게 되어 있어요';
+    m.changed = done;
+    if (auto) m.hide = true; // 바로 바꾼 건 카드 없이 '설정을 바꿨어요 · 되돌리기' 줄만 (AI에겐 그대로 넘어감)
+    if (done.length) {
+      const said = done.map(setLine).join(' · ');
+      chat.items.push({ who: 'note', text: `설정을 바꿨어요: ${said}`, t: Date.now(), undoSet: done });
+      chat.items.push({ who: 'app', text: `${auto ? '학생이 시킨 대로 코치가 설정을 바로 바꿈' : "학생이 설정 카드에서 '이렇게 할게요'를 누름"}: ${said}`, t: Date.now(), hide: true });
+      mood = 'happy';
+      toast('설정을 바꿨어요', 2500);
+    }
+    saveChat(chat);
+    if (!auto) draw();
+  };
   // AI가 읽을 안 요약: 안마다 바뀌는 것과 앱이 계산한 날짜별 양
   const optsText = opts => opts.map((o, i) => {
     const fc = forecastWith(o);
@@ -2640,7 +2826,7 @@ function openCoachChat() {
     // 학생 말과 바로 앞 코치 말에 나온 단어를 찾아 그 자료를 같이 (퀴즈를 내고 학생이 답할 때도 그 단어를 알게)
     const prevCoach = [...history].reverse().find(h => h.who === 'coach');
     const prevMe = [...before].reverse().find(m => m.who === 'me');
-    const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: liveSet }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
+    const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', controls: controlsText(ctrlTable()), data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: liveSet }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
     // 받은 말을 끝까지 보여 준 뒤에 이야기에 넣음 (실패면 받다 만 말은 지움)
     await liveEnd(res ? res.text : '');
     busy = false;
@@ -2663,6 +2849,15 @@ function openCoachChat() {
         if (res.apply && !opts[0].mainPlan && !opts[0].restX) applyOpts(m, opts[0], {}, true);
       }
       if (res.quiz) chat.items.push({ who: 'app', kind: 'quiz', quiz: res.quiz, text: `[앱] 바로 풀기 카드: ${res.quiz.what}${res.quiz.words.length ? ` (${res.quiz.words.join(', ')})` : ''} ${res.quiz.n}개`, t: Date.now() });
+      // 설정 바꾸기: 앱의 설정 표로 거름(없는 설정·고를 수 없는 값·지금과 같은 값은 버림). 분명히 시켰으면 바로 바꾸고 되돌리기
+      const sets = pickSets(res.set, ctrlTable());
+      if (sets.length) {
+        const m = { who: 'app', kind: 'set', sets, text: `[앱] 설정 바꾸기 카드: ${sets.map(x => setLine({ ...x, from: String(CTRL_BY[x.k].get()) })).join(' · ')}`, t: Date.now() };
+        chat.items.push(m);
+        if (res.setNow) applySetItem(m, true);
+      }
+      const gi = res.go && goInfo(res.go);
+      if (gi) chat.items.push({ who: 'app', kind: 'go', go: res.go, text: `[앱] 바로 가기 카드: ${gi[0]} [${gi[1]}]`, t: Date.now() });
     }
     saveChat(chat);
     sync.soon();

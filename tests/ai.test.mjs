@@ -929,3 +929,77 @@ test('코치 안의 주 단어장 기간: mainFrom · mainUntil (주·요일 표
   assert.equal(cleanOption({ label: 'x', main: '', mainFrom: '2026-12-10' }, today), null);
   assert.equal(cleanOption({ label: 'x', main: '내신', mainFrom: '2026-11-20' }, today).mainFrom, '');
 });
+
+test('코치가 바꾸는 설정: 설정 표로 거름 (없는 키·고를 수 없는 값·지금과 같은 값은 버림, 화면 이름·켜기 말도 받음)', async () => {
+  const { pickSets, controlsText } = await import('../js/ai.js');
+  const table = [
+    { k: 'size', name: '글자 크기', kind: 'pick', vals: [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '더 크게']], now: 'm' },
+    { k: 'sound', name: '맞히면 효과음', kind: 'pick', vals: [['on', '켜기'], ['off', '끄기']], now: 'off' },
+    { k: 'rate', name: '말하기 속도', kind: 'num', min: 0.6, max: 1.2, step: 0.1, now: '0.9' },
+    { k: 'extraN', name: '추가 학습·복습 개수', kind: 'num', min: 5, max: 100, step: 5, now: '20' },
+    { k: 'range', name: '학습 범위', kind: 'range', days: [1, 2, 3, 4, 5, 26, 27, 28], now: '1-5' },
+  ];
+  assert.deepEqual(pickSets([{ k: 'size', v: 'l' }], table), [{ k: 'size', v: 'l' }]);
+  assert.deepEqual(pickSets([{ k: 'size', v: '더 크게' }], table), [{ k: 'size', v: 'xl' }]); // 화면 이름으로 와도
+  assert.deepEqual(pickSets([{ k: 'size', v: 'm' }], table), []); // 지금과 같음
+  assert.deepEqual(pickSets([{ k: 'size', v: 'huge' }, { k: 'theme', v: 'dark' }], table), []); // 없는 값 · 없는 키
+  assert.deepEqual(pickSets([{ k: 'sound', v: 'true' }], table), [{ k: 'sound', v: 'on' }]);
+  assert.deepEqual(pickSets([{ k: 'sound', v: '켜' }], table), [{ k: 'sound', v: 'on' }]);
+  assert.deepEqual(pickSets([{ k: 'rate', v: '1.43' }, { k: 'extraN', v: '33개' }], table), [{ k: 'rate', v: '1.2' }, { k: 'extraN', v: '35' }]); // 한도·칸에 맞춤
+  assert.deepEqual(pickSets([{ k: 'range', v: '28-26' }], table), [{ k: 'range', v: '26-28' }]);
+  assert.deepEqual(pickSets([{ k: 'range', v: 'DAY 3' }], table), [{ k: 'range', v: '3-3' }]);
+  assert.deepEqual(pickSets([{ k: 'range', v: '3-40' }], table), []); // 단어장에 없는 DAY
+  assert.deepEqual(pickSets([{ k: 'size', v: 'l' }, { k: 'size', v: 's' }], table), [{ k: 'size', v: 's' }]); // 같은 키는 마지막 것
+  assert.deepEqual(pickSets(null, table), []);
+  const t = controlsText(table);
+  assert.match(t, /- size 글자 크기: m \[s=작게, m=보통, l=크게, xl=더 크게\]/);
+  assert.match(t, /- rate 말하기 속도: 0\.9 \[0\.6~1\.2, 0\.1씩\]/);
+  assert.match(t, /- range 학습 범위: 1-5 \[DAY 1~28\]/);
+});
+
+test('코치와 이야기: 설정 표(<controls>)를 넘기고, set·go를 받음 · 분명히 시켰으면 setNow', async () => {
+  store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
+  const args = { char: 'cat', facts: '시험까지 9일', controls: '- size 글자 크기: m [s=작게, m=보통, l=크게]', message: '글자 크게 해 줘' };
+  reply = claudeText('{"mood":"happy","text":"글자를 크게 바꿨어요.","act":"apply","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[{"k":"size","v":"l"},{"k":"","v":"x"}],"go":{"what":"","arg":""},"remember":""}');
+  const r = await aiCoachChat(args);
+  assert.match(userText(JSON.parse(calls[0].opts.body)), /<controls>\n- size 글자 크기/);
+  assert.match(sysText(JSON.parse(calls[0].opts.body)), /설정·학습 계획/);
+  assert.deepEqual(r.set, [{ k: 'size', v: 'l' }]);
+  assert.equal(r.setNow, true);
+  assert.equal(r.go, undefined);
+  assert.equal(r.text, '글자를 크게 바꿨어요.');
+  // 상의(act "")인데 '바꿨어요'라고 하면 카드를 눌러 달라고
+  reply = claudeText('{"mood":"normal","text":"글자를 크게 바꿨어요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[{"k":"size","v":"l"}],"go":{"what":"","arg":""},"remember":""}');
+  const r2 = await aiCoachChat(args);
+  assert.equal(r2.setNow, undefined);
+  assert.match(r2.text, /카드/);
+  // 바로 가기: 없는 what은 버림, 퀴즈가 있으면 바로 가기는 안 받음
+  reply = claudeText('{"mood":"cheer","text":"DAY 12 해 봐요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"day","arg":"12"},"remember":""}');
+  assert.deepEqual((await aiCoachChat({ ...args, message: 'DAY 12만 풀래' })).go, { what: 'day', arg: '12' });
+  reply = claudeText('{"mood":"cheer","text":"가요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"fly","arg":""},"remember":""}');
+  assert.equal((await aiCoachChat(args)).go, undefined);
+  reply = claudeText('{"mood":"cheer","text":"풀어 봐요.","act":"","options":[],"quiz":{"what":"weak","n":10,"words":[]},"set":[],"go":{"what":"today","arg":""},"remember":""}');
+  const r3 = await aiCoachChat(args);
+  assert.equal(r3.quiz.what, 'weak');
+  assert.equal(r3.go, undefined);
+});
+
+test('코치와 이야기: Groq는 설정·화면 얘기인 듯할 때만 설정 표를 넘김 (무료 한도)', async () => {
+  store.set('voca.ai.v1', JSON.stringify({ key: 'gsk_x', provider: 'groq', model: 'openai/gpt-oss-120b' }));
+  reply = () => json({ choices: [{ message: { content: '{"mood":"normal","text":"좋아요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"","arg":""},"remember":""}' } }] });
+  const args = { char: 'cat', facts: '시험까지 9일', controls: '- size 글자 크기: m [s=작게, m=보통, l=크게]' };
+  const sent = () => JSON.parse(calls.at(-1).opts.body).messages[1].content;
+  await aiCoachChat({ ...args, message: 'fatal 뜻이 뭐야?' });
+  assert.doesNotMatch(sent(), /<controls>/);
+  await aiCoachChat({ ...args, message: '글자 좀 크게' });
+  assert.match(sent(), /<controls>\n- size/);
+});
+
+test('코치와 이야기: 설정·바로 가기 카드를 냈을 때도 앱 자료에 없는 숫자가 든 문장은 뺌', async () => {
+  store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
+  const args = { char: 'cat', facts: '오늘 새 단어 15개', controls: '- range 학습 범위: 26-37 [DAY 26~50]', message: '범위를 DAY 26부터 30까지로 해 줘' };
+  reply = claudeText('{"mood":"happy","text":"범위를 DAY 26~30으로 바꿨어요. 오늘은 200개를 배울 거예요.","act":"apply","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[{"k":"range","v":"26-30"}],"go":{"what":"","arg":""},"remember":""}');
+  assert.equal((await aiCoachChat(args)).text, '범위를 DAY 26~30으로 바꿨어요.');
+  reply = claudeText('{"mood":"cheer","text":"새 단어 40개 해요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"today","arg":""},"remember":""}');
+  assert.equal((await aiCoachChat({ ...args, message: '오늘 거 시작하자' })).text, '아래 버튼을 누르면 바로 해요.');
+});
