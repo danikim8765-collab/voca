@@ -360,6 +360,9 @@ button { cursor: pointer; }
 .ps-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 54px; padding: 0 4px; border: 0; background: none; color: var(--text); font-size: 16px; font-weight: 500; text-align: left; }
 .ps-opt::after { content: ''; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--line); flex: none; }
 .ps-opt.on { font-weight: 700; }
+.ps-two { min-height: 62px; } /* 이름 아래 작은 설명이 붙는 고르기 (밀린 복습 나누기) */
+.ps-t { display: flex; flex-direction: column; gap: 2px; }
+.ps-t small { font-size: 13px; font-weight: 400; color: var(--muted); }
 .ps-opt.on::after { border: 7px solid var(--primary); }
 .ps-opt:active { opacity: .6; }
 .ps-body .seg { margin: 4px 0 12px; }
@@ -2243,6 +2246,10 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 /* ---------- 단어장 고르기 (책 · 내 단어장, app.js openBookPicker) ---------- */
 /* 단어장 고르기 칩: DAY ▾ 칩과 같은 크기·모양, 긴 이름은 말줄임 */
 .book-pick-chip { max-width: 11em; }
+/* 거르기 줄: 단어장 칩 · DAY 칩이 한 줄, 전체·오답·…·졸업은 그 아래 한 줄(옆으로 밀어서). 칩 둘이 한 줄을 다 써서 좁은 폰에선 거르기가 안 보였음 */
+#list .book-filters { flex-wrap: wrap; row-gap: 8px; overflow-x: visible; }
+#list .book-filters .seg { flex: 0 0 calc(100% + 32px); margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; box-sizing: border-box; }
+#list .book-filters .seg::-webkit-scrollbar { display: none; }
 .book-pick-chip .bp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .book-pick-chip .bp-star { flex: none; color: var(--warn); font-size: 12px; }
 .main-badge { flex: none; font-size: 12px; font-weight: 700; letter-spacing: 0; color: var(--warn); background: var(--warn-soft); border-radius: var(--r-pill); padding: 2px 7px; margin-left: 6px; vertical-align: middle; }
@@ -2251,11 +2258,11 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .book-row.on { background: var(--primary-soft); }
 .book-pick-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--text); text-align: left; padding: 12px 12px; font: inherit; cursor: pointer; border-radius: var(--r-md); }
 .book-pick-row:active { opacity: .6; }
-.bp-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--line); }
+.bp-dot { flex: none; width: 20px; height: 20px; border-radius: 50%; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--muted) 65%, transparent); } /* 칸 바탕(--fill) 위라 --line이면 다크 모드에서 안 보였음 */
 .book-row.on .bp-dot { border: 6px solid var(--primary); }
 .bp-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bp-text b { font-size: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; overflow-wrap: anywhere; }
-.bp-text small { font-size: 13px; color: var(--muted); }
+.bp-text small { font-size: 13px; color: var(--muted); word-break: keep-all; } /* '2단어'가 '2단/어'로 끊기지 않게 */
 .bp-more { flex: none; color: var(--muted); font-size: 20px; margin-right: 4px; }
 .book-add { margin-top: 10px; }
 .book-tip { font-size: 13px; margin: 10px 2px 0; }

@@ -9,9 +9,11 @@
 //  지운 것은 { del: 1, u } (TOMB_KEEP 지나면 버림). round = '단어책 새로 시작' { n 몇 바퀴째, at, w: { 단어책 id: 지난 바퀴에 틀린 횟수 } }
 //  cfg = 두 모드가 같이 쓰는 설정 { per 하루 새 내 단어(숫자, 또는 'all' = 올린 단어 전부), main 주 단어장('' = 책, 아니면 내 단어장 id),
 //        restX 주 단어장이 아닌 단어장의 복습 간격 배수(REST_XS 중 하나), at 바꾼 시각 }
-//  books[단어장 id] = 학생이 만든 내 단어장 { n 이름, t 만든 시각, u 고친 시각 } (지운 건 { del: 1, u })
+//  books[단어장 id] = 학생이 만든 내 단어장 { n 이름, t 만든 시각, u 고친 시각 } (지운 건 { del: 1, n, t, u }: 다른 기기가 모르고 단어를 넣으면 되살리려고 이름을 남김)
 //  my·hit의 bk = 어느 내 단어장에 어느 날 올렸나 { 단어장 id: ['YYYY-MM-DD', …] }. 같은 단어는 카드 하나이고 단어장 여러 개에 들 수 있음.
 //   bk가 없는 예전 것은 기본 단어장(DEFAULT_BOOK '내 단어장')에, 올린 날들로 (bookDates)
+//  my·hit의 bt = 단어장마다 넣거나 뺀 시각 { 단어장 id: 시각 } (없으면 u). 두 기기를 합칠 때 단어장마다 더 나중 것을 따름 (mergeMy).
+//   단어장에서 빼서 아무 단어장에도 없게 된 단어는 { del: 1, u, bt } (단어 자체를 지운 것 { del: 1, u }과 달리, 다른 기기가 다른 단어장에 넣은 건 살아남음)
 import { parseCSV, mapColumns, formRegex, sameSense, makeBlanks, TOMB_KEEP } from './core.js';
 
 export const MY_KEY = 'voca.mywords.v1';
@@ -78,14 +80,16 @@ function dropFrom(it, book, now) {
   const bd = bookDates(it);
   if (!bd[book]) return it;
   const { [book]: _, ...rest } = bd;
-  return Object.keys(rest).length ? { ...it, bk: rest, u: now } : { del: 1, u: now };
+  const bt = { ...(it.bt || {}), [book]: now };
+  return Object.keys(rest).length ? { ...it, bk: rest, bt, u: now } : { del: 1, u: now, bt };
 }
 /** 내 단어장 지우기 → { store, gone: [그 단어장에만 있어서 지운 단어 id(my|… 또는 단어책 id)] } */
 export function deleteBook(store, id, now = Date.now()) {
   const my = { ...(store.my || {}) }, hit = { ...(store.hit || {}) }, gone = [];
   for (const [k, it] of Object.entries(my)) { if (!live(it) || !bookDates(it)[id]) continue; my[k] = dropFrom(it, id, now); if (my[k].del) gone.push(myId(k)); }
   for (const [k, it] of Object.entries(hit)) { if (!live(it) || !bookDates(it)[id]) continue; hit[k] = dropFrom(it, id, now); if (hit[k].del) gone.push(k); }
-  const books = { ...(store.books || {}), [id]: { del: 1, u: now } };
+  const old = (store.books || {})[id];
+  const books = { ...(store.books || {}), [id]: { del: 1, n: (live(old) && cleanBookName(old.n)) || (id === DEFAULT_BOOK ? DEFAULT_BOOK_NAME : ''), t: (old && old.t) || 0, u: now } };
   const c = store.cfg && store.cfg.main === id ? { cfg: { ...store.cfg, main: '', at: now } } : {};
   return { store: { ...store, my, hit, books, ...c }, gone };
 }
@@ -102,11 +106,11 @@ export function removeFromBook(store, { key = '', bookId = '' }, book, now = Dat
   const n = dropFrom(it, book, now);
   return { store: { ...store, hit: { ...store.hit, [bookId]: n } }, gone: !!n.del };
 }
-// 단어장에 그날 올린 것으로 적음
-const addBookDate = (it, book, date) => {
+// 단어장에 그날 올린 것으로 적음 (bt에 넣은 시각도)
+const addBookDate = (it, book, date, now) => {
   if (!book) return it.bk ? { bk: it.bk } : {};
   const bd = bookDates(it);
-  return { bk: { ...bd, [book]: uniqDates([...(bd[book] || []), date]) } };
+  return { bk: { ...bd, [book]: uniqDates([...(bd[book] || []), date]) }, bt: { ...(it.bt || {}), [book]: now } };
 };
 export const myKey = w => String(w || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
 export const myId = key => 'my|' + key;
@@ -334,14 +338,14 @@ export function applyImport(store, entries, { now = Date.now(), book = '' } = {}
       const isMy = String(en.target).startsWith('my|');
       const k = isMy ? keyOfId(en.target) : en.target, bag = isMy ? out.my : out.hit;
       const it = bag[k];
-      if (live(it) && !(bookDates(it)[book] || []).includes(r.date)) bag[k] = { ...it, ...addBookDate(it, book, r.date), u: now };
+      if (live(it) && !(bookDates(it)[book] || []).includes(r.date)) bag[k] = { ...it, ...addBookDate(it, book, r.date, now), u: now };
       continue;
     }
     if (act === 'book' && !en.book) act = 'new';
     if (act === 'book') {
       const id = en.book.id;
       const h = live(out.hit[id]) ? out.hit[id] : { n: 0, x: [] };
-      out.hit[id] = { ...h, w: en.book.word, m: r.meaning, n: (h.n || 0) + 1, d: r.date, t: now, u: now, x: addSent(h.x, r), ...addBookDate(h, book, r.date) };
+      out.hit[id] = { ...h, w: en.book.word, m: r.meaning, n: (h.n || 0) + 1, d: r.date, t: now, u: now, x: addSent(h.x, r), ...addBookDate(h, book, r.date, now) };
       if (!hitBook.includes(id)) hitBook.push(id);
       continue;
     }
@@ -354,7 +358,7 @@ export function applyImport(store, entries, { now = Date.now(), book = '' } = {}
         ...rest, m: it.m || r.meaning, p: it.p || r.pos, b: it.b || r.form,
         ...(r.ex2 ? { e2: r.ex2, e2ko: r.ex2ko } : {}),
         x: addSent(it.x, r), n: (it.n || 1) + 1, hd: r.date, u: now,
-        ...(en.note && nc ? { nc: 1 } : {}), ...addBookDate(it, book, r.date),
+        ...(en.note && nc ? { nc: 1 } : {}), ...addBookDate(it, book, r.date, now),
       };
       if (!en.note && !hitMy.includes(id) && !newMy.includes(id)) hitMy.push(id);
     } else {
@@ -362,7 +366,7 @@ export function applyImport(store, entries, { now = Date.now(), book = '' } = {}
         w: r.word, ...(r.form ? { b: r.form } : {}), m: r.meaning, ...(r.pos ? { p: r.pos } : {}),
         x: addSent([], r), ...(r.ex2 ? { e2: r.ex2, ...(r.ex2ko ? { e2ko: r.ex2ko } : {}) } : {}),
         ...(act === 'deriv' && en.of ? { of: en.of } : {}), n: 1, d: r.date, t: now, u: now,
-        ...(en.note ? { nc: 1 } : {}), ...(book ? { bk: { [book]: [r.date] } } : {}),
+        ...(en.note ? { nc: 1 } : {}), ...(book ? { bk: { [book]: [r.date] }, bt: { [book]: now } } : {}),
       };
       if (!en.note) newMy.push(id);
     }
@@ -423,20 +427,76 @@ export function overlayHit(w, h) {
 }
 
 // 두 기기의 내 단어 합치기: 단어마다 더 최근에 고친(u) 쪽. 지운 표시는 pruneBefore보다 오래되면 버림. round는 더 최근 것
+//  단어장 소속(bk)은 단어장마다 따로: 그 단어장에 넣거나 뺀 시각(bt, 없으면 u)이 더 나중인 쪽을 따름. 둘 다 넣었으면 날짜를 합침
+//  (폰은 '내신'에, 태블릿은 '모의고사'에 같은 단어를 넣어도 둘 다 남게)
+//  지운 단어장에 든 단어: 지운 뒤에 넣은 거면(다른 기기가 모르고 넣음) 단어장을 되살리고, 그 전 것이면 그 단어장에서 뺌
+const memT = (it, b) => (it.bt && it.bt[b]) || it.u || 0;
+function memOf(it) {
+  if (!it) return null;
+  const bd = bookDates(it), m = {};
+  for (const b of new Set([...Object.keys(bd), ...Object.keys(it.bt || {})])) m[b] = { t: memT(it, b), ds: bd[b] || null };
+  return m;
+}
+const hasMem = it => !!it && (live(it) ? Object.keys(bookDates(it)).length > 0 || !!it.bt : !!it.bt);
+// 같은 단어의 두 판 합치기 (x가 먼저 · 같은 시각이면 x)
+function mergeItem(x, y) {
+  if (!x || !y) return x || y;
+  const base = (y.u || 0) > (x.u || 0) ? y : x;
+  // 단어 자체를 지웠거나 소속을 모르는 것끼리는 예전처럼 더 최근 것
+  if (!hasMem(x) || !hasMem(y)) return base;
+  const mx = memOf(x), my = memOf(y), bk = {}, bt = {};
+  for (const b of new Set([...Object.keys(mx), ...Object.keys(my)])) {
+    const p = mx[b], q = my[b];
+    const tp = p ? p.t : -1, tq = q ? q.t : -1;
+    const ds = tp > tq ? p.ds : tq > tp ? q.ds : p.ds || q.ds ? uniqDates([...(p.ds || []), ...(q.ds || [])]) : null;
+    if (ds && ds.length) bk[b] = ds;
+    bt[b] = Math.max(tp, tq);
+  }
+  const u = Math.max(x.u || 0, y.u || 0);
+  if (!Object.keys(bk).length) return { del: 1, u, bt };
+  const body = live(base) ? base : base === x ? y : x; // 내용은 살아 있는 쪽 중 더 최근 것
+  return { ...body, bk, bt, u };
+}
+// 지운 단어장에 남은 소속 정리 (단어장 되살리기 · 빼기). books는 이미 합친 것
+function settleBooks(my, hit, books) {
+  const dead = Object.entries(books).filter(([, v]) => v && v.del);
+  if (!dead.length) return { my, hit, books };
+  const bags = [my, hit];
+  books = { ...books };
+  for (const [id, tomb] of dead) {
+    let last = 0;
+    for (const bag of bags) for (const it of Object.values(bag)) if (live(it) && bookDates(it)[id]) last = Math.max(last, memT(it, id));
+    if (last > (tomb.u || 0)) books[id] = { n: cleanBookName(tomb.n) || (id === DEFAULT_BOOK ? DEFAULT_BOOK_NAME : '되살린 단어장'), t: tomb.t || last, u: last };
+  }
+  for (const bag of bags) {
+    for (const [k, it] of Object.entries(bag)) {
+      if (!live(it)) continue;
+      const bd = bookDates(it), drop = Object.keys(bd).filter(b => books[b] && books[b].del);
+      if (!drop.length) continue;
+      const rest = { ...bd }, bt = { ...(it.bt || {}) };
+      for (const b of drop) { delete rest[b]; bt[b] = Math.max(memT(it, b), books[b].u || 0); }
+      const u = Math.max(it.u || 0, ...drop.map(b => books[b].u || 0));
+      bag[k] = Object.keys(rest).length ? { ...it, bk: rest, bt, u } : { del: 1, u, bt };
+    }
+  }
+  return { my, hit, books };
+}
 export function mergeMy(a, b, { pruneBefore = 0 } = {}) {
-  const pick = (x, y) => {
+  const pick = (x, y, items) => {
     const out = {};
-    for (const src of [x || {}, y || {}]) {
-      for (const [k, v] of Object.entries(src)) {
-        if (!v || (v.del && (v.u || 0) < pruneBefore)) continue;
-        if (!out[k] || (v.u || 0) > (out[k].u || 0)) out[k] = v;
-      }
+    for (const k of new Set([...Object.keys(x || {}), ...Object.keys(y || {})])) {
+      const ok = v => (v && !(v.del && (v.u || 0) < pruneBefore) ? v : null); // 오래된 지운 표시는 먼저 버림
+      const p = ok((x || {})[k]), q = ok((y || {})[k]);
+      const v = items ? mergeItem(p, q) : !p || (q && (q.u || 0) > (p.u || 0)) ? q : p;
+      if (!v) continue;
+      out[k] = v;
     }
     return out;
   };
   const later = k => { const x = a && a[k], y = b && b[k]; return !x ? y || null : !y ? x : (x.at || 0) >= (y.at || 0) ? x : y; };
   const cfg = later('cfg');
-  return { v: 1, my: pick(a && a.my, b && b.my), hit: pick(a && a.hit, b && b.hit), books: pick(a && a.books, b && b.books), round: later('round'), ...(cfg ? { cfg } : {}) };
+  const s = settleBooks(pick(a && a.my, b && b.my, true), pick(a && a.hit, b && b.hit, true), pick(a && a.books, b && b.books));
+  return { v: 1, my: s.my, hit: s.hit, books: s.books, round: later('round'), ...(cfg ? { cfg } : {}) };
 }
 export const MY_PRUNE = TOMB_KEEP;
 export function sameMy(x, y) {

@@ -723,6 +723,28 @@ export const byRisk = (today, st) => (a, b) => {
   return dueRisk(y, today) - dueRisk(x, today) || x.due.localeCompare(y.due) || x.st - y.st;
 };
 
+// 밀린 복습 나누기 (주 단어장을 바꿨을 때 새 주 단어장에 쌓여 있던 것): 복습일이 된 단어를 까먹었을 가능성이 큰 것부터
+// 오늘 · 다음 공부하는 날 … days일에 고르게 나눔. 시험이 가까우면 시험 전날까지만. 쉬는 요일은 건너뜀
+// → { 단어 id: 새 복습일 } (오늘 몫은 그대로라 빠짐). 학생이 고른 날 수로 (app.js askBacklog)
+export const SPREAD_MIN = 30; // 이만큼 넘게 밀렸을 때만 나눌지 물어봄
+export function dueBacklog(words, stats, today = dateStr()) {
+  const st = id => normalizeStat(stats[id]);
+  return words.filter(w => isDue(st(w.id), today)).sort(byRisk(today, st));
+}
+export function spreadBacklog(words, stats, { today = dateStr(), days = 7, exam = '', rest = [] } = {}) {
+  rest = cleanRest(rest);
+  const list = dueBacklog(words, stats, today);
+  let d = Math.max(1, Math.round(days) || 1);
+  if (exam && exam > today) d = Math.min(d, Math.max(1, studyDays(today, exam, rest)));
+  const out = {};
+  if (d <= 1) return out;
+  list.forEach((w, i) => {
+    const k = Math.floor((i * d) / list.length);
+    if (k > 0) out[w.id] = nthStudyDay(today, isRestDay(today, rest) ? k - 1 : k, rest);
+  });
+  return out;
+}
+
 // 새 단어 하나가 하루 복습 몇 개쯤으로 돌아오는지 (1·3·7·14일 + 틀린 것 다시 + 암기 완료 뒤 늘어나는 간격으로 모의 실험해 보면 4.8쯤)
 export const REVIEW_PER_NEW = 5;
 

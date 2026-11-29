@@ -343,3 +343,41 @@ test('내 단어장 설정: 주 단어장 · 복습 간격 배수, 합치기에 
   assert.ok(!sameMy(m, a.store) && sameMy(m, mergeMy(m, b.store)));
   assert.ok(myUsage(m) > 0 && myUsage(m) < 0.01);
 });
+
+test('두 기기 합치기: 단어장 소속은 단어장마다 (같은 단어를 서로 다른 단어장에 넣어도 둘 다 남음)', async () => {
+  const { bookDates, removeFromBook, deleteBook, myBooks } = await import('../js/mywords.js');
+  const w = { w: 'mitigate', m: '완화하다', x: [], n: 1, d: '2026-11-20', t: 1, u: 1, bk: { A: ['2026-11-20'] }, bt: { A: 1 } };
+  const base = { ...emptyMy(), books: { A: { n: 'A', t: 1, u: 1 }, B: { n: 'B', t: 1, u: 1 } }, my: { mitigate: w } };
+  // 폰: B에 넣음(10) · 태블릿: A에 다른 날 또 넣음(20) → 둘 다
+  const phone = { ...base, my: { mitigate: { ...w, bk: { ...w.bk, B: ['2026-11-25'] }, bt: { A: 1, B: 10 }, u: 10 } } };
+  const tab = { ...base, my: { mitigate: { ...w, bk: { A: ['2026-11-20', '2026-11-27'] }, u: 20 } } };
+  for (const m of [mergeMy(phone, tab), mergeMy(tab, phone)]) {
+    assert.deepEqual(bookDates(m.my.mitigate), { A: ['2026-11-20', '2026-11-27'], B: ['2026-11-25'] });
+    assert.ok(sameMy(m, mergeMy(m, phone)) && sameMy(m, mergeMy(tab, m)));
+  }
+  // 폰은 A에서 뺌(30), 태블릿은 그 전에 B에 넣음(25) → A는 빠지고 B에 남음 (예전엔 단어가 통째로 지워졌음)
+  const out = removeFromBook(base, { key: 'mitigate' }, 'A', 30).store;
+  assert.ok(out.my.mitigate.del);
+  const tab2 = { ...base, my: { mitigate: { ...w, bk: { ...w.bk, B: ['2026-11-29'] }, bt: { A: 1, B: 25 }, u: 25 } } };
+  assert.deepEqual(bookDates(mergeMy(out, tab2).my.mitigate), { B: ['2026-11-29'] });
+  // 뺀 게 더 나중이면 빠진 채로
+  const tab3 = { ...base, my: { mitigate: { ...w, m: '줄이다', u: 25 } } };
+  assert.ok(mergeMy(tab3, out).my.mitigate.del);
+  // 단어 자체를 지운 건(deleteMy) 예전처럼 더 최근 쪽
+  assert.ok(mergeMy(deleteMy(base, 'mitigate', 40), tab2).my.mitigate.del);
+  assert.ok(!mergeMy(deleteMy(base, 'mitigate', 5), tab2).my.mitigate.del);
+
+  // 단어장 지우기(50) 동안 다른 기기가 모르고 그 단어장에 새 단어를 넣음(60) → 단어장이 그 단어만 갖고 되살아남
+  const del = deleteBook(base, 'A', 50).store;
+  assert.equal(del.books.A.n, 'A');
+  const add = { ...base, my: { ...base.my, scrutiny: { w: 'scrutiny', m: '조사', x: [], n: 1, d: '2026-11-29', t: 60, u: 60, bk: { A: ['2026-11-29'] }, bt: { A: 60 } } } };
+  for (const m of [mergeMy(del, add), mergeMy(add, del)]) {
+    assert.deepEqual(myBooks(m).map(b => b.name), ['A', 'B']);
+    assert.ok(m.my.mitigate.del); // 지우기 전부터 있던 단어는 같이 지워짐
+    assert.deepEqual(bookDates(m.my.scrutiny), { A: ['2026-11-29'] });
+  }
+  // 지운 뒤에 넣은 게 없으면 단어장은 지운 채로, 그 단어장 소속은 빠짐 (지우기 전 판이 들어와도)
+  const m2 = mergeMy(del, base);
+  assert.deepEqual(myBooks(m2).map(b => b.name), ['B']);
+  assert.ok(m2.my.mitigate.del);
+});

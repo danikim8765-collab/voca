@@ -1382,3 +1382,28 @@ test('총정리 끝(end) 뒤 시험 전날까지는 감 유지: 복습일 된 �
   assert.equal(f.find(x => x.kind === 'keep').problems, 5);
   assert.ok(!f.some(x => x.kind === 'lap2' && x.day >= '2026-12-07'));
 });
+
+test('밀린 복습 나누기: 까먹었을 가능성이 큰 것부터 오늘·다음 날… 고르게, 시험 전날까지, 쉬는 요일 건너뜀', async () => {
+  const { spreadBacklog, dueBacklog } = await import('../js/core.js');
+  const today = '2026-11-30'; // 월요일
+  const ws = Array.from({ length: 70 }, (_, i) => ({ id: 'w' + i }));
+  const stats = {};
+  ws.forEach((w, i) => { stats[w.id] = { st: 2, due: addDays(today, -1 - (i % 10)) }; });
+  stats.w69 = { st: 2, due: addDays(today, 3) }; // 아직 복습일이 아님
+  assert.equal(dueBacklog(ws, stats, today).length, 69);
+  const p = spreadBacklog(ws, stats, { today, days: 7 });
+  const byDay = {};
+  for (const d of Object.values(p)) byDay[d] = (byDay[d] || 0) + 1;
+  assert.equal(69 - Object.keys(p).length, 10); // 오늘 몫(그대로)
+  assert.deepEqual(Object.keys(byDay).sort(), [1, 2, 3, 4, 5, 6].map(k => addDays(today, k)));
+  assert.ok(!p.w69);
+  // 가장 오래 밀린 것(10일)은 오늘, 하루 밀린 것은 뒤로
+  assert.ok(!p.w9 && p.w0 > today);
+  // 시험이 사흘 뒤면 사흘에 (시험 전날까지)
+  const q = spreadBacklog(ws, stats, { today, days: 7, exam: addDays(today, 3) });
+  assert.ok(Object.values(q).every(d => d < addDays(today, 3)));
+  // 1일 = 그대로 · 쉬는 요일(화) 건너뜀
+  assert.deepEqual(spreadBacklog(ws, stats, { today, days: 1 }), {});
+  const r = spreadBacklog(ws, stats, { today, days: 3, rest: [2] });
+  assert.deepEqual([...new Set(Object.values(r))].sort(), [addDays(today, 2), addDays(today, 3)]);
+});

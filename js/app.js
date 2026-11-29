@@ -3,7 +3,7 @@ import {
   applyResult, buildPlan, pickReview, pickSrsReview, reviewPace, retentionCurve, PRESETS, normalizeStat, isDue, dateStr, DAY_START_HOUR, daysBetween, pickDistractors, shuffle,
   highlightMeaning, nextLetterHint, nearLetters, typingHintTarget, blankUnit, answerWordCount, coachFeedback, makeWordFinder, addDays, gradeMeaning, pickMeaningDistractors,
   synAnt, mergeMarks, nearestKey, makeSynQuestion, hasSynAnt, shortMeaning, examAt, restAt, mergeChats, mergeCoachChat, mergeCoachData, sameCoachData, cleanLog, activityDigest, AGAIN_SLOTS, AGAIN_REC, AGAIN_OLD, AGAIN_FULL, cleanAgain, sameAgain, requeue, findMentioned, coachPlan, cleanRest, isRestDay, studyDays, questionKind,
-  willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, WEAK_STAGE, KEEP_SIZE,
+  willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, dueBacklog, spreadBacklog, SPREAD_MIN, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, WEAK_STAGE, KEEP_SIZE,
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
 } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE } from './mywords.js';
@@ -773,6 +773,11 @@ function openMainPicker() {
     }
   });
 }
+// 오늘 카드(학습·복습)에 다른 단어장 복습이 쌓인 걸 알려 줌: '더 하기'까지 가야 보여서 모른 채 쌓이지 않게 (단어 수, 여러 단어장에 든 단어는 한 번)
+function withOtherDue(note) {
+  const n = new Set(otherDue().flatMap(x => x.words.map(w => w.id))).size;
+  return n ? [note, `다른 단어장 복습 ${n}개는 오늘 할 걸 다 하면 '더 하기'에서 해요.`].filter(Boolean).join(' ') : note;
+}
 // '더 하기'의 다른 단어장 복습: 단어장마다 '이름 · 복습 n개 [시작]'
 function renderOtherDue() {
   const box = $('#other-due');
@@ -795,6 +800,47 @@ function setMainBook(id, { quiet = false } = {}) {
   setMyCfg({ main: id === BOOK_CSV ? '' : id });
   if (!quiet) toast(`주 단어장을 '${bookName(id)}'(으)로 바꿨어요 · 오늘의 학습·복습은 이 단어장 것만 나와요`, 3200);
   renderHome();
+  askBacklog();
+}
+// 주 단어장을 바꾼 뒤: 새 주 단어장에 밀린 복습이 SPREAD_MIN개 넘으면(주 단어장이 아니던 동안 '더 하기'에서 안 한 것) 며칠에 나눌지 학생이 고름.
+// 까먹었을 것 같은 것부터 오늘 · 다음 날 …, 두 모드 같은 날 수로. 총정리 중엔 범위 전체를 따로 나누니 묻지 않음
+async function askBacklog() {
+  if (inSweep()) return;
+  const today = dateStr(), pool = mainPool();
+  const nMe = dueBacklog(pool, stats, today).length, nOt = dueBacklog(pool, statsOf(OTHER_M), today).length;
+  const n = Math.max(nMe, nOt);
+  if (n <= SPREAD_MIN) return;
+  await modalSettled();
+  const ex = settings.exam && settings.exam > today ? settings.exam : '';
+  const cap = ex ? Math.max(1, studyDays(today, ex, restNow())) : Infinity;
+  const ds = [...new Set([7, 3].map(d => Math.min(d, cap)))].filter(d => d > 1);
+  const other = nOt && nOt !== nMe ? ` (${WORD ? '예문' : '단어'} 모드는 ${nOt}개, 같은 날 수로 나눠요)` : '';
+  openPickSheet('밀린 복습 나누기', `'${bookName(mainBook())}'에 복습일이 지난 단어가 ${nMe}개 있어요${other}. 며칠에 나눠 할까요? 까먹었을 것 같은 단어부터 해요.`, (body, done) => {
+    const opt = (d, label, sub) => {
+      const o = el('button', 'ps-opt ps-two' + (d === ds[0] ? ' on' : ''));
+      o.type = 'button';
+      const t = el('span', 'ps-t');
+      t.append(el('b', null, label), el('small', null, sub));
+      o.appendChild(t);
+      o.addEventListener('click', () => { done(); spreadMain(d); });
+      body.appendChild(o);
+    };
+    ds.forEach((d, i) => opt(d, `${d}일에 나눠${i === 0 ? ' (추천)' : ''}`, `하루 ${Math.ceil(nMe / d)}개쯤${ex && d === cap ? ' · 시험 전날까지' : ''}`));
+    opt(1, '오늘 다 하기', `${nMe}개`);
+  });
+}
+// 밀린 복습을 d일에 나눔 (두 모드). 학습 시각(s)을 1ms 늘려 다른 기기와 합칠 때 나눈 쪽이 남게 (날짜는 그대로라 오늘 본 걸로 치지 않음)
+function spreadMain(d) {
+  if (d <= 1) { toast('밀린 복습을 오늘 다 해요'); return; }
+  const today = dateStr(), pool = mainPool(), opt = { today, days: d, exam: settings.exam, rest: restNow() };
+  const put = S => { const p = spreadBacklog(pool, S, opt); for (const [id, due] of Object.entries(p)) S[id] = { ...normalizeStat(S[id]), due, s: (S[id].s || 0) + 1 }; return Object.keys(p).length; };
+  const moved = put(stats);
+  saveStats();
+  const os = load(OTHER_P + 'stats.v1', {});
+  if (put(os)) { save(OTHER_P + 'stats.v1', os); dropOtherMemo(); }
+  sync.soon();
+  renderHome();
+  toast(`밀린 복습을 ${d}일에 나눴어요 · 오늘은 ${dueBacklog(pool, stats, today).length}개`, 3200);
 }
 function setRestX(x, { quiet = false } = {}) {
   setMyCfg({ restX: cleanRestX(x) });
@@ -1975,6 +2021,7 @@ function applyOption(o, extra = {}) {
   if (o.today != null) { day.newTarget = o.today; save(KEY.day, day); }
   // 주 단어장 · 다른 단어장 복습 간격 (내 단어 설정, 두 모드·기기가 같이 씀)
   if (o.mainId || o.restX) setMyCfg({ ...(o.mainId ? { main: o.mainId === BOOK_CSV ? '' : o.mainId } : {}), ...(o.restX ? { restX: o.restX } : {}) });
+  if (o.mainId) askBacklog();
   settings.prefsAt = now;
   saveSettings();
   if (coachActive()) planCoach(true);
@@ -3081,7 +3128,8 @@ function renderPlan() {
 
   if (stage === 'learn') {
     const items = [[plan.fresh.length, !mainIsCsv() ? '단어책' : '새 단어', editNewToday]];
-    if (plan.mine.length) items.push([plan.mine.length, '내 단어']);
+    // 주 단어장이 내 단어장이면 내 단어를 앞에 (단어책은 쉬어서 '0'이 먼저 크게 보이면 할 게 없어 보임. 숫자를 눌러 더하는 건 그대로)
+    if (plan.mine.length) items[mainIsCsv() ? 'push' : 'unshift']([plan.mine.length, '내 단어']);
     if (plan.examInfo && plan.examInfo.finalDay) items.unshift([plan.final.length, `시험 대비 ${plan.examInfo.finalDay}/3`]);
     fill($('#plan-info'), items);
     $('#btn-start').textContent = learnLeft ? '오늘 학습 시작' : '오늘 학습 완료 ✓';
@@ -3089,6 +3137,7 @@ function renderPlan() {
     const waiting = rv.started ? rv.left.length : plan.review.length;
     note = !learnLeft ? (!mainIsCsv() ? `주 단어장이 '${bookName(mainBook())}'이라 단어책 새 단어는 쉬어요. 여유 있으면 '단어책' 숫자를 눌러 오늘만 더 배워요.` : '숫자를 누르면 오늘 더 배울 수 있어요.')
       : waiting ? `복습할 단어 ${waiting}개가 기다려요 · 위의 '복습'을 누르면 먼저 할 수 있어요.` : '';
+    if (!rv.both) note = withOtherDue(note);
   } else if (stage === 'review' || stage === 'due') {
     // 복습일이 된 단어 전부 · 총정리 기간엔 몫(총정리)과 몫과 안 겹치는 복습(복습)을 따로
     let shown = rv.left.length;
@@ -3117,6 +3166,7 @@ function renderPlan() {
       const pace = paceNote();
       if (pace) note = pace;
     }
+    if (!sw) note = withOtherDue(note);
     $('#btn-review').disabled = !shown;
   } else if (stage === 'extra') {
     const n = settings.extraN;
@@ -6030,13 +6080,14 @@ async function deleteMyBook(id) {
     sync.enabled ? '다른 기기에서도 지워져요.' : '',
   ].filter(Boolean).join('\n');
   if (!(await ask({ title: `'${name}' 단어장을 지울까요?`, body, ok: '지우기', danger: true }))) return;
-  const now = Date.now();
+  const now = Date.now(), wasMain = id === mainBook();
   const r = deleteBook(myStore, id, now);
   dropStats(r.gone.filter(isMyId), now);
   saveMy(r.store);
   if (ui.book === id) { ui.book = BOOK_CSV; save(UI_KEY, ui); }
   if (current === 'list') renderList(true); else if (current === 'home' || current === 'plan') renderHome();
   toast(`'${name}' 단어장을 지웠어요`);
+  if (wasMain) askBacklog(); // 주 단어장이 책으로 돌아감
 }
 // 단어 진도를 두 모드 모두 지움 (동기화돼도 되살아나지 않게 지운 표시)
 function dropStats(ids, now = Date.now()) {
