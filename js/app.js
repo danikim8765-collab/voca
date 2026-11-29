@@ -2550,6 +2550,7 @@ function goInfo(g) {
     case 'account': return ['계정 · 다른 기기와 진도 맞추기', '열기'];
     case 'tour': return ['사용법 둘러보기', '시작'];
     case 'report': return ['이상한 점 알려 주기', '열기'];
+    case 'myImport': return [aiWordsReady(true) ? '내 단어 올리기' : '내 단어 올리기 (사진 · 글)', '열기'];
   }
   return null;
 }
@@ -2571,6 +2572,7 @@ function runGo(g) {
     case 'account': return openAccountScreen();
     case 'tour': goHome(false); setTimeout(startTour, 250); return;
     case 'report': return openReport(null);
+    case 'myImport': return openMyImport();
   }
 }
 function goCard(g) {
@@ -2983,7 +2985,9 @@ function openCoachChat() {
       if (!sets.length && !mk.length && !adds.length && (res.set || []).length && !res.options.length) notes.push('바뀐 건 없어요 (지금은 바꿀 수 없거나 이미 그렇게 되어 있어요)');
       if (notes.length) chat.items.push({ who: 'note', text: notes.join('\n'), t: Date.now() });
       const gi = res.go && goInfo(res.go);
-      if (gi) chat.items.push({ who: 'app', kind: 'go', go: res.go, text: `[앱] 바로 가기 카드: ${gi[0]} [${gi[1]}]`, t: Date.now() });
+      if (gi) chat.items.push({ who: 'app', kind: 'go', go: res.go, text: `[앱] 바로 가기 카드: ${gi[0]} [${gi[1]}]${res.goNow ? ' (학생이 분명히 시켜서 바로 감)' : ''}`, t: Date.now() });
+      // "시작하자", "오답 단어장 열어 줘"처럼 분명히 시켰으면 버튼 없이 바로 (코치 말을 읽을 틈을 잠깐 두고). 카드는 이야기에 남아서 다시 누를 수 있음
+      if (gi && res.goNow) setTimeout(() => { if (current === 'coach') runGo(res.go); }, 900);
     }
     saveChat(chat);
     sync.soon();
@@ -7376,8 +7380,22 @@ async function openMyImport() {
   myDraft = null;
   $('#my-step-input').hidden = false;
   $('#my-preview').hidden = true;
+  renderMyAiMode();
   renderShots();
   show('myimport');
+}
+// 넣은 AI 키에 따라: Claude·Gemini면 사진도, Groq뿐이면 사진 칸 없이 '단어만 쳐서', 키가 없거나 꺼져 있으면 AI 칸 없이 Claude 채팅 방법을 펼침
+function renderMyAiMode() {
+  const why = aiWordsReady(true), photo = !why, ai = !why || why === 'noimage';
+  $('#my-photo-part').hidden = !photo;
+  $('#my-typed-part').hidden = !ai;
+  const off = $('#my-photo-off');
+  off.hidden = photo;
+  off.textContent = why === 'noimage'
+    ? `사진은 Claude나 Gemini 키일 때만 앱에서 바로 읽어요. 지금 키(${aiName()})로는 아래에 단어를 쳐서 올리거나, 'Claude 채팅에서 받은 글 붙여넣기'로 사진을 올려요.`
+    : `${AI_WHY[why] || ''} 키 없이도 아래 'Claude 채팅에서 받은 글 붙여넣기'로 사진·노트를 올릴 수 있어요.`;
+  if (!ai) $('.my-alt').open = true;
+  if (!photo && myShots.length) { myShots = []; renderShots(); }
 }
 
 // ---------- AI로 정리해서 올리기: 사진(표시한 지문·손글씨 노트) · 직접 친 목록 ----------

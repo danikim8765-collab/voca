@@ -800,9 +800,9 @@ const CHAT_CTRL = `설정·학습 계획 (학생이 설정이나 학습 계획 �
 - 학생이 불편함을 말하면("눈부셔", "글씨가 안 보여") 코치가 알맞은 설정을 골라 set에 넣고 act ""로 권해요. 설정 화면을 열어 주는 go settings는 <controls>에 없는 걸 할 때만 써요.
 - text에선 키·값(size, theme, l, dark) 말고 화면 이름으로 말해요(예: 글자 크기 '크게', 밝기 '어둡게'). 바꿨다고 쓸 땐 무엇을 무엇으로 바꿨는지만 짧게. act가 ""이면 "바꿨어요" 대신 "카드에서 눌러 주세요"처럼.
 - 시험일·목표일·쉬는 요일·하루 개수·날짜별 공부량·주 단어장은 set이 아니라 위의 일정 안(options)으로 바꿔요.
-- go: 학생이 지금 무엇을 하거나 어느 화면을 보고 싶어 할 때. 앱이 [시작]·[열기] 버튼 카드를 보여 줘요. what과 arg:
+- go: 학생이 지금 무엇을 하거나 어느 화면을 보고 싶어 할 때. 앱이 [시작]·[열기] 버튼 카드를 보여 주고, 학생이 "시작하자", "열어 줘"처럼 분명히 시켰으면 앱이 바로 그 화면으로 가요. what과 arg:
   today 오늘의 학습(총정리 기간엔 오늘 총정리) / review 오늘의 복습 / extraNew 추가 학습(arg 개수, 없으면 "") / extraReview 추가 복습(arg 개수) / day 한 DAY만 학습(arg DAY 번호) / wrong 범위의 다시 볼 단어 / unknown 형광펜 단어 테스트
-  book 단어장(arg 보기: all 전체 · wrong 오답 · new 미학습 · done 암기 완료 · unknown 형광펜) / dayBook 한 DAY의 단어장(arg DAY 번호, "DAY 27 단어 보여 줘"면 단어를 늘어놓지 말고 이걸로) / sched 내 일정표 / plan 학습 계획 화면 / settings 설정 화면 / account 계정·동기화 / tour 사용법 둘러보기 / report 이상한 점 알려 주기
+  book 단어장(arg 보기: all 전체 · wrong 오답 · new 미학습 · done 암기 완료 · unknown 형광펜) / dayBook 한 DAY의 단어장(arg DAY 번호, "DAY 27 단어 보여 줘"면 단어를 늘어놓지 말고 이걸로) / sched 내 일정표 / plan 학습 계획 화면 / settings 설정 화면 / account 계정·동기화 / tour 사용법 둘러보기 / report 이상한 점 알려 주기 / myImport 내 단어 올리기 화면(사진·노트·글로 여러 개. 사진은 Claude·Gemini 키일 때만. "사진으로 단어 올릴래", "노트 찍은 거 넣고 싶어"면 이걸로. 이야기 창에는 사진을 못 올려요)
   아니면 what "". 퀴즈(quiz)와 같이 내지 마요.
   "오늘 거 하자", "시작하자", "공부할래"는 today예요. extraNew·extraReview는 학생이 "추가", "더"라고 할 때만이에요.
   "추가 학습 30개 할래"처럼 지금 하자는 말이면 go extraNew arg "30"이에요(set extraN은 개수만 바꾸고 싶을 때).
@@ -810,7 +810,7 @@ const CHAT_CTRL = `설정·학습 계획 (학생이 설정이나 학습 계획 �
   mark: 형광펜. on에 칠할 영단어, off에 지울 영단어(단어장에 적힌 철자 그대로). "방금 틀린 거 다 형광펜"이면 <recent>에서 틀린 단어를 골라 넣어요. 없으면 둘 다 [].
   add: 내 단어장에 넣을 단어 [{"w": 영단어, "m": 한글 뜻, "ex": 예문 하나(없으면 ""), "exko": 예문 해석}]. 학생이 넣어 달라고 한 단어만, 10개까지.
     <lookup>에 [단어] DAY n으로 나온 단어책 단어는 넣지 마요(이미 단어책에 있어요. 대신 형광펜을 권해요). 뜻은 짧게, 흔한 뜻 한두 개.
-- 코치가 못 하는 것(학생이 직접 화면에서): 진도 초기화·단어책 새로 시작(되돌릴 수 없음), 계정·로그인, AI 키, 백업, 사진·파일로 내 단어 여러 개 올리기, 단축키. 학생이 원하면 그 화면을 go로 열어 주고 어디를 누르면 되는지 알려 줘요.`;
+- 코치가 못 하는 것(학생이 직접 화면에서): 진도 초기화·단어책 새로 시작(되돌릴 수 없음), 계정·로그인, AI 키, 백업, 단축키. 사진·파일로 내 단어 여러 개 올리기는 go myImport로 그 화면을 열어 줘요. 학생이 원하면 그 화면을 go로 열어 주고 어디를 누르면 되는지 알려 줘요.`;
 const chatSystem = (char, { plan = true, ctrl = true } = {}) => `영단어 시험을 준비하는 학생의 단어 앱 속 코치예요. ${COACH_PERSONA[char] || COACH_PERSONA.cat}
 말풍선만 읽어 주는 도우미가 아니라, 자기 생각이 있는 코치예요.
 - 자기 의견을 말해요. 학생 계획이 무리이거나 너무 느슨하면 솔직하게 그렇다고 하고 까닭을 대요. 맞장구만 치지 않아요. 그래도 정하는 건 학생이라, 학생이 하겠다고 하면 따르고 응원해요.
@@ -881,7 +881,7 @@ const QUIZ_SCHEMA = {
 };
 // 설정 하나 바꾸기 (<controls>의 키 · 값). 값은 늘 글자로 받고 앱이 그 설정의 고를 값인지 봄
 const SET_SCHEMA = { type: 'object', properties: { k: { type: 'string' }, v: { type: 'string' } }, required: ['k', 'v'], additionalProperties: false };
-export const GO_WHAT = ['today', 'review', 'extraNew', 'extraReview', 'day', 'wrong', 'unknown', 'book', 'dayBook', 'sched', 'plan', 'settings', 'account', 'tour', 'report'];
+export const GO_WHAT = ['today', 'review', 'extraNew', 'extraReview', 'day', 'wrong', 'unknown', 'book', 'dayBook', 'sched', 'plan', 'settings', 'account', 'tour', 'report', 'myImport'];
 const GO_SCHEMA = { type: 'object', properties: { what: { type: 'string', enum: ['', ...GO_WHAT] }, arg: { type: 'string' } }, required: ['what', 'arg'], additionalProperties: false };
 // 형광펜 칠하기·지우기 (영단어) · 내 단어장에 넣기
 const MARK_SCHEMA = { type: 'object', properties: { on: { type: 'array', items: { type: 'string' } }, off: { type: 'array', items: { type: 'string' } } }, required: ['on', 'off'], additionalProperties: false };
@@ -1037,7 +1037,7 @@ function looseChat(raw) {
  * 반환 { mood, text, plan: { rest?, perDay?, review?, today? } | null, remember: 글자 } 또는 null(실패, aiCoachError()로 까닭)
  */
 // Groq에 보낼 지시문 고르기 (무료 한도): 설정·화면을 바꾸거나 열거나 지금 무얼 시작하자는 말인 듯할 때
-export const NEEDS_CTRL = /설정|날아|진도|안 ?쳐|넣어|추가해|저장해|칠해|지워|켜|꺼|끄|크게|작게|키워|줄여|테마|네온|오리지널|밝게|밝기|어둡|다크|글자|글꼴|폰트|소리|효과음|진동|발음|억양|속도|범위|DAY|데이|방식|4지|사지|객관식|주관식|직접 ?입력|키보드|해석|채점|엄격|느슨|선지|보기|배치|반응|다시 나|복습 ?주기|미리 ?보기|홈에|화면|열어|보여 ?줘|시작|풀래|풀자|추가 ?(학습|복습)|단어장|오답|형광펜|일정표|계정|동기화|사용법|둘러|신고|초기화|백업/i;
+export const NEEDS_CTRL = /설정|사진|올리|올릴|노트|날아|진도|안 ?쳐|넣어|추가해|저장해|칠해|지워|켜|꺼|끄|크게|작게|키워|줄여|테마|네온|오리지널|밝게|밝기|어둡|다크|글자|글꼴|폰트|소리|효과음|진동|발음|억양|속도|범위|DAY|데이|방식|4지|사지|객관식|주관식|직접 ?입력|키보드|해석|채점|엄격|느슨|선지|보기|배치|반응|다시 나|복습 ?주기|미리 ?보기|홈에|화면|열어|보여 ?줘|시작|풀래|풀자|추가 ?(학습|복습)|단어장|오답|형광펜|일정표|계정|동기화|사용법|둘러|신고|초기화|백업/i;
 // 일정 얘기인 듯할 때 (설정 얘기와 같이 나오면 일정 설명도 넣음)
 export const NEEDS_PLAN = /일정|계획|시험|총정리|감 ?유지|목표|쉬|쉴|휴식|가볍|라이트|몰아|조금만|개씩|하루에|오늘은|내일|모레|어제|그제|[월화수목금토일]요일|주말|다음 ?주|이번 ?주|바빠|바쁘|여행|아파|학원|못 ?해|못 ?할|짜 ?줘|주 ?단어장|간격|분량|몇 ?개|며칠|언제|끝나|D-?\d/i;
 export const NEEDS_DATA = /진도|기록|정답|설정|일정|계획|선택지|복습|DAY|데이|언제|며칠|몇|형광|어제|오늘|이번 ?주|틀린|틀렸|배운|배웠|외운|외웠|남은|남았|밀린|밀렸|얼마|많이|모드|방식|동기화|버전|주기|암기 완료|다시 볼/i;
@@ -1149,7 +1149,7 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
   return {
     mood: MOODS.includes(out.mood) ? out.mood : 'normal', text,
     plan: plan && Object.keys(plan).length ? plan : null, options: legacy ? [] : options, ...(apply && !legacy ? { apply: true } : {}), quiz,
-    ...(set.length ? { set } : {}), ...(setNow ? { setNow: true } : {}), ...(go ? { go } : {}), ...(mark ? { mark } : {}), ...(add.length ? { add } : {}),
+    ...(set.length ? { set } : {}), ...(setNow ? { setNow: true } : {}), ...(go ? { go } : {}), ...(go && saysGo(message) ? { goNow: true } : {}), ...(mark ? { mark } : {}), ...(add.length ? { add } : {}),
     // 카드를 낸 그때의 요청("추가 학습 30개를 원함", "글자를 크게 원함")은 기억이 아님 (무료 모델이 자주 적음)
     remember: (has || set.length || go || quiz || book) && /원함|원해|원한다|바꾸|바꿔|바꿨|하고 싶|켜|꺼|크게|작게/.test(clean(out.remember)) ? '' : clean(out.remember).slice(0, 120),
   };
@@ -1237,6 +1237,12 @@ export function saysDo(msg) {
   const t = String(msg || '').trim();
   if (/\?|어떻게|어떡|할까|될까|좋을까|좋아\?|괜찮을까|뭐가|줄래|줄 수|수 있어/.test(t)) return false;
   return /(해|쳐|넣어|바꿔|지워|켜|꺼|칠해|빼|돌려|줄여|키워|올려|내려|열어|보여)\s*줘|해줘|(으로|로)\s*(해|바꿔|돼|바꾸고|하고|할래)|(으로|로)$|바꿔$|켜$|꺼$|바꾸고\s|(하|바꾸|켜|끄|넣|칠하)자$|할래$/.test(t);
+}
+// 지금 바로 하자는 말인지 ("시작하자", "오늘 거 풀자", "DAY 12 할래", "오답 단어장 열어 줘"). 묻는 말은 아님 → 버튼 없이 바로 그 화면으로
+export function saysGo(msg) {
+  const t = String(msg || '').trim();
+  if (/\?|어떻게|어떡|할까|될까|좋을까|뭐 ?부터|뭐 ?할|줄래|줄 수|수 있어|나중에|이따/.test(t)) return false;
+  return /시작(하자|해|할게|할래|하기)|(풀|하|가|열|보)자$|풀(래|게)$|할래$|ㄱㄱ|고고|(열어|보여|가)\s*줘|열어줘|보여줘/.test(t);
 }
 // 형광펜: 칠할·지울 영단어 (영어 글자가 있는 것만, 겹치면 한 번, 30개까지). 둘 다 비면 null
 const wordList = a => [...new Set((Array.isArray(a) ? a : []).map(x => clean(x).replace(/\s+/g, ' ').slice(0, 40)).filter(x => /[A-Za-z]/.test(x)))].slice(0, 30);

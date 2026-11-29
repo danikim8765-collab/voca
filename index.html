@@ -469,6 +469,8 @@
     <div id="my-step-input">
       <!-- AI로 바로 정리: 설정 > AI의 키로 (사진은 Claude·Gemini). app.js runMyAi -->
       <div class="card my-ai">
+        <!-- 사진은 Claude·Gemini 키일 때만 보임 (Groq는 사진을 못 읽음). 키가 없으면 AI 칸 전체를 숨기고 아래 Claude 채팅 방법을 펼침 (app.js renderMyAiMode) -->
+        <div id="my-photo-part">
         <div class="label">사진으로 올리기</div>
         <p class="muted">지문을 찍으면 <b>형광펜</b>(색 상관없이)이나 <b>초록 네모·동그라미</b>를 친 단어만 뽑아요. 문제 풀며 친 밑줄·동그라미·체크는 빼요. 손글씨 노트를 찍으면 적힌 단어를 다 넣어요.</p>
         <details class="my-note-guide">
@@ -491,10 +493,14 @@ give up — she refused to give up her dream</pre>
         <input type="file" id="my-cam" accept="image/*" capture="environment" hidden>
         <input type="file" id="my-pics" accept="image/*" multiple hidden>
         <div class="my-shots" id="my-shots" hidden></div>
+        </div>
+        <p class="muted my-photo-off" id="my-photo-off" hidden></p>
+        <div id="my-typed-part">
         <div class="label mt">단어만 쳐서 올리기</div>
         <textarea id="my-typed" class="type-input my-text" rows="4" placeholder="한 줄에 하나씩 · 지문 문장을 붙이면 그 뜻으로&#10;mitigate&#10;concede | He conceded that he was wrong." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
         <button class="btn primary stretch my-ai-row" id="btn-my-ai">AI로 정리하기</button>
         <p class="muted my-ai-status" id="my-ai-status" hidden></p>
+        </div>
       </div>
       <details class="card my-alt">
         <summary>Claude 채팅에서 받은 글 붙여넣기</summary>
