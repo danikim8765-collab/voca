@@ -7181,7 +7181,6 @@ function renderLook() {
   // 네온은 늘 어두워서 밝기는 오리지널에서만
   const themeRow = $('#seg-theme').closest('.set-row, .opt-row');
   if (themeRow) themeRow.hidden = neon;
-  $('#skin-note').hidden = !neon;
   setSeg('#seg-theme', lk.theme); setSeg('#seg-size', lk.size); setSeg('#seg-font', lk.font); setSeg('#seg-react', lk.react); setSeg('#seg-kb', lk.kb);
   $('#opt-look-share').checked = lk.share;
   $('#opt-fx-sound').checked = lk.sound; $('#opt-fx-buzz').checked = lk.buzz; $('#opt-kb-sound').checked = lk.kbSound;
