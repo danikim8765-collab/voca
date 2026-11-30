@@ -732,6 +732,25 @@ test('4지선다 보기: 예문에서 쓰인 품사와 같은 단어부터 (문�
   assert.equal(pickDistractors(bare[0], bare, 3).length, 3);
 });
 
+test('4지선다 보기: 부사(실제로·마찬가지로·동시에)는 부사 보기부터 — 명사로 잘못 봐서 indeed에 명사 보기가 나오던 것 (신고 시트 16행)', async () => {
+  const { koPos } = await import('../js/core.js');
+  for (const s of ['실제로, 사실은', '정말, 참으로', '마찬가지로', '만장일치로', '변함없이, 언제나', '동시에', '즉시, 바로', '아마, 짐작건대', '잘못하여, 실수로', '진심으로'])
+    assert.equal(koPos(s), 'r', s);
+  for (const s of ['(심신의) 피로, 피곤', '우회로', '궤도', '정면, 전면']) assert.equal(koPos(s), 'n', s);
+  assert.equal(koPos('~을 통하여'), 'p'); // 전치사는 부사와 따로
+  const mk = (word, meaning, ex1ko = '') => ({ id: `41|${word}`, day: 41, word, blank: word, meaning, ex1ko });
+  const pool = [
+    mk('indeed', '1. 실제로, 사실은 2. 정말, 참으로', '실제로, 패러다임의 한 가지 역할은 과학자들이 성공적으로 작업할 수 있게 해 주는 것이다.'),
+    mk('likewise', '마찬가지로'), mk('invariably', '변함없이, 언제나'), mk('presumably', '아마, 짐작건대'),
+    mk('facade', '(건물의) 정면, 전면'), mk('shield', '1. 방패 2. 보호물 / 보호하다, 가리다'), mk('patent', '특허'), mk('orbit', '궤도'), mk('via', '~을 통하여'),
+  ];
+  const adv = new Set(['likewise', 'invariably', 'presumably']);
+  for (let i = 0; i < 30; i++) {
+    const picked = pickDistractors(pool[0], pool, 3);
+    assert.ok(picked.every(w => adv.has(w.word)), `indeed: ${picked.map(w => w.word)}`);
+  }
+});
+
 test('단어 코치 일정: 남은 날을 배우는 날과 훑는 날로 알맞게 나눔', async () => {
   const { coachPlan, addDays, daysBetween } = await import('../js/core.js');
   const today = '2026-11-11';
