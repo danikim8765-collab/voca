@@ -137,6 +137,7 @@ const ui = Object.assign({
   simpleHome: true, // 홈 간단히 보기: 학습 범위·문제 방식을 '학습 계획' 화면으로. 끄면 예전처럼 홈에
   choiceLayout: DESK ? 'list' : 'grid', // 4지선다 선지 배치: grid(2×2) · list(한 줄씩)
   lean: 'mid', // 폰 4지선다 선지 쏠림: left(왼쪽 칸 넓게) · mid · right(오른쪽 칸 넓게). 한 손으로 누를 때
+  weekStart: 'mon', // 내 일정표 달력의 한 주 시작: mon(월화수목금토일) · sun(일월화수목금토)
 }, load(UI_KEY, {}));
 // 학습 범위·문제 방식 카드를 홈 또는 학습 계획 화면으로 옮김 (같은 요소라 기능은 그대로)
 function applyHomeLayout() {
@@ -2406,6 +2407,7 @@ const CTRL = [
   { k: 'rate', name: '말하기 속도', kind: 'num', min: 0.6, max: 1.2, step: 0.1, get: () => String(settings.rate), set: v => { const r = $('#rate'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); } },
   swCtl('simpleHome', '#opt-simplehome', '홈 간단히 보기', () => ui.simpleHome, { note: '켜면 범위·문제 방식은 학습 계획 화면으로' }),
   segCtl('days', '#seg-days', '홈 DAY별 진도 보기', () => LOOK.get().days),
+  segCtl('weekStart', '#seg-week', '내 일정표 첫 요일', () => ui.weekStart),
   ...LOOK.HIDE.map(homePart),
 ];
 const CTRL_BY = Object.fromEntries(CTRL.map(c => [c.k, c]));
@@ -3415,9 +3417,11 @@ function renderSched() {
   const ex1 = el('span', 'sl-item p-exam');
   ex1.append(el('i', 'sl-dot'), el('b', null, '시험'), el('span', null, md(ex)));
   leg.appendChild(ex1);
+  // 한 주를 일요일부터 또는 월요일부터 (설정 > 화면 · 소리 '일정표 첫 요일', ui.weekStart · 이 기기만)
+  const sun = ui.weekStart === 'sun';
   const grid = el('div', 'sched-grid');
-  for (const w of '월화수목금토일') grid.appendChild(el('span', 'sd-wd', w));
-  for (let i = 0; i < (weekdayIdx(today) + 6) % 7; i++) grid.appendChild(el('span', 'sd-blank'));
+  for (const w of sun ? '일월화수목금토' : '월화수목금토일') grid.appendChild(el('span', 'sd-wd', w));
+  for (let i = 0; i < (sun ? weekdayIdx(today) : (weekdayIdx(today) + 6) % 7); i++) grid.appendChild(el('span', 'sd-blank'));
   const L = loadsNow(), max = Math.max(1, ...days.map(x => x.problems));
   for (const x of days) {
     const v = L[x.day], pin = v != null && typeof v === 'object';
@@ -3459,7 +3463,7 @@ function drawCoachPlain() {
   const say = coachSay();
   $('#cc-char').innerHTML = coachSvg(say.mood);
   $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 코치`;
-  $('#cc-sub').textContent = '오늘 할 일을 같이 챙겨요';
+  $('#cc-sub').textContent = '';
   $('#cc-menu').hidden = true;
   $('#cc-mem').hidden = true;
   $('#cc-ask').hidden = true;
@@ -6207,7 +6211,6 @@ function wordItem(w, view = bookView(), onMark, { book = '', date = '', dates = 
   head.append(main, stEl, markBtn(w.id, onMark), speakBtn(w.word));
   item.appendChild(head);
   item.addEventListener('click', () => {
-    if (!ui.bookOpened) { ui.bookOpened = true; save(UI_KEY, ui); const tip = $('#list-tip'); if (tip) tip.hidden = true; }
     if (item.classList.toggle('open')) {
       const det = el('div', 'detail');
       [[w.ex1, w.ex1ko], [w.ex2, w.ex2ko]].forEach(([en, ko], i) => {
@@ -6605,7 +6608,6 @@ function renderList(scrollToSel) {
   $('#book-search').placeholder = `단어·뜻 검색 (${myb ? '이 단어장의 모든 날짜' : '전체 DAY'}에서)`;
   renderBookDays(scrollToSel);
   setSeg('#seg-filter', listFilter);
-  $('#list-tip').hidden = !!ui.bookOpened; // '누르면 펼쳐져요' 안내는 한 번 펼쳐 보면 그만
   const run = ++listRun; // 다시 그리기 시작하면 앞에서 이어 그리던 건 그만
   const box = $('#word-list');
   box.innerHTML = '';
@@ -7177,7 +7179,6 @@ function renderLook() {
   // 네온은 늘 어두워서 밝기는 오리지널에서만
   const themeRow = $('#seg-theme').closest('.set-row, .opt-row');
   if (themeRow) themeRow.hidden = neon;
-  $('#skin-note').hidden = !neon;
   setSeg('#seg-theme', lk.theme); setSeg('#seg-size', lk.size); setSeg('#seg-font', lk.font); setSeg('#seg-react', lk.react); setSeg('#seg-kb', lk.kb);
   $('#opt-look-share').checked = lk.share;
   $('#opt-fx-sound').checked = lk.sound; $('#opt-fx-buzz').checked = lk.buzz; $('#opt-kb-sound').checked = lk.kbSound;
@@ -7223,6 +7224,7 @@ function renderSettings() {
   $('#opt-simplehome').checked = ui.simpleHome;
   setSeg('#seg-base', settings.baseAccept);
   setSeg('#seg-layout', ui.choiceLayout);
+  setSeg('#seg-week', ui.weekStart);
   setSeg('#seg-strict', settings.strict);
   $('#strict-desc').textContent = STRICT_DESC[settings.strict] || '';
   renderAgain();
@@ -7672,7 +7674,7 @@ function renderMySettings() {
   const grad = myWords.filter(w => stats[w.id] && stats[w.id].g).length, wait = myQueue().length, notes = myWords.filter(w => w.note && !stats[w.id]).length;
   $('#my-info').textContent = live || hits
     ? [`내 단어 ${live}개`, hits ? `독해에서 막힌 단어책 단어 ${hits}개` : '', wait ? `배울 차례를 기다리는 ${wait}개` : '', notes ? `노트에만 ${notes}개` : '', grad ? `졸업 ${grad}개` : ''].filter(Boolean).join(' · ')
-    : '단어장 + 에서 올린 단어를 하루에 몇 개씩 배울지';
+    : '';
 }
 function setMyCfg(patch) {
   saveMy({ ...myStore, cfg: { ...cfg(), ...patch, at: Date.now() } });
@@ -7765,6 +7767,7 @@ function bind() {
   onSeg('#seg-kind', v => { settings.kind = v; saveSettings(); });
   $('#opt-review-mix').addEventListener('change', e => { settings.reviewMix = e.target.checked; settings.prefsAt = Date.now(); saveSettings(); sync.soon(); }); // 기기끼리도 맞춤
   onSeg('#seg-layout', v => { ui.choiceLayout = v; save(UI_KEY, ui); });
+  onSeg('#seg-week', v => { ui.weekStart = v; save(UI_KEY, ui); renderSched(); });
   // 설정 탭: 누른 탭의 카드만 보임. 앱을 켜 둔 동안은 마지막 탭을 기억
   let setTab = 'quiz';
   const showSetTab = t => {
