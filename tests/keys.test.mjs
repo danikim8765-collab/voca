@@ -90,3 +90,9 @@ test('단축키: e.code가 빈 조합 키는 e.key와 왼쪽·오른쪽 위치�
   assert.equal(m.hint, 'ShiftLeft'); // 양쪽 Shift였던 힌트는 왼쪽만
   assert.equal(actionFor(m, 'ShiftRight'), 'next');
 });
+
+test('단축키: ←는 처음부터 앞 문제 다시 보기, 예전에 저장한 단축키에도 붙음', () => {
+  assert.equal(actionFor(KEY_DEFAULT, 'ArrowLeft'), 'back');
+  assert.equal(cleanKeys({ hint: 'Shift', mark: 'Space' }).back, 'ArrowLeft'); // 'back'이 없던 예전 저장값
+  assert.equal(cleanKeys({ hint: 'ArrowLeft' }).back, ''); // 다른 동작이 ←를 쓰고 있으면 비움
+});

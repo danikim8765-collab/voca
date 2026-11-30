@@ -4432,10 +4432,13 @@ function synCard(sq, w, answered) {
   return card;
 }
 
+let synKept = null; // 지금 자리의 유반의어 문제 (앞 문제를 보고 돌아와도 같은 문제·보기로)
 function renderSynQuestion(w) {
   // 보기는 가까운 DAY 단어에서 (시험지처럼 아는 단어들로), 모자라면 전체에서
   const near = words.filter(x => Math.abs(x.day - w.day) <= 2);
-  const sq = makeSynQuestion(w, near, { byExample: !WORD }) || makeSynQuestion(w, words, { byExample: !WORD });
+  const kept = synKept && synKept.s === session && synKept.pos === session.pos && synKept.w === w ? synKept.sq : null;
+  const sq = kept || makeSynQuestion(w, near, { byExample: !WORD }) || makeSynQuestion(w, words, { byExample: !WORD });
+  synKept = sq ? { s: session, pos: session.pos, w, sq } : null;
   if (!sq) { // 낼 수 없는 단어는 건너뜀
     session.queue.splice(session.pos, 1);
     session.total = Math.max(0, session.total - 1);
@@ -4557,9 +4560,9 @@ function synAnswer(correct, given, kind) {
 
 function showSynFeedback(correct, given, kind, label) {
   const { w, syn: sq } = q;
-  Object.assign(q, { fbGiven: given, fbLabel: label, fbCorrect: correct }); // 버그 신고·'AI에게 묻기'에 붙임
+  Object.assign(q, { fbGiven: given, fbLabel: label, fbCorrect: correct, fbKind: kind }); // 버그 신고·'AI에게 묻기'에 붙임
   const state = correct ? 'ok' : kind === 'hint' ? 'hint' : 'bad';
-  answerFx(state);
+  if (!quietFb) answerFx(state);
   const head = $('#fb-head');
   head.hidden = false;
   head.className = 'tag fb-head ' + state + (correct && q.fire ? ' fire' : '');
@@ -4620,6 +4623,7 @@ function showQKind(m) {
 const mixOrder = ids => (settings.reviewMix ? choicesFirst(ids, id => questionKind(settings.kind, stats[id], { mix: true, final: finalFor(id) })) : ids);
 
 function renderQuestion() {
+  if (backFrom) endBack();
   const key = session.queue[session.pos];
   const { id, m } = itemOf(key);
   const w = byId.get(id);
@@ -5546,12 +5550,13 @@ function giveUp() {
   answer(false, null, 'idk');
 }
 
+let quietFb = false; // 앞 문제 다시 보기로 정답 시트를 다시 그리는 중 (소리·자동 발음 없이)
 function showFeedback(correct, given, kind, label) {
   const w = q.w;
-  Object.assign(q, { fbGiven: given, fbLabel: label }); // 버그 신고에 붙임
+  Object.assign(q, { fbGiven: given, fbLabel: label, fbKind: kind }); // 버그 신고에 붙임 (fbKind는 앞 문제 다시 보기에)
   const state = correct ? 'ok' : kind === 'partial' ? 'hint' : kind === 'idk' ? 'bad' : kind || 'bad';
-  answerFx(state);
-  if (settings.autoSpeak) speak(w.word); // 시트를 다 그리기 전에 먼저 (그리는 동안 기다리지 않게)
+  if (!quietFb) answerFx(state);
+  if (settings.autoSpeak && !quietFb) speak(w.word); // 시트를 다 그리기 전에 먼저 (그리는 동안 기다리지 않게)
   // 카드 위 상태 표시
   const head = $('#fb-head');
   head.hidden = false;
@@ -6034,8 +6039,87 @@ function quitQuiz() {
 
 function next() {
   if (!session) return;
+  if (backFrom && backFrom.s === session) { backToNow(); return; }
+  if (q && q.answered) prevQ = { s: session, q: keepView(q) };
   if (session.pos >= session.queue.length) finishSession();
   else renderQuestion();
+}
+
+// ---------- 앞 문제 다시 보기 (← 키, 설정 > 단축키) ----------
+// 습관처럼 Enter를 눌러 넘어갔을 때 바로 앞 문제의 정답 시트를 다시 봄 (2026-11-30 사용자 요청).
+// 한 문제 앞까지만, 보기만: 다시 풀거나 채점·기록이 바뀌지 않음. Enter·→·계속하기를 누르면 보던 문제로 돌아감
+let prevQ = null; // { s: 학습, q: 바로 앞에 푼 문제 }
+let backFrom = null; // 앞 문제를 보는 중이면 { s: 학습, q: 돌아갈 문제 }
+// 답한 문제의 선지 모습(누른 보기·정답 표시, 폰 2×2)을 그대로 남김. 예문·정답 시트는 q로 다시 그림
+function keepView(x) {
+  const actions = $('#q-actions');
+  x.view = { kids: [...actions.childNodes], cls: actions.className, data: { ...actions.dataset }, phone: $('#quiz').classList.contains('phone-choices') };
+  return x;
+}
+function goBack() {
+  if (!session || current !== 'quiz' || !q || (backFrom && backFrom.s === session)) return false;
+  if (!prevQ || prevQ.s !== session || prevQ.q === q) return false;
+  // 푸는 중이던 문제는 돌아올 때 새로 그리므로, 힌트를 봤거나 답을 쓰던 중이면 안 감 (쓴 것·힌트가 없어지지 않게)
+  if (!q.answered && (q.usedHint || q.letterHint || (q.typing && q.typing.get && q.typing.get()))) { toast('푸는 중엔 앞 문제로 못 가요'); return true; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  const cur = q.answered ? keepView(q) : q;
+  backFrom = { s: session, q: cur };
+  drawAnswered(prevQ.q);
+  $('#quiz').classList.add('looking-back');
+  $('#q-back').hidden = false;
+  $('#btn-next').textContent = '지금 문제로';
+  window.scrollTo(0, 0);
+  return true;
+}
+function endBack() {
+  backFrom = null;
+  $('#quiz').classList.remove('looking-back');
+  $('#q-back').hidden = true;
+  $('#btn-next').textContent = '계속하기';
+}
+function backToNow() {
+  const cur = backFrom && backFrom.q;
+  endBack();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  // 답하기 전이던 문제는 처음 모습으로 (4지선다 보기는 session.opts, 유반의어 문제는 synKept로 같게)
+  if (cur && cur.answered) drawAnswered(cur); else renderQuestion();
+  window.scrollTo(0, 0);
+}
+// 답한 문제를 답한 직후 모습으로 다시 그림 (소리·진동·자동 발음 없이)
+function drawAnswered(x) {
+  q = x;
+  kb = null;
+  const w = x.w, actions = $('#q-actions'), quiz = $('#quiz');
+  unpinChoices();
+  hideCoach();
+  quiz.classList.remove('kb-mode', 'phone-choices');
+  quizProgress();
+  $('#q-day').textContent = dayTag(w);
+  $('#q-again').hidden = true;
+  const mEl = $('#q-meaning');
+  mEl.hidden = true;
+  if (x.syn) {
+    const kt = $('#q-kind');
+    kt.hidden = false;
+    kt.className = `tag kind-tag ${x.syn.kind}`;
+    kt.textContent = SYN_LABEL[x.syn.kind];
+  } else {
+    showQKind(x.m);
+    // 예문 문제에서 뜻을 늘 보이게 했으면 그대로 (renderQuestion과 같게)
+    const noBlank = !(x.b1 && x.b1.ok) && !(x.b2 && x.b2.ok);
+    if (!qWord() && (settings.showMeaning || noBlank)) { mEl.textContent = meaningText(w); mEl.hidden = !mEl.textContent; }
+  }
+  const v = x.view || { kids: [], cls: 'quiz-actions', data: {}, phone: false };
+  actions.replaceChildren(...v.kids);
+  actions.className = v.cls;
+  for (const k of Object.keys(actions.dataset)) delete actions.dataset[k];
+  Object.assign(actions.dataset, v.data);
+  if (v.phone) quiz.classList.add('phone-choices');
+  quietFb = true;
+  try {
+    if (x.syn) showSynFeedback(x.fbCorrect, x.fbGiven, x.fbKind, x.fbLabel);
+    else showFeedback(x.fbCorrect, x.fbGiven, x.fbKind, x.fbLabel);
+  } finally { quietFb = false; }
 }
 
 // 학습을 끝내면 AI 코치가 결과를 보고 한마디 (틀린 단어가 있으면 하나 골라 외우는 요령). AI가 꺼져 있으면 안 보임
@@ -8110,6 +8194,8 @@ function bind() {
     if (current !== 'quiz' || keyCapture) return;
     const fb = !$('#feedback').hidden;
     if (fb && e.key === 'Enter') { e.preventDefault(); next(); return; }
+    // 앞 문제를 보는 중엔 →로도 돌아감
+    if (backFrom && e.key === 'ArrowRight' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); backToNow(); return; }
     // 4지선다: 숫자는 보기를 고르기만 하고 Enter로 채점 (마우스로 누르면 바로 채점)
     if (e.key === 'Enter' && !(q && q.answered) && !e.isComposing) {
       const p = $('#q-actions').querySelector('.choice.picked:not(:disabled)');
@@ -8122,7 +8208,8 @@ function bind() {
       // 답하는 중엔 글자 키가 입력으로 먼저 감 (앱 키보드·글 칸)
       const answering = q && !q.answered && !fb;
       const editable = e.target && e.target.matches && e.target.matches('input, textarea, [contenteditable="true"]');
-      const blocked = answering && ((typing && kbTypes(code)) || (editable && isTypingKey(code)));
+      // 글 칸의 화살표는 글자 사이를 옮기는 데 씀 (← 앞 문제 다시 보기가 먹지 않게)
+      const blocked = answering && ((typing && kbTypes(code)) || (editable && (isTypingKey(code) || /^Arrow/.test(code))));
       const a = blocked ? null : actionFor(keymap, code);
       if (a && quizKey(a)) { e.preventDefault(); return; }
     }
@@ -8155,6 +8242,7 @@ function quizKey(a) {
   const fb = !$('#feedback').hidden;
   const open = !!(q && !q.answered && !fb);
   if (a === 'quit') { quitQuiz(); return true; }
+  if (a === 'back') return goBack();
   if (a === 'next') { if (!fb) return false; next(); return true; }
   if (a === 'speak') { if (!fb) return false; $('#fb-speak').click(); return true; }
   if (a === 'mark') {
