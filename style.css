@@ -2187,6 +2187,9 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .sched-card { max-width: 560px; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px 14px; text-align: left; display: flex; flex-direction: column; gap: 10px; }
 .sched-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sched-head .icon-btn { margin: -6px -6px -6px 0; }
+.sched-head .dlg-title { margin-right: auto; }
+.sched-wk { margin: 0; padding: 3px; gap: 2px; flex: none; }
+.sched-wk button { flex: none; padding: 4px 8px; font-size: 12px; }
 .sched-line { margin: -4px 0 0; font-size: 13px; color: var(--muted); }
 .sched-warn { color: var(--bad); font-weight: 700; }
 .sched-body { display: flex; flex-direction: column; gap: 10px; }

@@ -137,6 +137,7 @@ const ui = Object.assign({
   simpleHome: true, // 홈 간단히 보기: 학습 범위·문제 방식을 '학습 계획' 화면으로. 끄면 예전처럼 홈에
   choiceLayout: DESK ? 'list' : 'grid', // 4지선다 선지 배치: grid(2×2) · list(한 줄씩)
   lean: 'mid', // 폰 4지선다 선지 쏠림: left(왼쪽 칸 넓게) · mid · right(오른쪽 칸 넓게). 한 손으로 누를 때
+  weekStart: 'mon', // 내 일정표 달력의 한 주 시작: mon(월화수목금토일) · sun(일월화수목금토)
 }, load(UI_KEY, {}));
 // 학습 범위·문제 방식 카드를 홈 또는 학습 계획 화면으로 옮김 (같은 요소라 기능은 그대로)
 function applyHomeLayout() {
@@ -3415,9 +3416,16 @@ function renderSched() {
   const ex1 = el('span', 'sl-item p-exam');
   ex1.append(el('i', 'sl-dot'), el('b', null, '시험'), el('span', null, md(ex)));
   leg.appendChild(ex1);
+  // 한 주를 일요일부터 또는 월요일부터 (위 단추로 고름, ui.weekStart · 이 기기만)
+  const sun = ui.weekStart === 'sun';
+  for (const b of $('#sched-wk').children) {
+    b.classList.toggle('on', (b.dataset.wk === 'sun') === sun);
+    b.setAttribute('aria-pressed', String((b.dataset.wk === 'sun') === sun));
+    b.onclick = () => { ui.weekStart = b.dataset.wk; save(UI_KEY, ui); renderSched(); };
+  }
   const grid = el('div', 'sched-grid');
-  for (const w of '월화수목금토일') grid.appendChild(el('span', 'sd-wd', w));
-  for (let i = 0; i < (weekdayIdx(today) + 6) % 7; i++) grid.appendChild(el('span', 'sd-blank'));
+  for (const w of sun ? '일월화수목금토' : '월화수목금토일') grid.appendChild(el('span', 'sd-wd', w));
+  for (let i = 0; i < (sun ? weekdayIdx(today) : (weekdayIdx(today) + 6) % 7); i++) grid.appendChild(el('span', 'sd-blank'));
   const L = loadsNow(), max = Math.max(1, ...days.map(x => x.problems));
   for (const x of days) {
     const v = L[x.day], pin = v != null && typeof v === 'object';
