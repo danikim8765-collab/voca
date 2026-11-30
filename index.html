@@ -685,6 +685,8 @@ give up — she refused to give up her dream</pre>
       <div class="opt-row"><span>정답 반응</span>
         <div class="seg" id="seg-react"><button data-v="calm">차분하게</button><button data-v="mid">보통</button><button data-v="fun">신나게</button></div></div>
       <div class="react-demo" aria-hidden="true"><span class="tag fb-head ok" id="react-demo">정답! · 내일 복습</span></div>
+      <div class="opt-row"><span>일정표 첫 요일</span>
+        <div class="seg" id="seg-week"><button data-v="sun">일요일</button><button data-v="mon">월요일</button></div></div>
     </div>
     <div class="card" id="set-voice" data-tab="look">
       <div class="label">소리</div>
@@ -884,7 +886,7 @@ give up — she refused to give up her dream</pre>
   <!-- 내 일정표: 시험까지 날마다 할 양(새 단어 · 총정리 · 시험 주간). 날을 눌러 공부량·개수를 바로 바꿈 (app.js openSched · renderSched) -->
   <div class="dialog" id="sched" role="dialog" aria-modal="true" aria-labelledby="sched-title" hidden>
     <div class="dialog-card sched-card">
-      <div class="sched-head"><b class="dlg-title" id="sched-title">내 일정표</b><div class="seg sched-wk" id="sched-wk" role="group" aria-label="한 주 시작 요일"><button type="button" data-wk="sun">일요일부터</button><button type="button" data-wk="mon">월요일부터</button></div><button class="icon-btn" id="sched-close" type="button" aria-label="닫기" data-icon="close"></button></div>
+      <div class="sched-head"><b class="dlg-title" id="sched-title">내 일정표</b><button class="icon-btn" id="sched-close" type="button" aria-label="닫기" data-icon="close"></button></div>
       <p class="sched-line" id="sched-line"></p>
       <div class="sched-body" id="sched-body"></div>
     </div>

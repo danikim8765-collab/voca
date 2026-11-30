@@ -2407,6 +2407,7 @@ const CTRL = [
   { k: 'rate', name: '말하기 속도', kind: 'num', min: 0.6, max: 1.2, step: 0.1, get: () => String(settings.rate), set: v => { const r = $('#rate'); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); } },
   swCtl('simpleHome', '#opt-simplehome', '홈 간단히 보기', () => ui.simpleHome, { note: '켜면 범위·문제 방식은 학습 계획 화면으로' }),
   segCtl('days', '#seg-days', '홈 DAY별 진도 보기', () => LOOK.get().days),
+  segCtl('weekStart', '#seg-week', '내 일정표 첫 요일', () => ui.weekStart),
   ...LOOK.HIDE.map(homePart),
 ];
 const CTRL_BY = Object.fromEntries(CTRL.map(c => [c.k, c]));
@@ -3416,13 +3417,8 @@ function renderSched() {
   const ex1 = el('span', 'sl-item p-exam');
   ex1.append(el('i', 'sl-dot'), el('b', null, '시험'), el('span', null, md(ex)));
   leg.appendChild(ex1);
-  // 한 주를 일요일부터 또는 월요일부터 (위 단추로 고름, ui.weekStart · 이 기기만)
+  // 한 주를 일요일부터 또는 월요일부터 (설정 > 화면 · 소리 '일정표 첫 요일', ui.weekStart · 이 기기만)
   const sun = ui.weekStart === 'sun';
-  for (const b of $('#sched-wk').children) {
-    b.classList.toggle('on', (b.dataset.wk === 'sun') === sun);
-    b.setAttribute('aria-pressed', String((b.dataset.wk === 'sun') === sun));
-    b.onclick = () => { ui.weekStart = b.dataset.wk; save(UI_KEY, ui); renderSched(); };
-  }
   const grid = el('div', 'sched-grid');
   for (const w of sun ? '일월화수목금토' : '월화수목금토일') grid.appendChild(el('span', 'sd-wd', w));
   for (let i = 0; i < (sun ? weekdayIdx(today) : (weekdayIdx(today) + 6) % 7); i++) grid.appendChild(el('span', 'sd-blank'));
@@ -7231,6 +7227,7 @@ function renderSettings() {
   $('#opt-simplehome').checked = ui.simpleHome;
   setSeg('#seg-base', settings.baseAccept);
   setSeg('#seg-layout', ui.choiceLayout);
+  setSeg('#seg-week', ui.weekStart);
   setSeg('#seg-strict', settings.strict);
   $('#strict-desc').textContent = STRICT_DESC[settings.strict] || '';
   renderAgain();
@@ -7773,6 +7770,7 @@ function bind() {
   onSeg('#seg-kind', v => { settings.kind = v; saveSettings(); });
   $('#opt-review-mix').addEventListener('change', e => { settings.reviewMix = e.target.checked; settings.prefsAt = Date.now(); saveSettings(); sync.soon(); }); // 기기끼리도 맞춤
   onSeg('#seg-layout', v => { ui.choiceLayout = v; save(UI_KEY, ui); });
+  onSeg('#seg-week', v => { ui.weekStart = v; save(UI_KEY, ui); renderSched(); });
   // 설정 탭: 누른 탭의 카드만 보임. 앱을 켜 둔 동안은 마지막 탭을 기억
   let setTab = 'quiz';
   const showSetTab = t => {
