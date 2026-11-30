@@ -274,6 +274,10 @@ button { cursor: pointer; }
 .choice:disabled { opacity: 1; }
 .choice.picked:not(:disabled) { background: var(--primary-soft); color: var(--primary); } /* 컴퓨터 키보드로 숫자를 눌러 고른 보기 (Enter로 채점) */
 .choice.gone { opacity: .32; text-decoration: line-through; } /* 힌트로 지운 보기 */
+/* 보기 키를 꾹 누르는 동안 바탕이 왼쪽부터 차오름. 다 차면 채점 (js/app.js startHold) */
+.choice.holding { position: relative; overflow: hidden; }
+.choice.holding::after { content: ''; position: absolute; inset: 0; background: var(--primary); opacity: .18; transform-origin: left center; animation: hold-fill var(--hold, .45s) linear forwards; pointer-events: none; }
+@keyframes hold-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 /* 폰·태블릿 4지선다: 선지를 2×2로 예문 바로 아래에 (app.js placeChoices) */
 .phone-choices .quiz-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; transition: grid-template-columns .2s ease; }
 .phone-choices .quiz-actions[data-lean="left"] { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }

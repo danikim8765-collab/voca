@@ -8186,6 +8186,9 @@ function bind() {
     if (a) quizKey(a);
   });
   document.addEventListener('pointerdown', () => { modAlone = null; }, true);
+  // 보기 키를 일찍 떼면 고르기만 (Enter로 채점), 창을 벗어나면 그만
+  document.addEventListener('keyup', e => { if (hold && keyOf(e) === hold.code) stopHold(); }, true);
+  window.addEventListener('blur', stopHold);
   // 맞히는 그 순간에 소리를 켜면 늦어서, 누르기 시작할 때 미리 깨워 둠
   document.addEventListener('pointerdown', warmAudio, true);
   document.addEventListener('keydown', warmAudio, true);
@@ -8211,7 +8214,9 @@ function bind() {
       // 글 칸의 화살표는 글자 사이를 옮기는 데 씀 (← 앞 문제 다시 보기가 먹지 않게)
       const blocked = answering && ((typing && kbTypes(code)) || (editable && (isTypingKey(code) || /^Arrow/.test(code))));
       const a = blocked ? null : actionFor(keymap, code);
-      if (a && quizKey(a)) { e.preventDefault(); return; }
+      // 보기 키를 꾹 누르는 동안 자동으로 반복해 오는 키는 무시 (고른 채로 채점을 기다림)
+      if (e.repeat && hold && hold.code === code) { e.preventDefault(); return; }
+      if (a && quizKey(a)) { e.preventDefault(); if (/^c[1-4]$/.test(a) && !e.repeat) startHold(code); return; }
     }
     if (typing && plain) {
       // 한글 자판 상태(e.key가 'Process'나 한글)여도 누른 자리(e.code)의 영문자로 받음
@@ -8262,6 +8267,30 @@ function quizKey(a) {
   return true;
 }
 
+// 4지선다: 보기 키를 꾹 누르고 있으면 Enter 없이 바로 채점 (한 손으로 키보드를 쓰는 사람, 2026-11-30 사용자 요청).
+// 짧게 누르면 지금처럼 고르기만. 누르는 동안 보기에 바탕이 차오르고, 다 차면 그 보기를 누른 것과 같음
+const HOLD_MS = 450;
+let hold = null; // { code, c: 보기 버튼, t: 타이머 }
+function startHold(code) {
+  stopHold();
+  const c = $('#q-actions .choice.picked:not(:disabled)');
+  if (!c) return;
+  c.style.setProperty('--hold', `${HOLD_MS}ms`);
+  c.classList.add('holding');
+  const t = setTimeout(() => {
+    const h = hold;
+    stopHold();
+    if (h && h.t === t && h.c.isConnected && !h.c.disabled && current === 'quiz' && q && !q.answered) h.c.click();
+  }, HOLD_MS);
+  hold = { code, c, t };
+}
+function stopHold() {
+  if (!hold) return;
+  clearTimeout(hold.t);
+  hold.c.classList.remove('holding');
+  hold = null;
+}
+
 function renderKeys() {
   const box = $('#key-rows');
   box.innerHTML = '';
@@ -8276,7 +8305,9 @@ function renderKeys() {
   }
   const fixed = el('div', 'key-row');
   fixed.append(el('span', null, '채점 · 계속하기'), el('span', 'key-chip fixed', 'Enter'));
-  box.appendChild(fixed);
+  const held = el('div', 'key-row');
+  held.append(el('span', null, '보기 바로 채점'), el('span', 'key-chip fixed', '보기 키 꾹'));
+  box.append(fixed, held);
   // 퀴즈 버튼에 마우스를 올리면 단축키가 보이게
   for (const [id, a, name] of [['#btn-hint', 'hint', '힌트'], ['#btn-idk', 'idk', '모르겠어요'], ['#fb-speak', 'speak', '발음 듣기'], ['#fb-mark', 'mark', '형광펜'], ['#btn-quit', 'quit', '그만하기']]) {
     $(id).title = keymap[a] ? `${name} (${keyLabel(keymap[a])})` : name;
