@@ -1328,7 +1328,8 @@ body.kb-up .chat-ask { padding-bottom: 8px; }
 .opt-row .seg { margin: 0; }
 .opt-row .seg button { padding: 7px 2px; font-size: 13px; white-space: nowrap; }
 #btn-look-reset { margin-top: 6px; }
-.react-demo { display: flex; align-items: center; gap: 8px; margin: -4px 2px 6px; font-size: 12px; }
+.react-demo { position: relative; display: flex; align-items: center; justify-content: center; min-height: 64px; margin: 0 0 12px; padding: 18px 10px 12px; border: 1px dashed var(--line); border-radius: var(--r-md); background: var(--bg); font-size: 12px; } /* 정답 반응 미리보기: 상자 안 가운데 (사용자 요청) */
+.react-demo .rd-cap { position: absolute; top: 6px; left: 10px; font-size: 10.5px; font-weight: 700; color: var(--muted); }
 
 /* 홈 DAY별 진도: 제목 옆 보기 방식 (격자 · 줄 막대 · 잔디) */
 .days-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 10px; }
