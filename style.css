@@ -2000,6 +2000,9 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-skin="neon"] .choice:active { border-color: rgba(var(--halo), .6); box-shadow: 0 0 16px rgba(var(--halo), .3); }
 :root[data-skin="neon"] .choice.correct { color: var(--ok); background: var(--ok-soft); border-color: rgba(var(--ok-glow), .7); box-shadow: 0 0 18px rgba(var(--ok-glow), .3), inset 0 0 14px rgba(var(--ok-glow), .08); text-shadow: 0 0 8px rgba(var(--ok-glow), .6); }
 :root[data-skin="neon"] .choice.wrong { color: var(--bad); background: var(--bad-soft); border-color: rgba(255, 77, 109, .7); box-shadow: 0 0 18px rgba(255, 77, 109, .28); }
+/* 키보드 숫자로 고른 보기: 네온 보기 글자·바탕이 덮어써서 안 보였음. 꾹 누를 때 도는 테두리 선도 빛나게 */
+:root[data-skin="neon"] .choice.picked:not(:disabled) { color: var(--primary); background: var(--primary-soft); border-color: rgba(var(--halo), .55); box-shadow: 0 0 14px rgba(var(--halo), .22); }
+:root[data-skin="neon"] .hold-ring { filter: drop-shadow(0 0 4px rgba(var(--halo), .9)); }
 :root[data-skin="neon"] .pin-row .q-tools .btn, :root[data-skin="neon"] .more-btn, :root[data-skin="neon"] .q-tools .btn.ghost { background: var(--fill); box-shadow: inset 0 0 0 1px var(--edge); }
 /* 정답 뒤 예문 카드: 초록 관 */
 :root[data-skin="neon"] #q-sentences.answered.ok .sent { background: linear-gradient(180deg, rgba(61, 255, 162, .06), rgba(61, 255, 162, .02)), var(--card); border-color: transparent; box-shadow: 0 0 0 1.5px var(--ok), 0 0 22px rgba(var(--ok-glow), .28), inset 0 0 24px rgba(var(--ok-glow), .06); }
