@@ -1192,6 +1192,7 @@ button.chat-who:active { opacity: .6; }
 #settings .data-more > summary { padding: 12px 0; }
 #settings .data-more #data-info { margin: 0 0 4px; font-size: 13px; }
 /* 앱 정보: 설정 맨 아래, 글자는 다 검은색 (사용자 요청 2026-11-30) */
+#settings #set-app, :root[data-skin="neon"] #settings #set-app { background: none; border: 0; box-shadow: none; padding: 6px 6px 0; } /* 흰 상자 없이 바탕 위에 바로 (사용자 요청) */
 #settings #set-app :is(.muted, .btn.ghost, .set-more > summary) { color: var(--text); }
 /* 일정 상의하기 창 */
 .talk-card { max-width: 340px; }
