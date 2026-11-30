@@ -3463,7 +3463,7 @@ function drawCoachPlain() {
   const say = coachSay();
   $('#cc-char').innerHTML = coachSvg(say.mood);
   $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 코치`;
-  $('#cc-sub').textContent = '오늘 할 일을 같이 챙겨요';
+  $('#cc-sub').textContent = '';
   $('#cc-menu').hidden = true;
   $('#cc-mem').hidden = true;
   $('#cc-ask').hidden = true;
@@ -6211,7 +6211,6 @@ function wordItem(w, view = bookView(), onMark, { book = '', date = '', dates = 
   head.append(main, stEl, markBtn(w.id, onMark), speakBtn(w.word));
   item.appendChild(head);
   item.addEventListener('click', () => {
-    if (!ui.bookOpened) { ui.bookOpened = true; save(UI_KEY, ui); const tip = $('#list-tip'); if (tip) tip.hidden = true; }
     if (item.classList.toggle('open')) {
       const det = el('div', 'detail');
       [[w.ex1, w.ex1ko], [w.ex2, w.ex2ko]].forEach(([en, ko], i) => {
@@ -6609,7 +6608,6 @@ function renderList(scrollToSel) {
   $('#book-search').placeholder = `단어·뜻 검색 (${myb ? '이 단어장의 모든 날짜' : '전체 DAY'}에서)`;
   renderBookDays(scrollToSel);
   setSeg('#seg-filter', listFilter);
-  $('#list-tip').hidden = !!ui.bookOpened; // '누르면 펼쳐져요' 안내는 한 번 펼쳐 보면 그만
   const run = ++listRun; // 다시 그리기 시작하면 앞에서 이어 그리던 건 그만
   const box = $('#word-list');
   box.innerHTML = '';
@@ -7676,7 +7674,7 @@ function renderMySettings() {
   const grad = myWords.filter(w => stats[w.id] && stats[w.id].g).length, wait = myQueue().length, notes = myWords.filter(w => w.note && !stats[w.id]).length;
   $('#my-info').textContent = live || hits
     ? [`내 단어 ${live}개`, hits ? `독해에서 막힌 단어책 단어 ${hits}개` : '', wait ? `배울 차례를 기다리는 ${wait}개` : '', notes ? `노트에만 ${notes}개` : '', grad ? `졸업 ${grad}개` : ''].filter(Boolean).join(' · ')
-    : '단어장 + 에서 올린 단어를 하루에 몇 개씩 배울지';
+    : '';
 }
 function setMyCfg(patch) {
   saveMy({ ...myStore, cfg: { ...cfg(), ...patch, at: Date.now() } });

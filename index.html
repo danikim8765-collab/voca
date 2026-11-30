@@ -262,7 +262,7 @@
           <button data-v="type">직접 입력</button>
         </div>
       </div>
-      <label class="switch-row"><span>복습은 외운 단어만 4지선다<small class="x-desc kind-note">직접 입력을 한 번에 맞힌 단어는 복습을 4지선다로</small></span><input type="checkbox" role="switch" class="switch" id="opt-review-mix"></label>
+      <label class="switch-row"><span>복습은 외운 단어만 4지선다</span><input type="checkbox" role="switch" class="switch" id="opt-review-mix"></label>
       <div class="set-row" data-only="ex"><span class="t">예문 해석</span>
         <div class="seg" id="seg-ko">
           <button data-v="show">보이기</button>
@@ -271,7 +271,7 @@
       </div>
       <!-- 총정리 문제 방식(두 모드가 같이 씀): 목표일·시험일이 있을 때만 보임 (app.js renderHome) -->
       <div id="sweep-kinds" hidden>
-        <div class="sub-label">총정리 문제<small class="x-desc">목표일부터 총정리 끝까지 단어마다 두 문제를 풀어요. 위 문제 방식 대신 이걸 따라요</small></div>
+        <div class="sub-label">총정리 문제</div>
         <!-- 총정리 끝: 그 뒤 시험 전날까지는 시험 주간 · 감 유지 (app.js renderSweepEnd) -->
         <div class="set-row" id="row-sweep-end"><span class="t">총정리 끝<small class="d">그 뒤 시험 전날까지는 복습과 약한 단어만 조금</small></span>
           <select id="sel-sweep-end" aria-label="총정리 끝나는 날"></select>
@@ -282,20 +282,20 @@
             <button data-v="w">단어 → 뜻</button>
           </div>
         </div>
-        <div class="set-row"><span class="t">단어 → 뜻<small class="d">영단어만 보고 뜻</small></span>
+        <div class="set-row"><span class="t">단어 → 뜻</span>
           <div class="seg" id="seg-sweep-w">
             <button data-v="type">직접 입력</button>
             <button data-v="choice">4지선다</button>
           </div>
         </div>
-        <div class="set-row" id="row-sweep-strict"><span class="t">단어 채점<small class="d">직접 입력한 뜻을 얼마나 엄하게</small></span>
+        <div class="set-row" id="row-sweep-strict"><span class="t">단어 채점</span>
           <div class="seg" id="seg-sweep-strict">
             <button data-v="easy">느슨</button>
             <button data-v="mid">보통</button>
             <button data-v="hard">엄격</button>
           </div>
         </div>
-        <div class="set-row"><span class="t">예문 빈칸<small class="d">예문에 들어갈 단어</small></span>
+        <div class="set-row"><span class="t">예문 빈칸</span>
           <div class="seg" id="seg-sweep-e">
             <button data-v="choice">4지선다</button>
             <button data-v="type">직접 입력</button>
@@ -314,7 +314,7 @@
       <div class="set-row" id="rest-x-row" hidden><span class="t">다른 단어장 복습 간격<small class="d">'더&nbsp;하기'에서 해요 · 늘리면 덜 나와요</small></span>
         <div class="seg" id="seg-rest-x"><button data-v="1">그대로</button><button data-v="1.25">1.25배</button><button data-v="1.5">1.5배</button><button data-v="2">2배</button></div>
       </div>
-      <label class="switch-row coach-row"><span>단어 코치<small class="x-desc">시험일에 맞춰 오늘 분량을 정해 줘요</small></span><input type="checkbox" role="switch" class="switch" id="opt-coach-plan"></label>
+      <label class="switch-row coach-row"><span>단어 코치</span><input type="checkbox" role="switch" class="switch" id="opt-coach-plan"></label>
       <div class="set-row"><span class="t">하루 새 단어<small class="d" id="coach-new-note" hidden></small></span>
         <div class="seg" id="seg-new">
           <button data-v="0">쉬기</button>
@@ -340,7 +340,7 @@
         <button class="btn secondary small" id="btn-coach-talk" type="button" hidden>일정 상의하기</button>
         <button class="btn ghost small" id="btn-coach-replan" type="button" hidden>일정 다시 짜기</button>
       </div>
-      <div class="set-row rest-row" id="coach-rest-row" hidden><span class="t">쉬는 요일<small class="d">이날은 새 단어·총정리 몫 없이 쉬어요</small></span></div>
+      <div class="set-row rest-row" id="coach-rest-row" hidden><span class="t">쉬는 요일</span></div>
       <div class="rest-chips" id="coach-rest" hidden></div>
       <!-- 내 단어(두 모드가 같이 쓰고 기기끼리 맞춰짐, app.js renderMySettings) -->
       <div class="set-row" id="my-per-row"><span class="t">하루 새 내 단어<small class="d" id="my-info"></small></span>
@@ -446,7 +446,6 @@
       </div>
     </div>
     <div class="day-pick" id="book-days" aria-label="볼 DAY 고르기"></div>
-    <p class="muted list-note"><span id="list-tip">단어를 누르면 예문이 펼쳐져요</span></p>
     <div id="word-list" class="list"></div>
     <div class="sticky-bottom">
       <!-- DAY 박스를 눌러서 열었을 때만: 그 DAY 유반의어 테스트 / 그 DAY 학습 (박스를 왼쪽·오른쪽으로 민 것과 같음) -->
@@ -571,7 +570,6 @@ give up — she refused to give up her dream</pre>
           <button class="btn secondary" id="btn-sync-copy" data-only-kind="gist">토큰 복사</button>
           <button class="btn secondary" id="btn-acct-pw" type="button" data-only-kind="account">비밀번호 바꾸기</button>
         </div>
-        <p class="muted" data-only-kind="gist">토큰은 비밀번호처럼 다른 사람에게 보내지 마세요.</p>
         <!-- GitHub로 맞추던 기기: 계정 서버가 준비됐으면 계정으로 옮기기 (진도는 이 기기 것을 그대로 올림) -->
         <button class="btn primary" id="btn-acct-move" type="button" data-only-kind="gist" hidden>계정으로 옮기기</button>
         <div class="row acct-end">
@@ -748,7 +746,7 @@ give up — she refused to give up her dream</pre>
       <span class="plan-sum-main"><span class="label">계정 · 다른 기기와 진도 맞추기</span><span class="plan-sum-text" id="set-acct-sum"></span></span>
       <i class="chev" aria-hidden="true">›</i>
     </button>
-    <!-- 연결 탭 순서: AI → 계정 → 백업 → 앱 정보 → 맨 아래 처음부터 다시(지우는 것끼리 따로, 2026-11-28) -->
+    <!-- 연결 탭 순서: AI → 계정 → 백업 → 처음부터 다시(지우는 것끼리 따로, 2026-11-28) → 맨 아래 앱 정보(검은 글자, 2026-11-30 사용자 요청) -->
     <div class="card" id="set-data" data-tab="etc">
       <div class="label">백업</div>
       <div class="row two">
@@ -759,6 +757,11 @@ give up — she refused to give up her dream</pre>
       <button class="btn ghost small" id="btn-my-export">내 단어 내보내기 (CSV)</button>
       <!-- 내 단어장 저장 공간 (계정 서버는 파일 하나에 150만 자까지. 졸업해도 줄이지 않아서, app.js renderMyUsage) -->
       <p class="muted my-usage" id="my-usage" hidden></p>
+    </div>
+    <div class="card reset-card" id="set-reset" data-tab="etc">
+      <div class="label">처음부터 다시</div>
+      <button class="btn danger small reset-row" id="btn-book-restart">단어책 새로 시작</button>
+      <button class="btn danger small reset-row" id="btn-reset"><span data-only="ex">예문</span><span data-only="word">단어</span> 모드 진도 초기화</button>
     </div>
     <div class="card" id="set-app" data-tab="etc">
       <div class="label">앱 정보</div>
@@ -773,11 +776,6 @@ give up — she refused to give up her dream</pre>
         <button class="btn ghost small" id="btn-local-csv">폰에 있는 CSV 직접 열기</button>
         <input type="file" id="csv-file" accept=".csv,text/csv" multiple hidden>
       </details>
-    </div>
-    <div class="card reset-card" id="set-reset" data-tab="etc">
-      <div class="label">처음부터 다시</div>
-      <button class="btn danger small reset-row" id="btn-book-restart">단어책 새로 시작</button>
-      <button class="btn danger small reset-row" id="btn-reset"><span data-only="ex">예문</span><span data-only="word">단어</span> 모드 진도 초기화</button>
     </div>
   </section>
 
