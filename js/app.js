@@ -8268,14 +8268,18 @@ function quizKey(a) {
 }
 
 // 4지선다: 보기 키를 꾹 누르고 있으면 Enter 없이 바로 채점 (한 손으로 키보드를 쓰는 사람, 2026-11-30 사용자 요청).
-// 짧게 누르면 지금처럼 고르기만. 누르는 동안 보기에 바탕이 차오르고, 다 차면 그 보기를 누른 것과 같음
+// 짧게 누르면 지금처럼 고르기만. 누르는 동안 보기 테두리를 따라 파란 선이 한 바퀴 돌고, 다 돌면 그 보기를 누른 것과 같음
 const HOLD_MS = 450;
 let hold = null; // { code, c: 보기 버튼, t: 타이머 }
 function startHold(code) {
   stopHold();
   const c = $('#q-actions .choice.picked:not(:disabled)');
   if (!c) return;
-  c.style.setProperty('--hold', `${HOLD_MS}ms`);
+  // 테두리 선: 보기 크기·모서리에 맞춘 둥근 사각형을 둘레 길이만큼 그려 감 (pathLength 없이 px로, 오래된 사파리도)
+  const r = c.getBoundingClientRect(), cs = getComputedStyle(c), bw = parseFloat(cs.borderTopWidth) || 0, sw = 3;
+  const w = r.width - sw, h = r.height - sw, rx = Math.max(0, Math.min((parseFloat(cs.borderTopLeftRadius) || 0) - sw / 2, w / 2, h / 2));
+  const len = Math.ceil(2 * (w + h) - 8 * rx + 2 * Math.PI * rx) + 1;
+  c.insertAdjacentHTML('beforeend', `<svg class="hold-ring" aria-hidden="true" width="${r.width}" height="${r.height}" style="left:${-bw}px;top:${-bw}px"><rect x="${sw / 2}" y="${sw / 2}" width="${w}" height="${h}" rx="${rx}" style="stroke-width:${sw}px;stroke-dasharray:${len}px ${len}px;stroke-dashoffset:${len}px;animation-duration:${HOLD_MS}ms"/></svg>`);
   c.classList.add('holding');
   const t = setTimeout(() => {
     const h = hold;
@@ -8288,6 +8292,7 @@ function stopHold() {
   if (!hold) return;
   clearTimeout(hold.t);
   hold.c.classList.remove('holding');
+  hold.c.querySelectorAll('.hold-ring').forEach(x => x.remove());
   hold = null;
 }
 
