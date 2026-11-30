@@ -1076,7 +1076,7 @@ html:not(.desk) .desk-only { display: none; }
 #btn-hint .ic, #btn-idk .ic, #btn-qreport .ic, .kb-hint .ic { width: 21px; height: 21px; }
 .q-tools #btn-hint, .q-tools #btn-idk, .q-tools #btn-qreport { background: var(--card); color: var(--text2); }
 .q-tools .btn { width: auto; margin-bottom: 0; }
-#btn-idk, .q-tools #btn-qreport { color: var(--muted); }
+#btn-idk { color: var(--muted); } /* 신고 깃발은 옆 힌트 전구와 같은 색 (흐리면 짝이 안 맞아 보임) */
 
 /* ---------- 유반의어 테스트 ---------- */
 /* 유의어 = 파랑, 반의어 = 빨강 (DAY 박스를 왼쪽으로 밀 때 띠도 파랑→빨강), 학습 = 초록 */
