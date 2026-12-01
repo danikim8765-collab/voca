@@ -245,6 +245,7 @@ export function createSync({ getLocal, applyMerged, onStatus, file = FILES[0], m
     get login() { return conf.login || ''; },
     get last() { return conf.last || 0; },
     get token() { return conf.token || ''; },
+    get server() { return conf.server || ''; },                   // 계정 서버 주소 (비면 기본 주소)
     now,
     // 답을 고를 때마다 바로 보내지 않고 잠깐 모아서 보냄
     // 마지막으로 다녀온 지 15초가 안 됐으면 15초가 될 때까지 모아 둠 (GitHub 쓰기 제한 안 넘게)

@@ -8,9 +8,10 @@ import {
 } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey } from './mywords.js';
 import { createSync } from './sync.js';
+import { hangulInput, DUBEOL_ROWS, DUBEOL_SHIFT, jamoOfCode } from './hangul.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel } from './keys.js';
-import { aiGradeMeaning, aiExplainWrong, aiAskWord, aiHint, aiCoachSay, aiCoachResult, aiCoachChat, aiCoachSummary, chatStart, aiCoachError, aiConnect, aiDisconnect, aiEnabled, aiOnline, aiCoachOnline, aiCoachName, aiName, aiSwitch, setAiSwitch, aiHasKey, aiMakeWords, aiWordsReady, pickSets, controlsText } from './ai.js';
+import { aiGradeMeaning, aiExplainWrong, aiAskWord, aiHint, aiCoachSay, aiCoachResult, aiCoachChat, aiCoachSummary, chatStart, aiCoachError, aiConnect, aiDisconnect, aiEnabled, aiOnline, aiCoachOnline, aiCoachName, aiName, aiSwitch, setAiSwitch, aiHasKey, aiMakeWords, aiWordsReady, pickSets, controlsText, setGradeServer, sharedGradeOn } from './ai.js';
 import { DATA_FILES, CSV_CACHE_KEY, loadCSVTexts, cachedCSVTexts, sameTexts, bookNameOf } from './files.js';
 import { COACH_NAMES, COACH_BIO, COACH_LIST, coachRects } from './coach-art.js';
 import { reportRepo, reportReasons, reportText, issueUrl, pushError, REPORT_FORM, formReady, formRequest, queueReport } from './report.js';
@@ -116,6 +117,7 @@ const settings = Object.assign({
   // 복습: 복습 간격 다섯 가지(srsPreset), 목표일(goal = 총정리를 시작하는 날. 시험일도 있으면 그날부터 시험 전날까지 범위 전체를 나눠 복습)
   srsPreset: 'm', goal: '',
   accent: 'en-US', rate: 0.9, autoSpeak: true, showKo: true, showMeaning: false, appKeyboard: true,
+  koKb: 'qwerty', // 단어 모드 앱 키보드의 한글 자판: qwerty(두벌식) | cji(천지인)
   baseAccept: 'pause', // 원형이 예문 형태의 앞부분일 때(outlaw → outlawed): pause = 0.8초 멈추면 정답, instant = 바로
   extraN: 20, // 추가 학습·복습 개수
   strict: 'mid', // 단어 모드 직접 입력 채점: easy | mid | hard
@@ -387,6 +389,8 @@ const sync = createSync({
     same: sameMy,
   },
 });
+// 같이 쓰는 정답 기억(계정 서버)은 계정으로 로그인했을 때만 (GitHub 동기화는 아님)
+setGradeServer(() => (sync.kind === 'account' ? { token: sync.token, server: sync.server } : null));
 LOOK.onChange = () => sync.soon(); // 꾸미기를 바꾸면 잠깐 뒤 다른 기기로
 const saveSettings = () => save(KEY.settings, settings);
 // 유반의어 테스트(noSave)는 기록에 영향을 주지 않아서 이어하기에도 안 남김 (하던 정규 학습의 이어하기를 지우지 않게)
@@ -2392,6 +2396,7 @@ const CTRL = [
   segCtl('again', '#again-preset', '틀린 단어 다시 나오기', () => Object.keys(AGAIN_PRESETS).find(k => sameAgain(cleanAgain(settings.again), AGAIN_PRESETS[k])) || '직접 고름'),
   { k: 'srs', name: '복습 주기', kind: 'pick', vals: () => Object.entries(PRESET_LABEL), get: () => settings.srsPreset, set: v => { settings.srsPreset = v; settings.prefsAt = Date.now(); saveSettings(); sync.soon(); renderSrs(); renderHome(); } },
   swCtl('appKb', '#opt-appkb', '직접 입력 때 앱 키보드', () => settings.appKeyboard),
+  segCtl('koKb', '#seg-kokb', '앱 키보드 한글 자판', () => settings.koKb),
   segCtl('kbH', '#seg-kb', '앱 키보드 키 높이', () => LOOK.get().kb),
   swCtl('kbSound', '#opt-kb-sound', '키 누를 때 소리', () => LOOK.get().kbSound),
   // 설정 > 화면 · 소리
@@ -4477,7 +4482,7 @@ function renderSynQuestion(w) {
   clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
-  $('#quiz').classList.remove('kb-mode', 'phone-choices');
+  $('#quiz').classList.remove('kb-mode', 'ko-kb', 'phone-choices');
   $('.quiz-body').style.paddingBottom = '';
   sq.options.forEach((o, i) => {
     const b = el('button', 'choice');
@@ -4678,7 +4683,7 @@ function renderQuestion() {
   clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
-  $('#quiz').classList.remove('kb-mode', 'phone-choices');
+  $('#quiz').classList.remove('kb-mode', 'ko-kb', 'phone-choices');
   $('.quiz-body').style.paddingBottom = '';
   if (q.kind === 'type') renderTyping(actions);
   else {
@@ -4846,7 +4851,7 @@ function renderWordQuestion(w, key = w.id) {
   clearChoiceGrid(actions);
   hideCoach(); // 넓은 컴퓨터 화면에선 말풍선이 #q-actions 밖(오른쪽 칸)에 있음
   kb = null;
-  $('#quiz').classList.remove('kb-mode', 'phone-choices');
+  $('#quiz').classList.remove('kb-mode', 'ko-kb', 'phone-choices');
   $('.quiz-body').style.paddingBottom = '';
   if (q.kind === 'type') renderMeaningTyping(actions);
   else { renderMeaningChoices(actions); fitChoices(); }
@@ -4882,40 +4887,35 @@ function renderMeaningChoices(actions) {
   });
 }
 
-// 직접 쓰기: 폰 키보드로 한글 뜻을 쓰고 확인. 채점은 설정의 느슨/보통/엄격
+// 직접 쓰기: 한글 뜻을 쓰고 확인. 채점은 설정의 느슨/보통/엄격
+// 폰·패드는 앱 한글 키보드(설정 > 앱 키보드, 크롬이 입력칸 위에 '저장된 비밀번호' 줄을 띄우지 않게), 컴퓨터나 앱 키보드를 끄면 입력칸
 function renderMeaningTyping(actions) {
-  const input = el('input', 'type-input');
-  Object.assign(input, { type: 'text', autocomplete: 'off', spellcheck: false, enterKeyHint: 'done' });
-  input.placeholder = '뜻 입력 (여러 뜻은 쉼표로)';
-  const ok = el('button', 'btn primary', '확인');
   const level = { easy: '느슨', mid: '보통', hard: '엄격' }[gradeStrict()] || '보통';
   const grader = aiOnline() ? `${level} · 오답이면 AI 재확인` : aiEnabled() ? `${level} (오프라인)` : level;
-  actions.append(input, el('div', 'type-help', `채점: ${grader}`), ok);
-  let busy = false;
+  let busy = false, field;
   const submit = async () => {
     if (q.answered || busy) return;
-    const v = input.value.trim();
-    if (!v) { toast('뜻을 먼저 써 주세요'); input.focus(); return; }
+    const v = field.get().trim();
+    if (!v) { field.empty(); return; }
     const cur = q;
     cur.userAnswer = v; // '왜 틀렸어?'에 씀
     cur.how = 'type';
-    input.blur();
+    field.done();
     // 규칙 채점으로 바로. 정답이 아닐 때만(오답·부분 정답) 인터넷이 되면 AI가 다시 봄. AI가 실패하면 규칙 결과 그대로
     const strict = gradeStrict();
     let res = gradeMeaning(v, cur.w.meaning, strict);
     let aiMissed = false; // AI를 불렀는데 못 받음(한도 429·시간 초과 등) → 규칙 채점 결과라는 걸 알려 줌
     // 오타 같은 말(maybe: 포귀하다 → 포기하다, 주위 → 주의처럼 다른 말일 수도)로 맞혔으면 AI가 될 때 AI에게 한 번 더 물음.
     // AI가 안 되면 오타로 봐줌 (core.js typoKo)
-    if ((res.score < 2 || res.maybe) && aiOnline()) {
+    // 로그인해 있으면 AI 키가 없어도 같이 쓰는 정답 기억(다른 사람이 Claude로 맞다고 받은 답)을 찾아봄
+    if ((res.score < 2 || res.maybe) && (aiOnline() || sharedGradeOn())) {
       busy = true;
-      input.disabled = ok.disabled = true;
-      ok.textContent = `AI 확인 중…`;
+      field.lock(aiOnline() ? 'AI 확인 중…' : '확인 중…');
       const ai = await aiGradeMeaning({ word: cur.w.word, meaning: cur.w.meaning, user: v, strict, typo: res.maybe ? res.typo : [] });
       busy = false;
       if (q !== cur || cur.answered) return; // 채점 중에 다른 화면으로 나갔으면 버림
-      input.disabled = ok.disabled = false;
-      ok.textContent = '확인';
-      if (ai) res = ai; else if (!res.maybe) aiMissed = true;
+      field.lock(null);
+      if (ai) res = ai; else if (!res.maybe && aiOnline()) aiMissed = true;
     }
     // 오타를 봐주고 맞힌 거면 정답 화면에 바른 철자를 보여 줌
     cur.spell = res.score === 2 && res.typo ? res.typo : null;
@@ -4925,6 +4925,19 @@ function renderMeaningTyping(actions) {
     else if (score === 1) answer(false, v + tail, 'partial');
     else answer(false, v + tail);
   };
+  if (settings.appKeyboard && !DESK) { field = renderKoKeyboard(actions, `채점: ${grader}`, submit); return; }
+
+  const input = el('input', 'type-input');
+  Object.assign(input, { type: 'text', autocomplete: 'off', spellcheck: false, enterKeyHint: 'done' });
+  input.placeholder = KO_PLACEHOLDER;
+  const ok = el('button', 'btn primary', '확인');
+  actions.append(input, el('div', 'type-help', `채점: ${grader}`), ok);
+  field = {
+    get: () => input.value,
+    empty: () => { toast('뜻을 먼저 써 주세요'); input.focus(); },
+    done: () => input.blur(),
+    lock: label => { input.disabled = ok.disabled = !!label; ok.textContent = label || '확인'; },
+  };
   ok.addEventListener('click', submit);
   input.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return; // 한글 조합 중 Enter는 무시
@@ -4933,6 +4946,131 @@ function renderMeaningTyping(actions) {
     submit();
   });
   setTimeout(() => input.focus(), 50);
+}
+const KO_PLACEHOLDER = '뜻 입력 (여러 뜻은 쉼표로)';
+
+// ---------- 앱 한글 키보드 (단어 모드 직접 입력, js/hangul.js) ----------
+// 두벌식: 쌍자음·ㅒㅖ는 ⇧(한 번 누르면 한 글자, 두 번 빨리 누르면 고정) 또는 꾹 누르기
+// 천지인: 같은 자음 키를 1초 안에 이어 누르면 ㄱ → ㅋ → ㄲ, 모음은 ㅣ ㆍ ㅡ
+const CJI_ROWS = [['ㅣ', 'ㆍ', 'ㅡ', '⌫'], ['ㄱ', 'ㄴ', 'ㄷ', ','], ['ㅂ', 'ㅅ', 'ㅈ', ' '], ['', 'ㅇ', '확인']];
+const CJI_LABEL = { 'ㄱ': 'ㄱㅋ', 'ㄴ': 'ㄴㄹ', 'ㄷ': 'ㄷㅌ', 'ㅂ': 'ㅂㅍ', 'ㅅ': 'ㅅㅎ', 'ㅈ': 'ㅈㅊ', 'ㅇ': 'ㅇㅁ' };
+function renderKoKeyboard(actions, helpText, submit) {
+  $('#quiz').classList.add('kb-mode', 'ko-kb');
+  const cji = settings.koKb === 'cji';
+  const h = hangulInput(60);
+  const help = el('div', 'type-help', helpText);
+  const top = el('div', 'kb-top');
+  top.append(help);
+  const box = el('div', 'type-input ko-field');
+  const caret = el('span', 'kb-caret');
+  let locked = false, shift = 0; // shift: 0 꺼짐 · 1 한 글자 · 2 고정
+  const render = () => {
+    box.textContent = '';
+    const t = h.shown;
+    if (t) box.append(document.createTextNode(t), caret);
+    else box.append(caret, el('span', 'ph', KO_PLACEHOLDER));
+  };
+  const board = el('div', 'kb' + (cji ? ' kb-cji' : ''));
+  const keyFn = new Map(), holdFn = new Map();
+  const key = (label, cls, fn, hold) => {
+    const b = el('button', 'key' + (cls ? ' ' + cls : ''), label);
+    b.type = 'button';
+    keyFn.set(b, fn);
+    if (hold) holdFn.set(b, hold);
+    return b;
+  };
+  const edit = fn => () => { if (q.answered || locked) return; hideCoach(); fn(); render(); };
+  const okKey = key('확인', 'enter', () => { if (!locked) submit(); });
+  const back = key('⌫', 'wide fn', edit(() => h.back()), 'repeat');
+  if (cji) {
+    for (const row of CJI_ROWS) {
+      const r = el('div', 'kb-row');
+      for (const k of row) {
+        if (k === '⌫') r.appendChild(back);
+        else if (k === '확인') { okKey.classList.add('wide2'); r.appendChild(okKey); }
+        else if (k === ' ') r.appendChild(key('띄어쓰기', 'fn small', edit(() => h.type(' '))));
+        else if (k === ',') r.appendChild(key(',', 'fn', edit(() => h.type(','))));
+        else if (!k) r.appendChild(el('span', 'key-gap'));
+        else r.appendChild(key(CJI_LABEL[k] || k, k in CJI_LABEL ? 'pair' : k === 'ㆍ' ? 'dot' : '', edit(() => h.cji(k))));
+      }
+      board.appendChild(r);
+    }
+  } else {
+    const letters = [];
+    const shiftKey = key('⇧', 'wide fn shift', () => {
+      const now = Date.now();
+      shift = shift ? (shift === 1 && now - (shiftKey.at || 0) < 350 ? 2 : 0) : 1;
+      shiftKey.at = now;
+      paint();
+    });
+    const paint = () => {
+      shiftKey.classList.toggle('on', shift > 0);
+      shiftKey.classList.toggle('lock', shift === 2);
+      for (const b of letters) b.textContent = shift ? DUBEOL_SHIFT[b.dataset.j] || b.dataset.j : b.dataset.j;
+    };
+    DUBEOL_ROWS.forEach((row, i) => {
+      const r = el('div', 'kb-row');
+      if (i === 2) r.appendChild(shiftKey);
+      for (const j of row) {
+        const b = key(j, '', edit(() => {
+          h.type(shift ? DUBEOL_SHIFT[j] || j : j);
+          if (shift === 1) { shift = 0; paint(); }
+        }), DUBEOL_SHIFT[j] ? edit(() => h.swap(DUBEOL_SHIFT[j])) : null); // 꾹 누르면 쌍자음 (갤럭시처럼)
+        b.dataset.j = j;
+        letters.push(b);
+        r.appendChild(b);
+      }
+      if (i === 2) r.appendChild(back);
+      board.appendChild(r);
+    });
+    const last = el('div', 'kb-row');
+    last.append(key(',', 'fn', edit(() => h.type(','))), key('띄어쓰기', 'space', edit(() => h.type(' '))), okKey);
+    board.appendChild(last);
+  }
+  const down = new Map(); // pointerId → 눌린 키
+  const release = id => { const b = down.get(id); if (b) { b.classList.remove('down'); down.delete(id); } };
+  const stopHold = () => { clearTimeout(kb && kb.hold); clearInterval(kb && kb.repeat); };
+  board.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const hit = e.target.closest && e.target.closest('.key');
+    const b = hit && keyFn.has(hit) ? hit
+      : nearestKey([...keyFn.keys()].map(el => ({ el, r: el.getBoundingClientRect() })), e.clientX, e.clientY)?.el;
+    if (!b) return;
+    release(e.pointerId);
+    stopHold();
+    b.classList.add('down');
+    down.set(e.pointerId, b);
+    keyFn.get(b)();
+    if (LOOK.get().kbSound) tone([[1800, .012]], .025, 'square');
+    if (navigator.vibrate) navigator.vibrate(8);
+    const hold = holdFn.get(b);
+    if (hold === 'repeat') kb.hold = setTimeout(() => { kb.repeat = setInterval(keyFn.get(b), 70); }, 400);
+    else if (hold) kb.hold = setTimeout(() => { hold(); if (navigator.vibrate) navigator.vibrate(12); }, 400);
+  });
+  const up = e => { release(e.pointerId); stopHold(); };
+  board.addEventListener('pointerup', up);
+  board.addEventListener('pointercancel', up);
+  board.addEventListener('pointerleave', up);
+  // 실제 키보드(패드에 붙인 키보드)는 누른 자리를 두벌식으로 (전역 keydown에서 kb.key로 넘어옴)
+  kb = {
+    ko: true,
+    key(e) {
+      if (e.key === 'Enter') { if (!locked) submit(); return true; }
+      const j = e.code === 'Backspace' ? 'back' : e.code === 'Space' ? ' ' : e.code === 'Comma' ? ',' : jamoOfCode(e.code, e.shiftKey);
+      if (!j) return false;
+      edit(() => (j === 'back' ? h.back() : h.type(j)))();
+      return true;
+    },
+  };
+  actions.append(top, box, board);
+  render();
+  if (!DESK) requestAnimationFrame(() => { $('.quiz-body').style.paddingBottom = `${actions.offsetHeight + 12}px`; });
+  return {
+    get: () => h.value,
+    empty: () => { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); },
+    done: () => {},
+    lock: label => { locked = !!label; okKey.textContent = label || '확인'; board.classList.toggle('busy', locked); },
+  };
 }
 
 // 예전 단어 모드(약한 단어 목록)에서 넘어올 때 한 번: 약한 단어를 오늘 '다시 볼 단어'로
@@ -5593,7 +5731,7 @@ function showFeedback(correct, given, kind, label) {
   if (q.kind === 'type') {
     unpinChoices();
     $('#q-actions').innerHTML = '';
-    $('#quiz').classList.remove('kb-mode', 'phone-choices');
+    $('#quiz').classList.remove('kb-mode', 'ko-kb', 'phone-choices');
   } else if ($('#quiz').classList.contains('pin-choices')) {
     unpinChoices(); // 정답 시트가 아래를 덮으니 고정은 풂 (선지는 2×2 그대로 예문 아래에)
     const more = $('#q-actions .more-btn');
@@ -6101,7 +6239,7 @@ function drawAnswered(x) {
   const w = x.w, actions = $('#q-actions'), quiz = $('#quiz');
   unpinChoices();
   hideCoach();
-  quiz.classList.remove('kb-mode', 'phone-choices');
+  quiz.classList.remove('kb-mode', 'ko-kb', 'phone-choices');
   quizProgress();
   $('#q-day').textContent = dayTag(w);
   $('#q-again').hidden = true;
@@ -7319,6 +7457,7 @@ function renderSettings() {
   setSeg('#seg-layout', ui.choiceLayout);
   setSeg('#seg-week', ui.weekStart);
   setSeg('#seg-strict', settings.strict);
+  setSeg('#seg-kokb', settings.koKb);
   $('#strict-desc').textContent = STRICT_DESC[settings.strict] || '';
   renderAgain();
   renderMySettings();
@@ -7968,6 +8107,7 @@ function bind() {
   window.addEventListener('online', () => flushReports());
   onSeg('#seg-accent', v => { settings.accent = v; saveSettings(); });
   onSeg('#again-preset', v => { setAgain(AGAIN_PRESETS[v] || AGAIN_REC); renderAgain(); });
+  onSeg('#seg-kokb', v => { settings.koKb = v; saveSettings(); });
   onSeg('#seg-strict', v => { settings.strict = v; saveSettings(); $('#strict-desc').textContent = STRICT_DESC[v] || ''; });
   $('#rate').addEventListener('input', e => { settings.rate = +e.target.value; $('#rate-val').textContent = `${settings.rate}x`; saveSettings(); });
   $('#opt-autospeak').addEventListener('change', e => { settings.autoSpeak = e.target.checked; saveSettings(); });
@@ -8231,6 +8371,7 @@ function bind() {
       if (keyAgain && /^c[1-4]$/.test(a || '')) { e.preventDefault(); return; }
       if (a && quizKey(a)) { e.preventDefault(); if (/^c[1-4]$/.test(a)) startHold(code); return; }
     }
+    if (typing && plain && kb.ko) { if (kb.key(e)) e.preventDefault(); return; }
     if (typing && plain) {
       // 한글 자판 상태(e.key가 'Process'나 한글)여도 누른 자리(e.code)의 영문자로 받음
       const byCode = /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : e.code === 'Space' ? ' ' : e.code === 'Quote' ? "'" : e.code === 'Minus' ? '-' : '';

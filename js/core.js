@@ -1,5 +1,8 @@
 // 순수 로직(브라우저/Node 공용): CSV 파싱, 컬럼 매핑, 빈칸 만들기, 정답 비교, 복습 간격 계산
 import { NO_PAIRS } from './no-pairs.js';
+import { meaningBlocks } from './grade-prompt.js';
+
+export { meaningBlocks }; // 뜻 묶음과 갈래 (계정 서버의 AI 채점도 같이 써서 grade-prompt.js에 둠)
 
 // ---------- CSV ----------
 export function parseCSV(text) {
@@ -2098,12 +2101,7 @@ export function nearestKey(keys, x, y, maxDist = 24) {
 // ---------- 유반의어 테스트 (DAY 박스를 왼쪽으로 밀면) ----------
 // 기록에는 영향 없음. 예문 모드: 예문 속 밑줄 친 단어와 뜻이 비슷한(반대인) 말 고르기 / 단어 모드: 유의어(반의어)를 보고 그 단어 고르기
 
-// 뜻 묶음과 갈래: "1. 부패 2. 쇠퇴 / 1. 부패하다 2. 쇠퇴하다" → [['부패', '쇠퇴'], ['부패하다', '쇠퇴하다']]
-// ('/'는 품사가 바뀌는 곳, 번호는 그 품사 안의 뜻 갈래. 번호가 없으면 통째로 갈래 하나)
-const splitNumbered = t => (/(^|\s)1\.\s*/.test(t) ? t.split(/(?:^|\s)\d+\.\s*/) : [t]).map(x => x.trim()).filter(Boolean);
-export function meaningBlocks(meaning) {
-  return String(meaning || '').split(/\s+\/\s+/).map(b => splitNumbered(b.trim())).filter(b => b.length);
-}
+// 뜻 묶음과 갈래(meaningBlocks)는 grade-prompt.js에 있음 (계정 서버의 AI 채점도 같이 써서)
 export const senseList = meaning => meaningBlocks(meaning).flat();
 
 // 유의어·반의어 묶음: "1. rot / 2. decline / 1. decompose" → [{ 1: ['rot'], 2: ['decline'] }, { 1: ['decompose'] }]
