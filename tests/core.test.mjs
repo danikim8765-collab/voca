@@ -243,6 +243,25 @@ test('출처 태그 분리', async () => {
   const { splitSource } = await import('../js/core.js');
   assert.deepEqual(splitSource('He is right. [수능응용]'), ['He is right.', '수능응용']);
   assert.deepEqual(splitSource('He is right.'), ['He is right.', '']);
+  // 신고 시트 17행: 첫 문장 끝에 출처가 있고 " / "로 예문이 더 있으면 뒤 예문이 사라지던 것
+  assert.deepEqual(splitSource('I got into an accident. [수능응용] / He got into the school. / He got into yoga.'),
+    ['I got into an accident. / He got into the school. / He got into yoga.', '수능응용']);
+  assert.deepEqual(splitSource('A is it. [모평] / B is it. [수능]'), ['A is it. / B is it.', '모평 · 수능']);
+  assert.deepEqual(splitSource('[수능응용]'), ['[수능응용]', '']);
+});
+
+test('책 예문: " / "로 이은 예문 수와 해석 수가 같음 (신고 시트 17행)', async () => {
+  const fs = await import('node:fs');
+  const { rowsToWords } = await import('../js/core.js');
+  const { DATA_FILES } = await import('../js/files.js');
+  const words = rowsToWords(DATA_FILES.map(n => ({ name: n, text: fs.readFileSync(new URL('../' + n, import.meta.url), 'utf8') })));
+  const n = s => String(s || '').split(/\s+\/\s+/).filter(Boolean).length;
+  const gi = words.find(w => w.id === '49|get into');
+  assert.equal(n(gi.ex1), 3);
+  assert.equal(gi.ex1src, '수능응용');
+  assert.ok(!/[가-힣]/.test(gi.ex1));
+  const bad = words.filter(w => w.ex1ko && n(w.ex1) < n(w.ex1ko)).map(w => w.id);
+  assert.deepEqual(bad, []);
 });
 
 test('진도 합치기: 단어별 최신 기록, 초기화 반영', async () => {

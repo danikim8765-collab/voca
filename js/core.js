@@ -79,9 +79,13 @@ export function splitSentence(cell) {
 }
 
 // 예문 끝의 출처 표시 "[수능응용]" 분리
+// 예문이 " / "로 여럿이면 문장마다 끝에 붙은 것도 떼요("A. [수능응용] / B. / C."). 안 떼면 splitSentence가 '[수능응용]'의
+// 한글을 해석으로 보고 거기서 잘라서 B·C 예문이 사라져요(2026-12-01 신고 시트 17행: get into 해석 3개 · 예문 1개).
 export function splitSource(cell) {
-  const m = String(cell || '').match(/^([\s\S]*?)\s*\[([^\]]{1,12})\]\s*$/);
-  return m && m[1].trim() ? [m[1].trim(), m[2]] : [String(cell || '').trim(), ''];
+  const s = String(cell || '').trim();
+  const tags = [];
+  const text = s.replace(/\s*\[([^\]]{1,12})\]\s*(?=\/|$)/g, (_, t) => { if (!tags.includes(t)) tags.push(t); return ' '; }).trim();
+  return text && tags.length ? [text, tags.join(' · ')] : [s, ''];
 }
 
 export function dayNumber(v) {
