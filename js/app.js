@@ -8186,9 +8186,12 @@ function bind() {
     if (a) quizKey(a);
   });
   document.addEventListener('pointerdown', () => { modAlone = null; }, true);
+  // 지금 눌려 있는 키: 꾹 누를 때 반복해 오는 키를 e.repeat 없이 보내는 키보드·입력기(한글 자판 등)도 있어서 직접 셈
+  document.addEventListener('keydown', e => { const c = keyOf(e); keyAgain = e.repeat || heldKeys.has(c); heldKeys.add(c); }, true);
+  document.addEventListener('keyup', e => { heldKeys.delete(keyOf(e)); }, true);
   // 보기 키를 일찍 떼면 고르기만 (Enter로 채점), 창을 벗어나면 그만
-  document.addEventListener('keyup', e => { if (hold && keyOf(e) === hold.code) stopHold(); }, true);
-  window.addEventListener('blur', stopHold);
+  document.addEventListener('keyup', e => { if (hold && keyOf(e) === hold.code) releaseHold(); }, true);
+  window.addEventListener('blur', () => { heldKeys.clear(); stopHold(); });
   // 맞히는 그 순간에 소리를 켜면 늦어서, 누르기 시작할 때 미리 깨워 둠
   document.addEventListener('pointerdown', warmAudio, true);
   document.addEventListener('keydown', warmAudio, true);
@@ -8214,9 +8217,10 @@ function bind() {
       // 글 칸의 화살표는 글자 사이를 옮기는 데 씀 (← 앞 문제 다시 보기가 먹지 않게)
       const blocked = answering && ((typing && kbTypes(code)) || (editable && (isTypingKey(code) || /^Arrow/.test(code))));
       const a = blocked ? null : actionFor(keymap, code);
-      // 보기 키를 꾹 누르는 동안 자동으로 반복해 오는 키는 무시 (고른 채로 채점을 기다림)
-      if (e.repeat && hold && hold.code === code) { e.preventDefault(); return; }
-      if (a && quizKey(a)) { e.preventDefault(); if (/^c[1-4]$/.test(a) && !e.repeat) startHold(code); return; }
+      // 보기 키를 꾹 누르는 동안 반복해 오는 키는 무시 (고른 채로 채점을 기다림. 다시 고르거나 선을 처음부터 그리지 않게)
+      if (hold && hold.code === code) { e.preventDefault(); keepHold(); return; }
+      if (keyAgain && /^c[1-4]$/.test(a || '')) { e.preventDefault(); return; }
+      if (a && quizKey(a)) { e.preventDefault(); if (/^c[1-4]$/.test(a)) startHold(code); return; }
     }
     if (typing && plain) {
       // 한글 자판 상태(e.key가 'Process'나 한글)여도 누른 자리(e.code)의 영문자로 받음
@@ -8268,13 +8272,23 @@ function quizKey(a) {
 }
 
 // 4지선다: 보기 키를 꾹 누르고 있으면 Enter 없이 바로 채점 (한 손으로 키보드를 쓰는 사람, 2026-11-30 사용자 요청).
-// 짧게 누르면 지금처럼 고르기만. 누르는 동안 보기 테두리를 따라 파란 선이 한 바퀴 돌고, 다 돌면 그 보기를 누른 것과 같음
-const HOLD_MS = 450;
-let hold = null; // { code, c: 보기 버튼, t: 타이머 }
+// 짧게 누르면 지금처럼 고르기만. 꾹 누른 채 조금(HOLD_WAIT) 있으면 보기 테두리를 따라 파란 선이 한 바퀴 돌고(HOLD_MS), 다 돌면 그 보기를 누른 것과 같음.
+// 바로 돌지 않는 건, 한 번 누르고 Enter를 치는 사람에겐 선이 아예 안 보이게 (누를 때마다 선이 번쩍이면 난잡해 보여서, 2026-12-01 사용자 요청)
+const HOLD_WAIT = 300, HOLD_MS = 450;
+let hold = null; // { code, c: 보기 버튼, wait: 선을 그리기 전 타이머, t: 선 타이머, done: 다 돌았음, off: 뗀 것 같아 기다리는 타이머 }
+const heldKeys = new Set(); // 지금 눌려 있는 키 (bind의 keydown·keyup에서)
+let keyAgain = false; // 방금 keydown이 꾹 누르는 동안 반복해 온 것인지
+// 어떤 기기는 꾹 누르는 동안 '뗌 → 누름'을 번갈아 보냄. 떼고 잠깐(90ms) 안에 다시 눌리면 계속 누르고 있는 걸로
+const HOLD_GRACE = 90;
 function startHold(code) {
   stopHold();
   const c = $('#q-actions .choice.picked:not(:disabled)');
   if (!c) return;
+  const wait = setTimeout(() => { if (hold && hold.wait === wait) { hold.wait = null; ringHold(c); } }, HOLD_WAIT);
+  hold = { code, c, wait, t: null, done: false, off: null };
+}
+function ringHold(c) {
+  if (!hold || hold.c !== c || hold.off || !c.isConnected || c.disabled) return;
   // 테두리 선: 보기 크기·모서리에 맞춘 둥근 사각형을 둘레 길이만큼 그려 감 (pathLength 없이 px로, 오래된 사파리도)
   const r = c.getBoundingClientRect(), cs = getComputedStyle(c), bw = parseFloat(cs.borderTopWidth) || 0, sw = 3;
   const w = r.width - sw, h = r.height - sw, rx = Math.max(0, Math.min((parseFloat(cs.borderTopLeftRadius) || 0) - sw / 2, w / 2, h / 2));
@@ -8282,15 +8296,33 @@ function startHold(code) {
   c.insertAdjacentHTML('beforeend', `<svg class="hold-ring" aria-hidden="true" width="${r.width}" height="${r.height}" style="left:${-bw}px;top:${-bw}px"><rect x="${sw / 2}" y="${sw / 2}" width="${w}" height="${h}" rx="${rx}" style="stroke-width:${sw}px;stroke-dasharray:${len}px ${len}px;stroke-dashoffset:${len}px;animation-duration:${HOLD_MS}ms"/></svg>`);
   c.classList.add('holding');
   const t = setTimeout(() => {
-    const h = hold;
-    stopHold();
-    if (h && h.t === t && h.c.isConnected && !h.c.disabled && current === 'quiz' && q && !q.answered) h.c.click();
+    if (!hold || hold.t !== t) return;
+    hold.done = true;
+    if (!hold.off) fireHold(); // 뗀 것 같아 기다리는 중이면, 다시 눌리면(keepHold) 그때 채점
   }, HOLD_MS);
-  hold = { code, c, t };
+  hold.t = t;
+}
+function fireHold() {
+  const h = hold;
+  stopHold();
+  if (h && h.c.isConnected && !h.c.disabled && current === 'quiz' && q && !q.answered) h.c.click();
+}
+function releaseHold() {
+  if (!hold || hold.off) return;
+  hold.off = setTimeout(stopHold, HOLD_GRACE);
+}
+function keepHold() {
+  if (!hold || !hold.off) return;
+  clearTimeout(hold.off);
+  hold.off = null;
+  if (hold.done) fireHold();
+  else if (!hold.t && !hold.wait) ringHold(hold.c);
 }
 function stopHold() {
   if (!hold) return;
+  clearTimeout(hold.wait);
   clearTimeout(hold.t);
+  clearTimeout(hold.off);
   hold.c.classList.remove('holding');
   hold.c.querySelectorAll('.hold-ring').forEach(x => x.remove());
   hold = null;
