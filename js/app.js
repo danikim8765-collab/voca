@@ -8363,8 +8363,10 @@ function bind() {
       // 답하는 중엔 글자 키가 입력으로 먼저 감 (앱 키보드·글 칸)
       const answering = q && !q.answered && !fb;
       const editable = e.target && e.target.matches && e.target.matches('input, textarea, [contenteditable="true"]');
-      // 글 칸의 화살표는 글자 사이를 옮기는 데 씀 (← 앞 문제 다시 보기가 먹지 않게)
-      const blocked = answering && ((typing && kbTypes(code)) || (editable && (isTypingKey(code) || /^Arrow/.test(code))));
+      // 글 칸에 쓴 글자가 있으면 화살표는 글자 사이를 옮기는 데 씀. 빈 칸이면 옮길 데가 없으니 ← 앞 문제 다시 보기로
+      // (직접 입력 문제는 입력 칸에 커서가 들어가 있어서, 예전엔 빈 칸이어도 ←가 안 먹었음, 2026-12-01 사용자 신고)
+      const caret = editable && /^Arrow/.test(code) && !!e.target.value;
+      const blocked = answering && ((typing && kbTypes(code)) || (editable && isTypingKey(code)) || caret);
       const a = blocked ? null : actionFor(keymap, code);
       // 보기 키를 꾹 누르는 동안 반복해 오는 키는 무시 (고른 채로 채점을 기다림. 다시 고르거나 선을 처음부터 그리지 않게)
       if (hold && hold.code === code) { e.preventDefault(); keepHold(); return; }
