@@ -26,3 +26,16 @@ CREATE TABLE IF NOT EXISTS files (
   at INTEGER NOT NULL,
   PRIMARY KEY (user, name)
 );
+-- 같이 쓰는 정답 기억: 단어 모드 직접 입력에서 Claude 키로(이 서버를 거쳐) 채점해 맞다(2점)고 받은 답만.
+-- 단어·단어장 뜻·답이 같으면 다른 사람도 AI를 부르지 않고 정답 (AI 키가 없는 사람도). 지시문은 서버가 만들어서 앱이 바꿀 수 없음
+CREATE TABLE IF NOT EXISTS grades (
+  k TEXT PRIMARY KEY,                -- SHA-256(지시문 버전 + 단어 + 단어장 뜻 + 답)
+  word TEXT NOT NULL,
+  meaning TEXT NOT NULL,
+  answer TEXT NOT NULL,
+  strict INTEGER NOT NULL,           -- 맞다고 받은 가장 엄한 채점 난도: 0 느슨 · 1 보통 · 2 엄격 (이보다 느슨한 채점에도 씀)
+  note TEXT NOT NULL DEFAULT '',     -- AI가 붙인 한 줄 (예: 철자: 설득하다)
+  user TEXT NOT NULL,                -- 이 채점을 받은 사람 (잘못 들어간 걸 찾을 때)
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS grades_word ON grades(word);

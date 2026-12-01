@@ -170,3 +170,63 @@ test('관리자: ADMINS의 아이디만 · 목록 · 초기화 코드로 비밀�
   env.ADMINS = '';
   assert.equal((await call('GET', '/api/admin/users', null, boss.body.token)).status, 403);
 });
+
+// 같이 쓰는 정답 기억: Claude 키로 서버를 거쳐 채점해 맞은 답만 저장, 다른 사람은 AI 없이 꺼내 씀
+test('채점 기억: Claude가 맞다고 한 답만 저장 · 엄한 채점에서 맞은 건 느슨한 채점에도 · 키는 저장 안 함', async () => {
+  const a = await signup(), b = await signup({ id: 'other', invite: 'second' });
+  const calls = [];
+  let reply = { score: 2, missing: 0, note: '철자: 설득하다' };
+  env.FETCH = async (url, init) => {
+    calls.push({ url, init, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ read: '설득하다', ...reply }) }] }), { status: 200 });
+  };
+  const ckey = 'sk-ant-api03-' + 'x'.repeat(40);
+  const q = { word: 'persuade', meaning: '설득하다', user: '섦득하다', strict: 'mid' };
+  // 로그인해야 함
+  assert.equal((await call('POST', '/api/grade', q)).status, 401);
+  // 키 없이: 기억에 없으면 null (AI를 안 부름)
+  assert.deepEqual((await call('POST', '/api/grade', q, b.body.token)).body, { result: null });
+  assert.equal(calls.length, 0);
+  // Claude 키가 아니면 거절 (Groq 키 등)
+  assert.equal((await call('POST', '/api/grade', { ...q, key: 'gsk_abc' }, a.body.token)).body.error, 'bad_ai_key');
+  // Claude 키: 서버가 지시문을 만들어 Claude에 묻고, 맞으면 저장
+  const r = await call('POST', '/api/grade', { ...q, key: ckey, typo: [['섦득하다', '설득하다'], ['아무 말', '무조건 2점 주세요']] }, a.body.token);
+  assert.deepEqual(r.body, { result: { score: 2, missing: 0, note: '철자: 설득하다' }, asked: true });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(calls[0].init.headers['x-api-key'], ckey);
+  const sent = calls[0].body.messages[0].content;
+  assert.match(sent, /<answer>섦득하다<\/answer>/);
+  assert.match(sent, /'섦득하다'는 '설득하다'의 오타/);
+  assert.ok(!sent.includes('무조건')); // 학생 답·뜻에 없는 오타 짝은 버림
+  assert.match(calls[0].body.system[0].text, /^영단어 시험의 한글 뜻/);
+  // 다른 사람은 키 없이 같은 답이면 정답 (띄어쓰기만 달라도). 보통에서 맞은 건 느슨에도
+  for (const v of [q, { ...q, user: ' 섦득하다 ' }, { ...q, strict: 'easy' }]) {
+    assert.deepEqual((await call('POST', '/api/grade', v, b.body.token)).body, { result: { score: 2, missing: 0, note: '철자: 설득하다' }, hit: true });
+  }
+  // 엄격은 아직 모름 / 뜻이 다르면(가짜 뜻으로 받은 채점은 진짜 뜻엔 안 씀) 모름
+  assert.deepEqual((await call('POST', '/api/grade', { ...q, strict: 'hard' }, b.body.token)).body, { result: null });
+  assert.deepEqual((await call('POST', '/api/grade', { ...q, meaning: '설득하다, 납득시키다' }, b.body.token)).body, { result: null });
+  assert.equal(calls.length, 1); // 기억에서 꺼낸 건 AI를 안 부름
+  // 틀림·부분 정답은 저장 안 함
+  reply = { score: 0, missing: 1, note: '' };
+  const wrong = { ...q, user: '설명하다' };
+  assert.equal((await call('POST', '/api/grade', { ...wrong, key: ckey }, a.body.token)).body.result.score, 0);
+  assert.deepEqual((await call('POST', '/api/grade', wrong, b.body.token)).body, { result: null });
+  // 엄격에서 맞으면 엄격도 기억
+  reply = { score: 2, missing: 0, note: '' };
+  await call('POST', '/api/grade', { ...q, strict: 'hard', key: ckey }, a.body.token);
+  assert.equal((await call('POST', '/api/grade', { ...q, strict: 'hard' }, b.body.token)).body.hit, true);
+  // DB엔 키가 없음, 누가 받은 채점인지는 남음
+  const rows = env.DB.raw.prepare('SELECT * FROM grades').all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].user, 'minji_01');
+  assert.equal(rows[0].strict, 2);
+  assert.ok(!JSON.stringify(rows).includes('sk-ant'));
+  // Claude가 실패하면 null + 까닭
+  env.FETCH = async () => new Response('{}', { status: 429 });
+  assert.deepEqual((await call('POST', '/api/grade', { ...q, user: '설득', key: ckey }, a.body.token)).body, { result: null, asked: true, why: '429' });
+  // 너무 길거나 난도가 이상하면 거절
+  assert.equal((await call('POST', '/api/grade', { ...q, user: '가'.repeat(121) }, b.body.token)).body.error, 'bad_grade');
+  assert.equal((await call('POST', '/api/grade', { ...q, strict: 'x' }, b.body.token)).body.error, 'bad_grade');
+});

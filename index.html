@@ -647,10 +647,17 @@ give up — she refused to give up her dream</pre>
         <div class="srs-presets" id="srs-presets" role="radiogroup" aria-label="복습 주기"></div>
       </div>
     </div>
-    <!-- 앱 키보드: 폰·패드의 예문 모드 직접 입력 -->
-    <div class="card touch-only" id="set-kb" data-tab="quiz" data-only="ex">
+    <!-- 앱 키보드: 폰·패드의 직접 입력 (예문 모드 영어 · 단어 모드 한글) -->
+    <div class="card touch-only" id="set-kb" data-tab="quiz">
       <div class="label">앱 키보드</div>
       <label class="switch-row"><span>직접 입력 때 앱 키보드 사용</span><input type="checkbox" role="switch" class="switch" id="opt-appkb"></label>
+      <div data-only="word">
+        <div class="label mt">한글 자판</div>
+        <div class="seg" id="seg-kokb">
+          <button data-v="qwerty">쿼티</button>
+          <button data-v="cji">천지인</button>
+        </div>
+      </div>
       <div class="label mt">키 높이</div>
       <div class="seg" id="seg-kb">
         <button data-v="s">낮게</button>

@@ -9,7 +9,8 @@
 
 | 파일 | 하는 일 |
 |---|---|
-| `worker.js` | 서버 코드: 가입·로그인·복구·비밀번호 바꾸기·계정 지우기·진도 파일 받기/올리기 |
+| `worker.js` | 서버 코드: 가입·로그인·복구·비밀번호 바꾸기·계정 지우기·진도 파일 받기/올리기·같이 쓰는 정답 기억(`/api/grade`) |
+| `../js/grade-prompt.js` | AI 채점 지시문 (앱과 같이 씀). `worker.js`가 import하므로 올릴 땐 묶어서 한 파일로 |
 | `schema.sql` | D1 데이터베이스 표 (처음 한 번 실행) |
 | `wrangler.toml` | 명령줄(wrangler)로 올릴 때의 설정 |
 
@@ -18,6 +19,7 @@
 - 주소: `https://voca-account.lexioative.workers.dev` (Worker `voca-account`, D1 `voca`)
 - 2026-11-28에 Claude가 Cloudflare API로 올렸어요. 아래 대시보드 순서와 결과는 같아요.
 - 2026-11-28(두 번째): 관리자 초기화를 넣어 다시 올림. `ADMINS = ssfw4756`(관리자 아이디). 초대 코드·사람 수·앱 주소 설정은 그대로 둠.
+- 2026-12-01: 같이 쓰는 정답 기억(`/api/grade`)을 넣어 다시 올림. D1에 `grades` 표를 만들고(`schema.sql` 맨 아래), `worker.js`를 esbuild로 묶어 코드만 바꿈(설정·비밀 값·D1 연결은 그대로).
 - `ORIGINS`: `https://lexioative.pages.dev,https://danikim8765-collab.github.io` (새 앱 주소 + 예전 주소. 쉼표로 여러 개)
 - 초대 코드(`INVITE`)는 Cloudflare 비밀 값이라 여기 안 적어요. 바꾸려면 대시보드 → Workers & Pages → voca-account → Settings → Variables and Secrets에서 고쳐요.
 
@@ -51,7 +53,10 @@
 
 ## 코드를 고친 뒤
 
-`worker.js`를 고쳤으면 4번처럼 대시보드에서 다시 붙여 넣고 **Deploy** 해요(또는 `npx wrangler deploy`).
+`worker.js`가 `../js/grade-prompt.js`를 불러 써서, 올릴 땐 한 파일로 묶어요.
+
+- 명령줄: `npx wrangler deploy` (wrangler가 알아서 묶음)
+- 대시보드: `npx esbuild server/worker.js --bundle --format=esm --outfile=worker.bundle.js`로 묶은 `worker.bundle.js`를 4번처럼 붙여 넣고 **Deploy**
 
 표를 바꿔야 하면 `schema.sql`에 적은 것을 D1 Console에서 실행해요.
 
@@ -70,4 +75,8 @@
   - 합치는 건 앱이 해요(`js/sync.js`). 서버는 저장만 해요.
   - 파일 하나 1.5MB, 계정 하나에 모두 합쳐 6MB, 파일 12개까지예요.
 - **계정 지우기:** 비밀번호가 맞아야 하고, 진도와 로그인을 모두 지워요.
+- **같이 쓰는 정답 기억 (`POST /api/grade`, `grades` 표):** 단어 모드 직접 입력에서 Claude가 맞다(2점)고 한 답만 모아서 다른 사람도 AI 없이 정답을 받게 해요.
+  - 앱이 Claude 키를 같이 보내면 서버가 지시문(`js/grade-prompt.js`)을 직접 만들어 그 키로 Claude에 묻고, 맞음이면 저장해요. 키는 저장·기록하지 않아요.
+  - 키 없이 오면 기억만 찾아봐요. 열쇠는 지시문 버전 + 단어 + 단어장 뜻 + 답이에요.
+  - 잘못 들어간 걸 지우려면 D1 Console에서 `DELETE FROM grades WHERE word = '…' AND answer = '…'`.
 - **테스트:** `tests/server.test.mjs`는 서버만, `tests/account.test.mjs`는 앱과 서버를 같이 봐요. D1은 Node의 SQLite로 흉내 내요.

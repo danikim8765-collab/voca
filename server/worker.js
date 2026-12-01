@@ -16,6 +16,15 @@
 // - 비밀번호를 8번 연달아 틀리면 15분 잠금
 // - 비밀번호를 잊으면 관리자가 초기화 코드를 만들어 주고, 앱의 '비밀번호 찾기'에 넣어 새 비밀번호를 만듦(POST /api/recover).
 //   관리자도 비밀번호는 볼 수 없음. 예전 앱은 가입·비밀번호 바꾸기 때 받은 복구 코드를 보여 줬음(지금도 그대로 돌려줘서 예전 앱이 안 깨짐)
+//
+// 같이 쓰는 정답 기억 (POST /api/grade, grades 표):
+// - 단어 모드 직접 입력에서 규칙 채점이 정답이 아니라고 할 때 앱이 먼저 여기에 물어봄. 누가 이미 맞다고 받은 답이면 AI 없이 정답
+// - Claude 키(sk-ant-)를 쓰는 사람은 채점도 이 서버를 거침: 서버가 지시문을 직접 만들어(js/grade-prompt.js) 그 사람 키로 Claude에 묻고,
+//   Claude가 맞다(2점)고 한 답만 저장. 앱이 결과를 지어 보내거나 지시문을 바꿀 수 없어서 품질이 낮은 AI의 채점이 섞이지 않음
+// - Claude 키는 Anthropic에 보내는 데만 쓰고 저장·기록하지 않음
+// - 이 파일은 ../js/grade-prompt.js를 import함. Cloudflare에 올릴 땐 묶어서(wrangler 또는 esbuild) 한 파일로 (server/README.md)
+
+import { SYSTEM, CLAUDE_SCHEMA, gradePrompt, GRADE_V, GRADE_CLAUDE_MODEL, CLAUDE_VERSION, STRICT_RANK, gradeText, GRADE_MAX, cleanTypo, parseGrade } from '../js/grade-prompt.js';
 
 const DAY = 86400000;
 const SESSION_DAYS = 180;
@@ -254,6 +263,59 @@ async function adminReset(req, env, me) {
   return { id, name: u.name, code };
 }
 
+// ---------- 같이 쓰는 정답 기억 ----------
+const CLAUDE_API = 'https://api.anthropic.com/v1/messages';
+const CLAUDE_KEY_RE = /^sk-ant-[A-Za-z0-9_-]{20,300}$/;
+const gradeKey = (word, meaning, user) => sha(`v${GRADE_V}\n${word}\n${meaning}\n${user}`);
+// 그 사람 키로 Claude에 채점을 물음. 실패면 { why } (상태 번호 등. 키는 어디에도 안 남김)
+async function claudeGrade(env, key, q) {
+  let res;
+  try {
+    res = await (env.FETCH || fetch)(CLAUDE_API, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': CLAUDE_VERSION },
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({
+        model: GRADE_CLAUDE_MODEL,
+        max_tokens: 2048,
+        system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: CLAUDE_SCHEMA } },
+        messages: [{ role: 'user', content: gradePrompt(q) }],
+      }),
+    });
+  } catch { return { why: 'network' }; }
+  if (!res.ok) return { why: String(res.status) };
+  let msg;
+  try { msg = await res.json(); } catch { return { why: 'bad_reply' }; }
+  if (msg.stop_reason !== 'end_turn') return { why: 'cut' };
+  const out = parseGrade((msg.content || []).filter(b => b.type === 'text').map(b => b.text).join(''));
+  return out ? { out } : { why: 'bad_reply' };
+}
+// body { word, meaning, user, strict, typo?, key? } → { result: {score, missing, note} | null, hit?, asked?, why? }
+// key(Claude 키)가 없으면 기억만 찾아봄. 있으면 기억에 없을 때 Claude로 채점하고 맞으면 저장
+async function grade(req, env, me) {
+  const b = await readBody(req);
+  const word = gradeText(b.word), meaning = gradeText(b.meaning), user = gradeText(b.user);
+  const rank = STRICT_RANK[b.strict];
+  if (!word || !meaning || !user || word.length > GRADE_MAX.word || meaning.length > GRADE_MAX.meaning || user.length > GRADE_MAX.user || rank === undefined) {
+    throw bad('bad_grade', '채점할 내용이 이상해요');
+  }
+  const k = await gradeKey(word, meaning, user);
+  const row = await env.DB.prepare('SELECT strict, note FROM grades WHERE k = ?').bind(k).first();
+  if (row && row.strict >= rank) return { result: { score: 2, missing: 0, note: row.note }, hit: true };
+  const key = String(b.key || '');
+  if (!key) return { result: null };
+  if (!CLAUDE_KEY_RE.test(key)) throw bad('bad_ai_key', 'Claude 키가 아니에요');
+  const r = await claudeGrade(env, key, { word, meaning, user, strict: b.strict, typo: cleanTypo(b.typo, user, meaning) });
+  if (!r.out) return { result: null, asked: true, why: r.why };
+  if (r.out.score === 2) {
+    await env.DB.prepare(`INSERT INTO grades (k, word, meaning, answer, strict, note, user, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(k) DO UPDATE SET strict = MAX(strict, excluded.strict), note = excluded.note, user = excluded.user, at = excluded.at`)
+      .bind(k, word, meaning, user, rank, r.out.note.slice(0, 80), me.user, Date.now()).run();
+  }
+  return { result: r.out, asked: true };
+}
+
 export async function handle(req, env) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req, env) });
   const path = new URL(req.url).pathname.replace(/\/+$/, '');
@@ -273,6 +335,7 @@ export async function handle(req, env) {
     if (m === 'POST' && path === '/api/password') return json(req, env, await changePassword(req, env, me));
     if (m === 'GET' && path === '/api/files') return json(req, env, await getFiles(env, me, new URL(req.url).searchParams.get('have') || ''));
     if (m === 'PUT' && path === '/api/files') return json(req, env, await putFiles(req, env, me));
+    if (m === 'POST' && path === '/api/grade') return json(req, env, await grade(req, env, me));
     if (m === 'DELETE' && path === '/api/account') return json(req, env, await deleteAccount(req, env, me));
     if (m === 'GET' && path === '/api/admin/users') return json(req, env, await adminUsers(env, me));
     if (m === 'POST' && path === '/api/admin/reset') return json(req, env, await adminReset(req, env, me));

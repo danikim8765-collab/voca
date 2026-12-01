@@ -1043,3 +1043,52 @@ test('지금 바로 하자는 말인지 (바로 가기를 버튼 없이)', async
   for (const t of ['오늘 거 시작하자', 'DAY 30만 풀래', '오답 단어장 열어 줘', '추가 학습 30개 하자', '일정표 보여줘', 'ㄱㄱ']) assert.equal(saysGo(t), true, t);
   for (const t of ['오늘 뭐부터 할까?', '시작해도 될까', '나중에 풀래', '단어장 열어 줄 수 있어?', 'fatal 뜻이 뭐야']) assert.equal(saysGo(t), false, t);
 });
+
+test('같이 쓰는 정답 기억: 로그인했으면 서버를 먼저 · Claude 키면 서버를 거쳐 채점 · 다른 AI 키는 기억만 읽고 바로 물음', async () => {
+  const { setGradeServer, sharedGradeOn } = await import('../js/ai.js');
+  const srv = 'https://acct.test';
+  setGradeServer(() => ({ token: 'tok', server: srv }));
+  try {
+    // AI 키가 없어도: 기억에 있으면 정답 (shared 표시), 없으면 null
+    store.delete('voca.ai.on.v1');
+    assert.equal(sharedGradeOn(), true);
+    reply = () => json({ result: { score: 2, missing: 0, note: '' }, hit: true });
+    assert.deepEqual(await aiGradeMeaning(Q), { score: 2, missing: 0, note: '', shared: true });
+    assert.equal(calls[0].url, `${srv}/api/grade`);
+    assert.equal(calls[0].opts.headers.Authorization, 'Bearer tok');
+    assert.equal(JSON.parse(calls[0].opts.body).key, undefined);
+    reply = () => json({ result: null });
+    assert.equal(await aiGradeMeaning(Q), null);
+    assert.equal(calls.length, 2);
+    // Groq 키: 서버엔 키를 안 보내고, 기억에 없으면 Groq에 바로
+    store.set('voca.ai.on.v1', '1');
+    store.set('voca.ai.v1', JSON.stringify({ key: 'gsk_x', provider: 'groq', model: 'openai/gpt-oss-120b' }));
+    calls = [];
+    reply = url => (url.startsWith(srv) ? json({ result: null }) : json({ choices: [{ message: { content: '{"score":2,"missing":0,"note":""}' }, finish_reason: 'stop' }] }));
+    assert.deepEqual(await aiGradeMeaning(Q), { score: 2, missing: 0, note: '' });
+    assert.equal(JSON.parse(calls[0].opts.body).key, undefined);
+    assert.match(calls[1].url, /groq/);
+    // Claude 키: 키를 서버에 보내고, 서버가 채점한 걸 씀 (Anthropic에 바로 안 감)
+    store.set('voca.ai.v1', JSON.stringify({ key: 'sk-ant-k', provider: 'claude' }));
+    calls = [];
+    const q2 = { ...Q, user: '치명적' };
+    reply = () => json({ result: { score: 1, missing: 1, note: '하나 빠짐' }, asked: true });
+    assert.deepEqual(await aiGradeMeaning(q2), { score: 1, missing: 1, note: '하나 빠짐' });
+    assert.equal(calls.length, 1);
+    assert.equal(JSON.parse(calls[0].opts.body).key, 'sk-ant-k');
+    // 이 기기 기억에도 넣어서 다음엔 서버도 안 부름
+    assert.deepEqual(await aiGradeMeaning(q2), { score: 1, missing: 1, note: '하나 빠짐' });
+    assert.equal(calls.length, 1);
+    // 서버가 Claude에 물었는데 실패하면 null (바로 다시 묻지 않음)
+    reply = () => json({ result: null, asked: true, why: '429' });
+    assert.equal(await aiGradeMeaning({ ...Q, user: '결정적' }), null);
+    assert.equal(calls.length, 2);
+    // 서버가 안 되면 예전처럼 Anthropic에 바로
+    reply = url => (url.startsWith(srv) ? json({}, 500) : json({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"score":0,"missing":2,"note":""}' }] }));
+    assert.equal((await aiGradeMeaning({ ...Q, user: '귀여운' })).score, 0);
+    assert.match(calls.at(-1).url, /anthropic/);
+    // 오프라인이면 서버도 안 봄
+    online = false;
+    assert.equal(sharedGradeOn(), false);
+  } finally { setGradeServer(null); }
+});
