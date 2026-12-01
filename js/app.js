@@ -8272,9 +8272,10 @@ function quizKey(a) {
 }
 
 // 4지선다: 보기 키를 꾹 누르고 있으면 Enter 없이 바로 채점 (한 손으로 키보드를 쓰는 사람, 2026-11-30 사용자 요청).
-// 짧게 누르면 지금처럼 고르기만. 누르는 동안 보기 테두리를 따라 파란 선이 한 바퀴 돌고, 다 돌면 그 보기를 누른 것과 같음
-const HOLD_MS = 450;
-let hold = null; // { code, c: 보기 버튼, t: 타이머, done: 다 돌았음, off: 뗀 것 같아 기다리는 타이머 }
+// 짧게 누르면 지금처럼 고르기만. 꾹 누른 채 조금(HOLD_WAIT) 있으면 보기 테두리를 따라 파란 선이 한 바퀴 돌고(HOLD_MS), 다 돌면 그 보기를 누른 것과 같음.
+// 바로 돌지 않는 건, 한 번 누르고 Enter를 치는 사람에겐 선이 아예 안 보이게 (누를 때마다 선이 번쩍이면 난잡해 보여서, 2026-12-01 사용자 요청)
+const HOLD_WAIT = 300, HOLD_MS = 450;
+let hold = null; // { code, c: 보기 버튼, wait: 선을 그리기 전 타이머, t: 선 타이머, done: 다 돌았음, off: 뗀 것 같아 기다리는 타이머 }
 const heldKeys = new Set(); // 지금 눌려 있는 키 (bind의 keydown·keyup에서)
 let keyAgain = false; // 방금 keydown이 꾹 누르는 동안 반복해 온 것인지
 // 어떤 기기는 꾹 누르는 동안 '뗌 → 누름'을 번갈아 보냄. 떼고 잠깐(90ms) 안에 다시 눌리면 계속 누르고 있는 걸로
@@ -8283,6 +8284,11 @@ function startHold(code) {
   stopHold();
   const c = $('#q-actions .choice.picked:not(:disabled)');
   if (!c) return;
+  const wait = setTimeout(() => { if (hold && hold.wait === wait) { hold.wait = null; ringHold(c); } }, HOLD_WAIT);
+  hold = { code, c, wait, t: null, done: false, off: null };
+}
+function ringHold(c) {
+  if (!hold || hold.c !== c || hold.off || !c.isConnected || c.disabled) return;
   // 테두리 선: 보기 크기·모서리에 맞춘 둥근 사각형을 둘레 길이만큼 그려 감 (pathLength 없이 px로, 오래된 사파리도)
   const r = c.getBoundingClientRect(), cs = getComputedStyle(c), bw = parseFloat(cs.borderTopWidth) || 0, sw = 3;
   const w = r.width - sw, h = r.height - sw, rx = Math.max(0, Math.min((parseFloat(cs.borderTopLeftRadius) || 0) - sw / 2, w / 2, h / 2));
@@ -8294,7 +8300,7 @@ function startHold(code) {
     hold.done = true;
     if (!hold.off) fireHold(); // 뗀 것 같아 기다리는 중이면, 다시 눌리면(keepHold) 그때 채점
   }, HOLD_MS);
-  hold = { code, c, t, done: false, off: null };
+  hold.t = t;
 }
 function fireHold() {
   const h = hold;
@@ -8310,9 +8316,11 @@ function keepHold() {
   clearTimeout(hold.off);
   hold.off = null;
   if (hold.done) fireHold();
+  else if (!hold.t && !hold.wait) ringHold(hold.c);
 }
 function stopHold() {
   if (!hold) return;
+  clearTimeout(hold.wait);
   clearTimeout(hold.t);
   clearTimeout(hold.off);
   hold.c.classList.remove('holding');
