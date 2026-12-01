@@ -4500,13 +4500,22 @@ function renderSynQuestion(w) {
 // 위 진행 막대 · 숫자: 문제 수로 셈 (지금까지 푼 문제 / 이번 학습에서 풀 문제 전부, 다시 나올 문제 포함).
 // 예전엔 '한 번이라도 맞힌 단어 / 단어 수'라서, 틀려서 다시 나올 문제가 남았는데도 막대가 다 차고 10/10이 됐음 (2026-11-29 사용자 신고)
 // 숫자는 홈 '이어서 학습하기'와 같은 '끝낸 단어 / 이번 학습 단어 수' (예전엔 다시 나온 문제까지 센 문제 수라 홈과 달랐음, 2026-11-29 사용자 신고)
-// 단어를 다 끝냈어도 다시 나올 문제가 남았으면 막대를 다 채우지 않고 '· 다시 n'을 붙임 (마지막 문제를 풀어야 다 참)
+// 다시 나올 문제가 잡혀 있으면 '· 다시 n'을 붙임. 틀려서 다시 잡히는 그 순간부터 (예전엔 단어를 다 끝낸 뒤에야 보여서,
+// 20/20인 줄 알았는데 문제가 더 나왔음, 2026-12-01 사용자 요청). 막대는 마지막 문제를 풀어야 다 참
 function quizProgress() {
   const total = Math.max(1, session.total), done = Math.min(total, session.done.length);
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
   $('#quiz-bar').style.width = `${fill * 100}%`;
-  $('#quiz-count').textContent = `${done}/${total}${left && done >= total ? ` · 다시 ${left}` : ''}`;
+  const again = againLeft();
+  const box = $('#quiz-count');
+  box.textContent = `${done}/${total}`;
+  if (again) box.appendChild(el('span', 'again', ` · 다시 ${again}`));
+}
+// 남은 문제 중 다시 나오는 것(이번 학습에서 이미 한 번 나온 문제)의 수. 처음 보는 단어는 빼고 셈
+function againLeft() {
+  const seen = new Set(session.queue.slice(0, session.pos));
+  return session.queue.slice(session.pos).filter(k => seen.has(k)).length;
 }
 // 이번 학습에서 다시 나오게 큐에 넣음 (설정의 '다시 나오기'). 반환: 정답 화면 꼬리말
 function againLater(id, kind) {
