@@ -1092,10 +1092,10 @@ html:not(.desk) .desk-only { display: none; }
 .ask-form input:focus { outline: none; border-color: var(--primary); }
 .ask-form .btn { width: auto; flex: none; margin-bottom: 0; }
 .q-tools { display: flex; gap: 6px; flex-wrap: wrap; }
-#btn-hint:not(.say), #btn-idk, #btn-qreport, .kb-hint:not(.say) { width: 40px; min-width: 40px; padding: 0; border-radius: 50%; }
-#btn-hint:not(.say) .lbl, #btn-idk .lbl, #btn-qreport .lbl, .kb-hint:not(.say) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-#btn-hint .ic, #btn-idk .ic, #btn-qreport .ic, .kb-hint .ic { width: 21px; height: 21px; }
-.q-tools #btn-hint, .q-tools #btn-idk, .q-tools #btn-qreport { background: var(--card); color: var(--text2); }
+#btn-hint:not(.say), #btn-idk, #btn-qreport, #btn-qback, .kb-hint:not(.say) { width: 40px; min-width: 40px; padding: 0; border-radius: 50%; }
+#btn-hint:not(.say) .lbl, #btn-idk .lbl, #btn-qreport .lbl, #btn-qback .lbl, .kb-hint:not(.say) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#btn-hint .ic, #btn-idk .ic, #btn-qreport .ic, #btn-qback .ic, .kb-hint .ic { width: 21px; height: 21px; }
+.q-tools #btn-hint, .q-tools #btn-idk, .q-tools #btn-qreport, .q-tools #btn-qback { background: var(--card); color: var(--text2); }
 /* 직접 입력 문제의 힌트 전구도 깃발·4지선다 전구처럼 동그란 바탕 (예전엔 아이콘만 있어 위 깃발과 짝이 안 맞았음) */
 .kb-hint:not(.say) { background: var(--card); color: var(--text2); box-shadow: var(--shadow); }
 .q-tools .btn { width: auto; margin-bottom: 0; }

@@ -4512,6 +4512,7 @@ function quizProgress() {
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
   $('#quiz-bar').style.width = `${fill * 100}%`;
+  showBackBtn();
   const again = againLeft();
   const box = $('#quiz-count');
   box.textContent = `${done}/${total}`;
@@ -6202,6 +6203,11 @@ function keepView(x) {
   const actions = $('#q-actions');
   x.view = { kids: [...actions.childNodes], cls: actions.className, data: { ...actions.dataset }, phone: $('#quiz').classList.contains('phone-choices') };
   return x;
+}
+// 화면의 '앞 문제' 버튼 (← 키가 없는 폰·태블릿용, 2026-12-02 사용자 요청): 문제를 푸는 중이고 앞 문제가 있을 때만.
+// 문제를 그리거나 답할 때마다 부르는 quizProgress에서 같이 정함
+function showBackBtn() {
+  $('#btn-qback').hidden = !(session && q && !q.answered && !backFrom && prevQ && prevQ.s === session && prevQ.q !== q);
 }
 function goBack() {
   if (!session || current !== 'quiz' || !q || (backFrom && backFrom.s === session)) return false;
@@ -8098,6 +8104,7 @@ function bind() {
   $('#fb-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFbTab(b.dataset.t); });
   setupSheetDrag();
   $('#btn-next').addEventListener('click', next);
+  $('#btn-qback').addEventListener('click', () => goBack());
   $('#btn-res-home').addEventListener('click', () => goHome());
 
   $('#btn-settings-back').addEventListener('click', () => goHome());
@@ -8498,7 +8505,7 @@ function renderKeys() {
   held.append(el('span', null, '보기 바로 채점'), el('span', 'key-chip fixed', '보기 키 꾹'));
   box.append(fixed, held);
   // 퀴즈 버튼에 마우스를 올리면 단축키가 보이게
-  for (const [id, a, name] of [['#btn-hint', 'hint', '힌트'], ['#btn-idk', 'idk', '모르겠어요'], ['#fb-speak', 'speak', '발음 듣기'], ['#fb-mark', 'mark', '형광펜'], ['#btn-quit', 'quit', '그만하기']]) {
+  for (const [id, a, name] of [['#btn-hint', 'hint', '힌트'], ['#btn-idk', 'idk', '모르겠어요'], ['#fb-speak', 'speak', '발음 듣기'], ['#fb-mark', 'mark', '형광펜'], ['#btn-quit', 'quit', '그만하기'], ['#btn-qback', 'back', '앞 문제 다시 보기']]) {
     $(id).title = keymap[a] ? `${name} (${keyLabel(keymap[a])})` : name;
   }
 }
