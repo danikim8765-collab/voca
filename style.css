@@ -448,6 +448,10 @@ button { cursor: pointer; }
 .kb-cji .key.wide { flex: 1; }
 .kb-cji .key.dot { font-size: 34px; font-weight: 900; }
 .kb[hidden], .kb-wait[hidden] { display: none; }
+/* 아이패드 자판: 화면 양쪽 끝까지 (입력칸·안내 줄은 가운데 폭 그대로), 둘째 줄 들여쓰기는 빈자리로 */
+.kb-pad { width: calc(100vw - 12px); margin-left: calc(50% - 50vw + 6px); }
+.kb-pad .kb-row:nth-child(2) { padding: 0; }
+.kb-pad .key.enter, .kb-pad .key.space { font-size: 17px; }
 .type-help { font-size: 12px; color: var(--muted); margin: -2px 0 8px 4px; }
 
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; z-index: 10; }

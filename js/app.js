@@ -25,6 +25,11 @@ const APP_VERSION = '202612012356';
 const WORD = document.documentElement.dataset.mode === 'word';
 // 컴퓨터(마우스·키보드): 화면 키보드는 숨기고 실제 키보드로 입력. 넓은 창(1000px~)이면 두 칸 배치 (index.html 머리에서 정함)
 const DESK = document.documentElement.classList.contains('desk');
+// 패드(아이패드·갤럭시 탭): 화면 짧은 쪽이 600px 넘는 터치 기기. 앱 키보드를 아이패드 자판 배치로 (⌫ 첫 줄 끝, 확인 둘째 줄 끝, ⇧ 양쪽)
+const PAD = !DESK && Math.min(screen.width, screen.height) >= 600;
+// 키 너비(flex) 정하기 · 빈자리
+const flexOf = (b, n) => { b.style.flex = String(n); return b; };
+const keyGap = n => flexOf(el('span', 'key-gap'), n);
 const wideDesk = () => DESK && window.innerWidth >= 1000;
 const P = WORD ? 'voca.word.' : 'voca.';
 const KEY = {
@@ -4996,21 +5001,26 @@ function renderKoKeyboard(actions, helpText, submit) {
       board.appendChild(r);
     }
   } else {
-    const letters = [];
-    const shiftKey = key('⇧', 'wide fn shift', () => {
-      const now = Date.now();
-      shift = shift ? (shift === 1 && now - (shiftKey.at || 0) < 350 ? 2 : 0) : 1;
-      shiftKey.at = now;
-      paint();
-    });
+    const letters = [], shiftKeys = [];
+    let shiftAt = 0;
+    const shiftKey = () => {
+      const b = key('⇧', 'wide fn shift', () => {
+        const now = Date.now();
+        shift = shift ? (shift === 1 && now - shiftAt < 350 ? 2 : 0) : 1;
+        shiftAt = now;
+        paint();
+      });
+      shiftKeys.push(b);
+      return b;
+    };
     const paint = () => {
-      shiftKey.classList.toggle('on', shift > 0);
-      shiftKey.classList.toggle('lock', shift === 2);
+      for (const b of shiftKeys) { b.classList.toggle('on', shift > 0); b.classList.toggle('lock', shift === 2); }
       for (const b of letters) b.textContent = shift ? DUBEOL_SHIFT[b.dataset.j] || b.dataset.j : b.dataset.j;
     };
     DUBEOL_ROWS.forEach((row, i) => {
       const r = el('div', 'kb-row');
-      if (i === 2) r.appendChild(shiftKey);
+      if (i === 1 && PAD) r.appendChild(keyGap(.4));
+      if (i === 2) r.appendChild(PAD ? flexOf(shiftKey(), 1.2) : shiftKey());
       for (const j of row) {
         const b = key(j, '', edit(() => {
           h.type(shift ? DUBEOL_SHIFT[j] || j : j);
@@ -5020,13 +5030,20 @@ function renderKoKeyboard(actions, helpText, submit) {
         letters.push(b);
         r.appendChild(b);
       }
-      if (i === 2) r.appendChild(back);
+      if (PAD) {
+        // 아이패드: ⌫는 첫 줄 끝, 확인은 둘째 줄 끝, 셋째 줄은 , 와 오른쪽 ⇧
+        if (i === 0) r.appendChild(flexOf(back, 1.4));
+        if (i === 1) r.appendChild(flexOf(okKey, 2));
+        if (i === 2) r.append(key(',', 'fn', edit(() => h.type(','))), flexOf(shiftKey(), 2.2));
+      } else if (i === 2) r.appendChild(back);
       board.appendChild(r);
     });
     const last = el('div', 'kb-row');
-    last.append(key(',', 'fn', edit(() => h.type(','))), key('띄어쓰기', 'space', edit(() => h.type(' '))), okKey);
+    if (PAD) last.append(keyGap(3), flexOf(key('띄어쓰기', 'space', edit(() => h.type(' '))), 5.4), keyGap(3));
+    else last.append(key(',', 'fn', edit(() => h.type(','))), key('띄어쓰기', 'space', edit(() => h.type(' '))), okKey);
     board.appendChild(last);
   }
+  if (PAD && !cji) board.classList.add('kb-pad');
   const down = new Map(); // pointerId → 눌린 키
   const release = id => { const b = down.get(id); if (b) { b.classList.remove('down'); down.delete(id); } };
   const stopHold = () => { clearTimeout(kb && kb.hold); clearInterval(kb && kb.repeat); };
@@ -5512,22 +5529,38 @@ function renderAppKeyboard(actions, helpText, check, autoCheck, notYet, fillsSlo
     keyFn.set(b, fn);
     return b;
   };
-  for (const row of KB_ROWS) {
-    const r = el('div', 'kb-row');
-    for (const ch of row) {
-      if (ch === '⌫') r.appendChild(key('⌫', 'wide fn', () => kb.type('back')));
-      else if (ch === "'") r.appendChild(key("'", 'fn', () => kb.type("'")));
-      else r.appendChild(key(ch, '', () => kb.type(ch)));
+  const backKey = () => key('⌫', 'wide fn', () => kb.type('back'));
+  const okKey = () => key('확인', 'enter', () => kb.submit());
+  const spaceKey = () => key('띄어쓰기', 'space', () => kb.type(' '));
+  const fnKey = ch => key(ch, 'fn', () => kb.type(ch));
+  if (PAD) {
+    // 아이패드 배치: ⌫ 첫 줄 끝, 확인 둘째 줄 끝, 셋째 줄 ' z~m -
+    board.classList.add('kb-pad');
+    const rows = [
+      [...'qwertyuiop', flexOf(backKey(), 1.4)],
+      [keyGap(.4), ...'asdfghjkl', flexOf(okKey(), 2)],
+      [keyGap(1.2), fnKey("'"), ...'zxcvbnm', fnKey('-'), keyGap(1.2)],
+      [keyGap(3), flexOf(spaceKey(), 5.4), keyGap(3)],
+    ];
+    for (const row of rows) {
+      const r = el('div', 'kb-row');
+      for (const c of row) r.appendChild(typeof c === 'string' ? key(c, '', () => kb.type(c)) : c);
+      board.appendChild(r);
     }
-    board.appendChild(r);
+  } else {
+    for (const row of KB_ROWS) {
+      const r = el('div', 'kb-row');
+      for (const ch of row) {
+        if (ch === '⌫') r.appendChild(backKey());
+        else if (ch === "'") r.appendChild(fnKey("'"));
+        else r.appendChild(key(ch, '', () => kb.type(ch)));
+      }
+      board.appendChild(r);
+    }
+    const last = el('div', 'kb-row');
+    last.append(fnKey('-'), spaceKey(), okKey());
+    board.appendChild(last);
   }
-  const last = el('div', 'kb-row');
-  last.append(
-    key('-', 'fn', () => kb.type('-')),
-    key('띄어쓰기', 'space', () => kb.type(' ')),
-    key('확인', 'enter', () => kb.submit()),
-  );
-  board.appendChild(last);
   const down = new Map(); // pointerId → 눌린 키 (누른 모양 표시)
   const release = id => { const b = down.get(id); if (b) { b.classList.remove('down'); down.delete(id); } };
   // pointerdown으로 바로 반응 (터치 지연 없음), 지우기는 길게 누르면 연속 삭제
