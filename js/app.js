@@ -603,7 +603,7 @@ function startTour() {
 }
 function goHome(viaHistory = true) {
   if (viaHistory && current !== 'home' && history.state && history.state.s) { history.back(); return; }
-  if (updateReady) { location.reload(); return; }
+  if (updateReady && !coachTalking) { location.reload(); return; } // 코치가 답하는 중이면 다음에 (답이 끊기지 않게)
   show('home', false);
   renderHome();
 }
@@ -1821,6 +1821,16 @@ function saveChat(c) {
   save(CHAT_KEY, { ...m, ...(c.sumFail ? { sumFail: c.sumFail } : {}) });
 }
 let liveChat = null; // 열린 이야기 화면이 동기화로 받은 이야기를 합치는 함수
+const whenSeen = () => new Promise(done => {
+  if (!document.hidden) return done();
+  const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); done(); } };
+  document.addEventListener('visibilitychange', f);
+});
+// 코치가 답하는 중엔 탭을 옮겨도 앱을 나가도 이어서 받음 (docs/기능기록서.md '코치와 이야기 이어 가기')
+let coachTalking = false; // 답을 받는 중 (그동안은 새 버전이 와도 새로고침을 미룸)
+let coachBack = null; // 답하는 중에 코치 탭으로 돌아오면 그 이야기 화면을 그대로 다시 엶 (새로 만들면 받던 답이 안 보였음)
+const PENDING_KEY = 'voca.coach.pending.v1'; // 이 기기에서 보내고 아직 답을 못 받은 말 { t, text } (앱이 꺼져도 다시 열면 이어 받음)
+const PENDING_MS = 30 * 60e3;
 
 // ---------- 코치가 아는 학습 기록 (두 모드가 같이 씀, 동기화를 켜면 기기끼리도) ----------
 // 문제를 풀 때마다·학습을 시작하고 끝낼 때·정답 화면에서 AI에게 물을 때 한 줄씩 (core.js cleanLog: 최근 14일, 800줄까지)
@@ -2616,7 +2626,7 @@ function quizCard(q) {
 function openCoachChat() {
   const d = $('#coach'), log = $('#cc-log'), inp = $('#cc-input'), send = $('#cc-send'), chips = $('#cc-chips'), mem = $('#cc-mem');
   const chat = loadChat();
-  const today = dateStr();
+  const today = dateStr(), opened = Date.now();
   let busy = false, card = null, mood = 'normal', open = true;
   // 받는 중인 코치 말: 받은 글(target)을 한 번에 붙이지 않고 몇 글자씩 늘려 보여 줌 (조각이 몰려 와도 고르게)
   const live = { target: '', n: 0, raf: 0, el: null, done: null };
@@ -2785,7 +2795,7 @@ function openCoachChat() {
         r.innerHTML = ICON.retry;
         r.setAttribute('aria-label', '다시 보내기');
         r.title = '다시 보내기';
-        r.addEventListener('click', () => { if (busy) return; chat.items.splice(chat.items.indexOf(m), 1); talk(m.retry, true); });
+        r.addEventListener('click', () => { if (busy || coachTalking) return; chat.items.splice(chat.items.indexOf(m), 1); talk(m.retry, true); });
         b.appendChild(r);
       }
       log.appendChild(b);
@@ -2937,12 +2947,18 @@ function openCoachChat() {
     chat.sumFail = 0;
     saveChat(chat);
   };
-  const talk = async (msg, again = false) => {
+  // tries: 앱을 나가 있는 동안 끊겨서 다시 보낸 횟수
+  const talk = async (msg, again = false, tries = 0) => {
     msg = String(msg || '').trim();
-    if (!msg || busy) return;
-    busy = true;
+    if (!msg || busy || (coachTalking && !tries)) return;
+    busy = coachTalking = true;
     let mine = again ? [...chat.items].reverse().find(m => m.who === 'me' && m.text === msg) : null;
     if (!mine) chat.items.push(mine = { who: 'me', text: msg, t: Date.now() });
+    save(PENDING_KEY, { t: mine.t, text: msg }); // 앱이 꺼져 답을 못 받으면 다시 열 때 이어 받게
+    // 앱을 나가면(화면 꺼짐·다른 앱) 폰이 연결을 끊을 수 있음 → 그동안 실패했으면 돌아왔을 때 한 번 더 보냄
+    let away = document.hidden;
+    const onVis = () => { if (document.hidden) away = true; };
+    document.addEventListener('visibilitychange', onVis);
     saveChat(chat);
     mood = 'normal';
     draw();
@@ -2955,9 +2971,18 @@ function openCoachChat() {
     const prevCoach = [...history].reverse().find(h => h.who === 'coach');
     const prevMe = [...before].reverse().find(m => m.who === 'me');
     const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', controls: controlsText(ctrlTable()), data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: liveSet }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
+    document.removeEventListener('visibilitychange', onVis);
     // 받은 말을 끝까지 보여 준 뒤에 이야기에 넣음 (실패면 받다 만 말은 지움)
     await liveEnd(res ? res.text : '');
-    busy = false;
+    if (!res && away && tries < 2 && navigator.onLine !== false) {
+      // 앱으로 돌아올 때까지 '생각하는 중'으로 기다렸다가 다시 보냄
+      if (open) draw();
+      await whenSeen();
+      busy = false;
+      return talk(msg, true, tries + 1);
+    }
+    busy = coachTalking = false;
+    save(PENDING_KEY, null);
     if (!res) {
       chat.items.push({ who: 'coach', text: coachErrorText(), t: Date.now(), err: true, retry: msg });
       mood = 'worry';
@@ -3000,6 +3025,16 @@ function openCoachChat() {
     saveChat(chat);
     sync.soon();
     if (open) draw();
+    // 답을 받는 동안 미룬 새 버전: 앱을 나가 있으면 지금 (답은 저장됨), 아니면 홈으로 갈 때
+    if (updateReady && document.hidden && current !== 'quiz') location.reload();
+  };
+  // 이 기기에서 보낸 말에 답을 못 받고 앱이 꺼졌으면(새로고침·폰이 앱을 닫음) 다시 열 때 이어 받음
+  const resumePending = () => {
+    const p = load(PENDING_KEY, null);
+    if (!p || coachTalking) return;
+    const mine = chat.items.find(m => m.who === 'me' && m.t === p.t && m.text === p.text);
+    if (!mine || Date.now() - p.t > PENDING_MS || chat.items.some(m => m.who === 'coach' && m.t > p.t && m.t < opened)) { save(PENDING_KEY, null); return; }
+    talk(p.text, true, 1);
   };
   // 자주 하는 말
   const quick = ['약한 단어 짚어 줘', '오늘 뭐부터 할까?', ...(canPlanNow() ? ['일정을 바꾸고 싶어'] : []), '퀴즈 내 줘'];
@@ -3113,7 +3148,7 @@ function openCoachChat() {
     else if (e.target === inp && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.stopPropagation(); submit(); }
   };
   // 다른 탭으로 가면 (show가 부름): 받는 중인 말은 마저 받아 저장만 하고 화면은 그만 그림
-  coachLeave = () => {
+  const leave = () => {
     open = false;
     schedHook = null;
     d.style.height = d.style.top = '';
@@ -3121,7 +3156,21 @@ function openCoachChat() {
     document.removeEventListener('keydown', key, true);
     if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
   };
+  coachLeave = leave;
+  // 답하는 중에 코치 탭으로 돌아오면 이 화면을 그대로 다시 엶: 받던 말이 이어서 보이고 끝나면 이야기에 들어감
+  coachBack = () => {
+    if (!busy) return false;
+    open = true;
+    coachLeave = leave;
+    liveChat = () => { saveChat(chat); if (open && !busy) draw(); };
+    schedHook = text => { chat.items.push({ who: 'app', text, t: Date.now(), hide: true }); saveChat(chat); if (open && !busy) draw(); };
+    document.addEventListener('keydown', key, true);
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+    draw();
+    return true;
+  };
   document.addEventListener('keydown', key, true);
+  resumePending();
 }
 
 // ---------- 코치 + AI ----------
@@ -3359,7 +3408,7 @@ function openCoach() {
   if (coachLeave) { const f = coachLeave; coachLeave = null; f(); }
   show('coach');
   schedHook = null;
-  if (aiCoachOnline()) openCoachChat(); else drawCoachPlain();
+  if (aiCoachOnline()) { if (!(coachBack && coachBack())) openCoachChat(); } else drawCoachPlain();
   syncSchedBtns();
 }
 // ---------- 내 일정표 (홈 위 달력 단추 · 코치 화면 위 단추, docs/기능기록서.md '내 일정표') ----------
@@ -3465,6 +3514,7 @@ function setSchedDay(day, v) {
   renderSched();
 }
 function drawCoachPlain() {
+  coachBack = null; // 이야기 화면을 지웠으니 답하는 중이던 화면은 다시 열지 않음 (답은 저장됨)
   const say = coachSay();
   $('#cc-char').innerHTML = coachSvg(say.mood);
   $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 코치`;
@@ -8606,7 +8656,7 @@ async function checkUpdate() {
       // 같은 새 버전으로는 한 번만 자동 새로고침 (혹시 옛 파일이 계속 오면 무한 새로고침 방지)
       try { if (sessionStorage.getItem('voca.reloadFor') === v) return; sessionStorage.setItem('voca.reloadFor', v); } catch {}
       updateReady = true;
-      if (current !== 'quiz') location.reload(); // 퀴즈 중이면 끝나고 홈으로 갈 때 새로고침
+      if (current !== 'quiz' && !coachTalking) location.reload(); // 퀴즈 중·코치가 답하는 중이면 끝나고(홈으로 갈 때) 새로고침
     }
   } catch {}
 }
