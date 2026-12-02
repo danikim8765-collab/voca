@@ -5062,14 +5062,25 @@ function renderKoKeyboard(actions, helpText, submit) {
       return true;
     },
   };
-  actions.append(top, box, board);
+  // 채점 기다리는 동안: 폰 키보드를 쓸 때처럼 키보드를 내리고 입력칸 아래에 긴 'AI 확인 중…' 버튼만 보여 줌
+  const wait = el('button', 'btn primary kb-wait');
+  wait.type = 'button';
+  wait.disabled = true;
+  wait.hidden = true;
+  actions.append(top, box, board, wait);
   render();
   if (!DESK) requestAnimationFrame(() => { $('.quiz-body').style.paddingBottom = `${actions.offsetHeight + 12}px`; });
   return {
     get: () => h.value,
     empty: () => { box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); },
     done: () => {},
-    lock: label => { locked = !!label; okKey.textContent = label || '확인'; board.classList.toggle('busy', locked); },
+    lock: label => {
+      locked = !!label;
+      board.hidden = locked;
+      wait.hidden = !locked;
+      wait.textContent = label || '';
+      caret.style.visibility = locked ? 'hidden' : '';
+    },
   };
 }
 
