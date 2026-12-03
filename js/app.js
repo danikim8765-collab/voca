@@ -3,7 +3,7 @@ import {
   applyResult, buildPlan, pickReview, pickSrsReview, reviewPace, retentionCurve, PRESETS, normalizeStat, isDue, dateStr, DAY_START_HOUR, daysBetween, pickDistractors, shuffle,
   highlightMeaning, nextLetterHint, nearLetters, typingHintTarget, blankUnit, answerWordCount, coachFeedback, makeWordFinder, addDays, gradeMeaning, pickMeaningDistractors,
   synAnt, mergeMarks, nearestKey, makeSynQuestion, hasSynAnt, shortMeaning, examAt, restAt, mergeChats, mergeCoachChat, mergeCoachData, sameCoachData, cleanLog, activityDigest, AGAIN_SLOTS, AGAIN_REC, AGAIN_OLD, AGAIN_FULL, cleanAgain, sameAgain, requeue, findMentioned, coachPlan, cleanRest, isRestDay, studyDays, questionKind,
-  willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, dueBacklog, spreadBacklog, SPREAD_MIN, withPause, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, WEAK_STAGE, KEEP_SIZE,
+  willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, dueBacklog, spreadBacklog, SPREAD_MIN, withPause, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, lapTwoStart, lapChoice, WEAK_STAGE, KEEP_SIZE,
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
 } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey } from './mywords.js';
@@ -2042,7 +2042,28 @@ function optionIntoSettings(o, extra = {}) {
   for (const d of o.days || []) loads[d.date] = dayLoad(d);
   for (const [d, w] of Object.entries(extra)) loads[d] = w;
   settings.loads = cleanLoads(loads);
+  // 총정리 1바퀴 · 2바퀴 나누기 (2026-12-03 사용자 신고: 코치가 말로는 못 정했음). 시험일·총정리 첫날·끝·공부량을 다 넣은 다음에 셈
+  if ((o.lap1 || o.lap2) && ex) {
+    if (coach) { const p = coachPlanNow(); if (p) settings.coachGoal = p.goal; }
+    const g = sweepGoal();
+    if (g && g < ex) settings.sweepKind = cleanSweepKind({ ...cleanSweepKind(settings.sweepKind), lap1: lapChoice(g, sweepUntil(), restNow(), { n: o.lap1, from: o.lap2 }) });
+  }
 }
+// 총정리 바퀴 나누기 { g: 첫날, D: 총정리 날 수, L1: 1바퀴 날 수, lap2: 2바퀴 첫날('' = 없음) }. o를 주면 그 안대로(설정은 그대로 둠). 총정리 일정이 없으면 null
+function lapsWith(o = null, extra = {}) {
+  const snap = o ? JSON.stringify(settings) : '';
+  try {
+    if (o) optionIntoSettings(o, extra);
+    const g = sweepGoal(), ex = settings.exam;
+    if (!g || !ex || g >= ex) return null;
+    const u = sweepUntil(), rest = restNow(), lap1 = cleanSweepKind(settings.sweepKind).lap1;
+    const D = Math.max(1, studyDays(g, u, rest)), L1 = lapOneDays(D, lap1);
+    return { g, D, L1, lap2: lapTwoStart(g, u, rest, lap1) };
+  } finally {
+    if (o) { for (const k of Object.keys(settings)) delete settings[k]; Object.assign(settings, JSON.parse(snap)); }
+  }
+}
+const lapsText = l => (l.L1 === l.D ? `${l.D}일 동안 전체 한 바퀴 (2바퀴 없음)` : `전체 ${l.L1}일 + 약한 단어 ${l.D - l.L1}일 · 2바퀴 ${fmtDay(l.lap2)}(${weekday(l.lap2)})부터`);
 // 날짜별 양: o가 없으면 지금 일정. 반환 { days: dayForecast 결과, exam, goal, today(오늘 새 단어를 따로 정했으면) }
 function forecastWith(o = null, extra = {}) {
   const snap = JSON.stringify(settings);
@@ -2111,6 +2132,7 @@ function calendarText() {
   if (sh) lines.push(`정한 개수대로면 시험 전까지 ${sh}가 남아요 (개수를 정하지 않은 날이 없어서 나눠 맡을 날이 없음)`);
   return lines.join('\n');
 }
+const anyChange = o => !!((o.days || []).length || o.exam || o.goal || o.sweepEnd || o.lap1 || o.lap2 || o.rest || o.perDay || o.review || o.today != null || o.mainPlan || o.restX);
 // 코치 안의 주 단어장 이름 → 단어장 id와 기간(mainPlan: { id, from, until }). 정확히 같은 이름 → 이름이 들어 있는 것. 못 찾았거나 지금과 달라지는 게 없으면 뺌.
 // 다른 단어장 복습 간격(restX)도 지금과 같거나 내 단어장이 없으면 뺌. 바꾸는 게 하나도 없게 된 안은 버림
 function resolveBookOpts(opts) {
@@ -2119,6 +2141,7 @@ function resolveBookOpts(opts) {
   return (opts || []).map(o => {
     const out = { ...o };
     delete out.main; delete out.mainFrom; delete out.mainUntil;
+    if ((o.lap1 || o.lap2) && !lapsWith(o)) { out.lap1 = 0; out.lap2 = ''; if (!o.main && !o.restX && !anyChange(out)) return null; }
     if (!o.main && !o.restX) return out;
     if (o.main) {
       const n = squash(o.main), all = [BOOK_CSV, ...myBookList().map(b => b.id)];
@@ -2128,8 +2151,7 @@ function resolveBookOpts(opts) {
       if (has && plan && JSON.stringify(mainSpansWith(plan)) !== JSON.stringify(mainSpansNow())) out.mainPlan = plan;
     }
     if (!has || !out.restX || out.restX === restX()) out.restX = 0;
-    const any = (out.days || []).length || out.exam || out.goal || out.sweepEnd || out.rest || out.perDay || out.review || out.today != null || out.mainPlan || out.restX;
-    return any ? out : null;
+    return anyChange(out) ? out : null;
   }).filter(Boolean);
 }
 // 안을 실제로 적용. 되돌리기용으로 전의 값을 돌려줌
@@ -2137,15 +2159,15 @@ function applyOption(o, extra = {}) {
   const book0 = { main: cfg().main, mains: cfg().mains, restX: restX() };
   const day = loadDay();
   const sk0 = cleanSweepKind(settings.sweepKind);
-  const before = { exam: settings.exam, goal: settings.goal, coachRest: cleanRest(settings.coachRest), coachReview: settings.coachReview || 0, coachFix: settings.coachFix || 0, coachTail: settings.coachTail || '', newPerDay: settings.newPerDay, loads: loadsNow(), newTarget: day.newTarget ?? null, end: sk0.end, endExam: sk0.endExam, start: sk0.start, startExam: sk0.startExam };
+  const before = { exam: settings.exam, goal: settings.goal, coachRest: cleanRest(settings.coachRest), coachReview: settings.coachReview || 0, coachFix: settings.coachFix || 0, coachTail: settings.coachTail || '', newPerDay: settings.newPerDay, loads: loadsNow(), newTarget: day.newTarget ?? null, end: sk0.end, endExam: sk0.endExam, start: sk0.start, startExam: sk0.startExam, lap1: sk0.lap1 };
   const examWas = settings.exam;
   optionIntoSettings(o, extra);
-  // 총정리 끝 · 지난 총정리 첫날은 두 모드가 같이 쓰는 총정리 설정으로 (setSweep이 바꾼 시각을 적고 다른 모드에도)
-  const pastGoal = o.goal && o.goal <= dateStr();
-  if (o.sweepEnd || pastGoal) {
+  // 총정리 끝 · 지난 총정리 첫날 · 바퀴 나누기는 두 모드가 같이 쓰는 총정리 설정으로 (setSweep이 바꾼 시각을 적고 다른 모드에도)
+  const pastGoal = o.goal && o.goal <= dateStr(), laps = !!(o.lap1 || o.lap2);
+  if (o.sweepEnd || pastGoal || laps) {
     const sk = cleanSweepKind(settings.sweepKind);
     settings.sweepKind = sk0;
-    setSweep({ ...(o.sweepEnd ? { end: sk.end, endExam: sk.endExam } : {}), ...(pastGoal ? { start: sk.start, startExam: sk.startExam } : {}) }, { quiet: true });
+    setSweep({ ...(o.sweepEnd ? { end: sk.end, endExam: sk.endExam } : {}), ...(pastGoal ? { start: sk.start, startExam: sk.startExam } : {}), ...(laps ? { lap1: sk.lap1 } : {}) }, { quiet: true });
   }
   const now = Date.now();
   if (settings.exam !== examWas) { settings.examAt = now; shareExam(settings.exam, now); }
@@ -2176,6 +2198,7 @@ function undoOption(before) {
   const sk = cleanSweepKind(settings.sweepKind);
   if (before.end != null && (sk.end !== before.end || sk.endExam !== before.endExam)) setSweep({ end: before.end, endExam: before.endExam }, { quiet: true });
   if (before.start != null && (sk.start !== before.start || sk.startExam !== before.startExam)) setSweep({ start: before.start, startExam: before.startExam }, { quiet: true });
+  if (before.lap1 != null && sk.lap1 !== before.lap1) setSweep({ lap1: before.lap1 }, { quiet: true });
   const day = loadDay();
   if (before.newTarget == null) delete day.newTarget; else day.newTarget = before.newTarget;
   save(KEY.day, day);
@@ -2194,6 +2217,7 @@ function optionChanges(o, extra = {}) {
     out.push(['총정리 끝', o.sweepEnd === '-' || o.sweepEnd >= addDays(ex, -1) ? '시험 전날까지'
       : `${fmtDay(o.sweepEnd)} (${weekday(o.sweepEnd)}) · ${fmtDay(addDays(o.sweepEnd, 1))}~${fmtDay(addDays(ex, -1))}은 시험 주간 감 유지`]);
   }
+  if (o.lap1 || o.lap2) { const l = lapsWith(o, extra); if (l) out.push(['총정리 바퀴', lapsText(l)]); }
   const loads = {};
   for (const d of o.days || []) loads[d.date] = dayLoad(d);
   Object.assign(loads, extra);
@@ -2217,7 +2241,7 @@ function optionChanges(o, extra = {}) {
 // 날짜 칸: 앞뒤로 보여 줄 범위. 바뀌는 날이 있으면 그 주변, 아니면 오늘부터. 시험 날까지(최대 14칸)
 function stripRange(fc, o, extra) {
   const today = dateStr();
-  const marks = [...(o.days || []).map(d => d.date), ...Object.keys(extra), ...(o.exam ? [o.exam] : []), ...(o.goal ? [o.goal] : []), ...(o.sweepEnd && o.sweepEnd !== '-' ? [o.sweepEnd] : []), ...(o.mainPlan ? [o.mainPlan.from || today, ...(o.mainPlan.until ? [o.mainPlan.until] : [])] : [])].filter(d => d >= today).sort();
+  const marks = [...(o.days || []).map(d => d.date), ...Object.keys(extra), ...(o.exam ? [o.exam] : []), ...(o.goal ? [o.goal] : []), ...(o.sweepEnd && o.sweepEnd !== '-' ? [o.sweepEnd] : []), ...(o.lap1 || o.lap2 ? [(lapsWith(o, extra) || {}).lap2 || ''].filter(Boolean) : []), ...(o.mainPlan ? [o.mainPlan.from || today, ...(o.mainPlan.until ? [o.mainPlan.until] : [])] : [])].filter(d => d >= today).sort();
   const last = fc.exam && fc.exam >= today ? fc.exam : addDays(today, 13);
   let from = marks.length ? addDays(marks[0], -1) : today;
   if (from < today) from = today;
@@ -3218,9 +3242,9 @@ function coachFacts(both = false) {
     const swg = sweepGoal();
     if (swg) {
       const until = sweepUntil(), early = until < ex;
-      const D = Math.max(1, studyDays(swg, until, restNow())), L1 = lapOneDays(D, cleanSweepKind(settings.sweepKind).lap1);
+      const lap1 = cleanSweepKind(settings.sweepKind).lap1, D = Math.max(1, studyDays(swg, until, restNow())), L1 = lapOneDays(D, lap1), l2 = lapTwoStart(swg, until, restNow(), lap1);
       const sp = inSweep() ? sweepPick() : null;
-      lines.push(`총정리(범위 전체 훑기): ${fmtDay(swg)}부터 ${early ? `${fmtDay(addDays(until, -1))} ${weekday(addDays(until, -1))}요일까지` : '시험 전날까지'} ${D}일, ` + (L1 === D ? '전체 한 바퀴' : `전체 ${L1}일 + 약한 단어만 ${D - L1}일`) + ` (단어마다 단어 문제·예문 문제, 학생이 코치 화면 카드나 학습 계획의 '총정리 끝'에서 바꿀 수 있음)` + (sp && !sp.keep ? `. 오늘은 ${sp.lap}바퀴째, 하루 ${sp.size}단어` : ''));
+      lines.push(`총정리(범위 전체 훑기): ${fmtDay(swg)}부터 ${early ? `${fmtDay(addDays(until, -1))} ${weekday(addDays(until, -1))}요일까지` : '시험 전날까지'} ${D}일, ` + (L1 === D ? '전체 한 바퀴(2바퀴 없음)' : `1바퀴(전체) ${L1}일 + 2바퀴(약한 단어만) ${D - L1}일, 2바퀴는 ${fmtDay(l2)} ${weekday(l2)}요일부터`) + (lap1 ? ' (학생이 정한 나누기)' : ' (앱 추천: 앞 70%쯤이 1바퀴)') + ` (단어마다 단어 문제·예문 문제. 1바퀴·2바퀴 나누기는 options의 lap1·lap2로, 총정리 끝은 sweepEnd로 바꿀 수 있음)` + (sp && !sp.keep ? `. 오늘은 ${sp.lap}바퀴째, 하루 ${sp.size}단어` : ''));
       lines.push(early
         ? `시험 주간 · 감 유지(총정리와 다름): ${fmtDay(until)}~${fmtDay(addDays(ex, -1))}. 범위를 훑지 않고 복습일 된 문제 + 약한 단어 하루 ${KEEP_SIZE}개쯤만 가볍게. 그날 공부량을 가볍게·쉬기로 바꾸면 더 줄어듦`
         : `시험 주간 · 감 유지: 없음 (시험 전날까지 총정리). 학생이 총정리를 더 일찍 끝내고 시험 주간엔 가볍게 감만 유지하고 싶다고 하면 options의 sweepEnd로 총정리 끝나는 날을 정할 수 있음`);

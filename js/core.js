@@ -1053,6 +1053,21 @@ export const LAP1_SHARE = 0.7; // 1바퀴(전체)에 쓰는 날의 몫
 export const WEAK_STAGE = 3;   // 이 단계 아래면 약한 단어 (기본 간격으로 7일 단계 아래)
 // lap1: 코치와 정한 1바퀴 날 수(0 = 알아서). 공부하는 날 수(d) 안으로 맞춤 (d면 2바퀴 없음)
 export const lapOneDays = (d, lap1 = 0) => (lap1 > 0 ? Math.max(1, Math.min(d, Math.round(lap1))) : d >= 4 ? Math.min(d - 1, Math.max(1, Math.round(d * LAP1_SHARE))) : d);
+// 2바퀴 첫날 (2바퀴가 없으면 ''). goal 총정리 첫날, end 총정리 끝의 다음 날
+export function lapTwoStart(goal, end, rest, lap1 = 0) {
+  const D = Math.max(1, studyDays(goal, end, rest)), L1 = lapOneDays(D, lap1);
+  return L1 < D ? nthStudyDay(goal, L1, rest) : '';
+}
+// 코치에게 말로 정한 바퀴 나누기 → 총정리 설정의 lap1 (0 = 알아서 앞 70%쯤. 카드에서 고를 때처럼 추천과 같으면 0)
+// n: 1바퀴 날 수 / from: 2바퀴 첫날 YYYY-MM-DD · 'N일'(2바퀴 날 수) · '-'(2바퀴 없이 한 바퀴) · 'auto'(앱 추천). from이 n보다 먼저
+export function lapChoice(goal, end, rest, { n = 0, from = '' } = {}) {
+  const D = Math.max(1, studyDays(goal, end, rest));
+  const k = /^(\d+)일$/.exec(from || '');
+  const L1 = from === 'auto' ? null : from === '-' ? D : k ? D - +k[1] : /^\d{4}-\d\d-\d\d$/.test(from || '') ? studyDays(goal, from, rest) : n > 0 ? n : null;
+  if (L1 == null) return 0;
+  const v = Math.max(1, Math.min(D, Math.round(L1)));
+  return v === lapOneDays(D) ? 0 : v;
+}
 // credit: 학생이 맞춘 진도 (기록이 날아갔거나 바퀴 첫날이 옮겨져 안 쳐진 것). { start: 그 바퀴 첫날, ids: 한 걸로 칠 단어, n: 그 밖에 한 걸로 칠 단어 수 }.
 //  start가 지금 바퀴 첫날과 같을 때만: ids는 이번 바퀴에 한 걸로, n은 남은 단어 중 앱이 내는 순서대로 앞의 n개를 한 걸로 셈 (단어 기록은 안 바꿈)
 export function pickBothSweep(allWords, rangeWords, stats, { today = dateStr(), goal, exam, end = '', rest = [], lap1 = 0, credit = null } = {}) {
