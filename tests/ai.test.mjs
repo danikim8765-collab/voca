@@ -1092,3 +1092,57 @@ test('같이 쓰는 정답 기억: 로그인했으면 서버를 먼저 · Claude
     assert.equal(sharedGradeOn(), false);
   } finally { setGradeServer(null); }
 });
+
+test('코치 안의 총정리 바퀴 나누기 lap1 · lap2 (2026-12-03 신고: 코치가 1바퀴·2바퀴를 못 정함)', async () => {
+  const { cleanOption } = await import('../js/ai.js');
+  const thu = '2026-12-03'; // 목요일
+  // 2바퀴 첫날: 요일 표시도 날짜로
+  assert.equal(cleanOption({ label: 'x', lap2: '다음 주 화' }, thu).lap2, '2026-12-08');
+  assert.equal(cleanOption({ label: 'x', lap2: '2026-12-09' }, thu).lap2, '2026-12-09');
+  // 이미 2바퀴를 시작했으면 지난 날(2주 안)도
+  assert.equal(cleanOption({ label: 'x', lap2: '어제' }, thu).lap2, '2026-12-02');
+  assert.equal(cleanOption({ label: 'x', lap2: '2026-11-01' }, thu), null);
+  // 2바퀴 날 수 · 한 바퀴만 · 앱 추천
+  assert.equal(cleanOption({ label: 'x', lap2: '2일' }, thu).lap2, '2일');
+  assert.equal(cleanOption({ label: 'x', lap2: '3' }, thu).lap2, '3일');
+  assert.equal(cleanOption({ label: 'x', lap2: '-' }, thu).lap2, '-');
+  assert.equal(cleanOption({ label: 'x', lap2: 'auto' }, thu).lap2, 'auto');
+  // 1바퀴 날 수 (lap2를 같이 냈으면 lap2가 먼저)
+  assert.equal(cleanOption({ label: 'x', lap1: 5 }, thu).lap1, 5);
+  const both = cleanOption({ label: 'x', lap1: 5, lap2: '-' }, thu);
+  assert.equal(both.lap1, 0);
+  assert.equal(both.lap2, '-');
+  // 안 바꾸면 그대로 없음
+  assert.equal(cleanOption({ label: 'x', lap1: 0, lap2: '' }, thu), null);
+  assert.equal(cleanOption({ label: 'x', lap2: '언젠가' }, thu), null);
+});
+
+test('바퀴 나누기 → 총정리 설정 lap1 (lapChoice) · 2바퀴 첫날 (lapTwoStart)', async () => {
+  const { lapChoice, lapTwoStart, lapOneDays, studyDays } = await import('../js/core.js');
+  const g = '2026-12-01', end = '2026-12-11'; // 10일
+  assert.equal(studyDays(g, end, []), 10);
+  assert.equal(lapOneDays(10), 7); // 앱 추천 1바퀴 7일
+  assert.equal(lapTwoStart(g, end, [], 0), '2026-12-08');
+  // 1바퀴 5일 → 2바퀴는 12/6부터
+  assert.equal(lapChoice(g, end, [], { n: 5 }), 5);
+  assert.equal(lapTwoStart(g, end, [], 5), '2026-12-06');
+  // 2바퀴 첫날로: 12/9부터면 1바퀴 8일
+  assert.equal(lapChoice(g, end, [], { from: '2026-12-09' }), 8);
+  // 2바퀴 2일 → 1바퀴 8일, 2바퀴 3일 → 7일 = 추천과 같아서 0(알아서)
+  assert.equal(lapChoice(g, end, [], { from: '2일' }), 8);
+  assert.equal(lapChoice(g, end, [], { from: '3일' }), 0);
+  // 한 바퀴만 → 10, 2바퀴 첫날을 끝 뒤로 잡아도 한 바퀴
+  assert.equal(lapChoice(g, end, [], { from: '-' }), 10);
+  assert.equal(lapTwoStart(g, end, [], 10), '');
+  assert.equal(lapChoice(g, end, [], { from: '2026-12-20' }), 10);
+  // 앱 추천으로 되돌리기 · 첫날이나 그 전을 2바퀴 첫날로 잡으면 1바퀴는 적어도 하루
+  assert.equal(lapChoice(g, end, [], { from: 'auto' }), 0);
+  assert.equal(lapChoice(g, end, [], { from: g }), 1);
+  assert.equal(lapChoice(g, end, [], { from: '20일' }), 1);
+  // 쉬는 요일은 빼고 셈 (일요일 쉼: 12/6·12/13)
+  assert.equal(studyDays(g, end, [0]), 9);
+  assert.equal(lapChoice(g, end, [0], { from: '2026-12-09' }), 7);
+  assert.equal(lapChoice(g, end, [0], { n: 4 }), 4);
+  assert.equal(lapTwoStart(g, end, [0], 4), '2026-12-05');
+  assert.equal(lapTwoStart(g, end, [0], 5), '2026-12-07'); // 5번째 공부하는 날 다음 = 일요일을 건너뜀
+});
