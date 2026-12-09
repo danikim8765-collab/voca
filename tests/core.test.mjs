@@ -1483,3 +1483,22 @@ test('단어책을 쉬는 날(주 단어장이 내 단어장인 기간): 새 단
   assert.ok(h.some(x => x.kind === 'sweep') && !h.some(x => x.kind === 'learn'));
   assert.equal(h.short.learn, 300);
 });
+
+test('많이 틀린 단어 정리: 두 모드 틀린 횟수를 더해 많이 틀린 순, 안 틀린 단어는 뺌, CSV', async () => {
+  const { rankWrong, wrongCSV, WRONG_COLS } = await import('../js/core.js');
+  const items = [
+    { word: 'fatal', meaning: '치명적인', e: { w: 1, c: 3 }, m: { w: 2, c: 0 }, where: 'DAY 26', ex: 'a "fatal" mistake, really', given: ['치명', '운명'] },
+    { word: 'definite', meaning: '명확한', e: { w: 3, c: 0 }, m: null, mark: true },
+    { word: 'clear', meaning: '분명한', e: { w: 3, c: 3 }, m: null },
+    { word: 'easy', meaning: '쉬운', e: { w: 0, c: 5 }, m: { w: 0, c: 1 } },
+  ];
+  const r = rankWrong(items);
+  assert.deepEqual(r.map(x => x.word), ['definite', 'clear', 'fatal']); // 3번(비율 100%) · 3번(50%) · 3번(50%, 단어 순)
+  assert.deepEqual([r[2].w, r[2].c], [3, 3]);
+  assert.deepEqual(rankWrong(items, 1).map(x => x.word), ['definite']);
+  const csv = wrongCSV(r).trim().split('\n');
+  assert.equal(csv[0], WRONG_COLS.join(','));
+  assert.equal(csv[1], '1,definite,,명확한,3,0,100%,3,0,,,O,,,');
+  assert.equal(csv[3], '3,fatal,,치명적인,3,3,50%,1,2,,DAY 26,,치명 / 운명,"a ""fatal"" mistake, really",');
+  assert.equal(wrongCSV([]), WRONG_COLS.join(',') + '\n');
+});

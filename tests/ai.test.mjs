@@ -1146,3 +1146,9 @@ test('바퀴 나누기 → 총정리 설정 lap1 (lapChoice) · 2바퀴 첫날 (
   assert.equal(lapTwoStart(g, end, [0], 4), '2026-12-05');
   assert.equal(lapTwoStart(g, end, [0], 5), '2026-12-07'); // 5번째 공부하는 날 다음 = 일요일을 건너뜀
 });
+
+test('코치 바로 가기: 많이 틀린 단어 파일 (wrongFile)', async () => {
+  const { cleanGo, NEEDS_CTRL } = await import('../js/ai.js');
+  assert.deepEqual(cleanGo({ what: 'wrongFile', arg: '20' }), { what: 'wrongFile', arg: '20' });
+  for (const t of ['내가 많이 틀린 거 정리해서 파일로 줘', '오답 엑셀로 뽑아 줘', '틀린 단어 내보내 줘']) assert.ok(NEEDS_CTRL.test(t), t);
+});
