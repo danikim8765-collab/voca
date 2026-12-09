@@ -2386,3 +2386,24 @@ export function findMentioned(words, texts, { max = 6, maxDays = 2 } = {}) {
   }
   return { words: out, days: dayList };
 }
+
+// ---------- 많이 틀린 단어 정리 파일 (코치 바로 가기 'wrongFile', docs/기능기록서.md '코치가 바꾸는 설정 · 바로 가기') ----------
+// items: [{ word, pos, meaning, where, ex, exko, e: {w, c} | null (예문 모드), m: {w, c} | null (단어 모드), state, mark, given: [] }]
+// 두 모드의 틀린 횟수를 더해 많이 틀린 순(같으면 틀린 비율이 높은 순, 그다음 단어 순). 한 번도 안 틀린 단어는 뺌. n > 0이면 앞에서 n개
+const missOf = x => ({ w: ((x.e && x.e.w) || 0) + ((x.m && x.m.w) || 0), c: ((x.e && x.e.c) || 0) + ((x.m && x.m.c) || 0) });
+export function rankWrong(items, n = 0) {
+  const list = (items || []).map(x => ({ ...x, ...missOf(x) })).filter(x => x.w > 0)
+    .sort((a, b) => b.w - a.w || b.w / (b.w + b.c) - a.w / (a.w + a.c) || String(a.word).localeCompare(String(b.word)));
+  return n > 0 ? list.slice(0, n) : list;
+}
+export const WRONG_COLS = ['순위', '단어', '품사', '뜻', '틀림', '맞힘', '틀린 비율', '예문 모드 틀림', '단어 모드 틀림', '지금 상태', '어디', '형광펜', '최근에 쓴 오답', '예문', '예문 해석'];
+const csvCell = v => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+// rankWrong 결과 → CSV (엑셀·구글 시트에서 열림. 한글이 깨지지 않게 BOM은 내려받을 때 붙임)
+export function wrongCSV(rows) {
+  const lines = [WRONG_COLS.join(',')];
+  (rows || []).forEach((x, i) => lines.push([
+    i + 1, x.word, x.pos || '', x.meaning || '', x.w, x.c, `${Math.round(100 * x.w / Math.max(1, x.w + x.c))}%`,
+    (x.e && x.e.w) || 0, (x.m && x.m.w) || 0, x.state || '', x.where || '', x.mark ? 'O' : '', (x.given || []).join(' / '), x.ex || '', x.exko || '',
+  ].map(csvCell).join(',')));
+  return lines.join('\n') + '\n';
+}

@@ -5,6 +5,7 @@ import {
   synAnt, mergeMarks, nearestKey, makeSynQuestion, hasSynAnt, shortMeaning, examAt, restAt, mergeChats, mergeCoachChat, mergeCoachData, sameCoachData, cleanLog, activityDigest, AGAIN_SLOTS, AGAIN_REC, AGAIN_OLD, AGAIN_FULL, cleanAgain, sameAgain, requeue, findMentioned, coachPlan, cleanRest, isRestDay, studyDays, questionKind,
   willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, dueBacklog, spreadBacklog, SPREAD_MIN, withPause, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, lapTwoStart, lapChoice, WEAK_STAGE, KEEP_SIZE,
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
+  rankWrong, wrongCSV,
 } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey } from './mywords.js';
 import { createSync } from './sync.js';
@@ -2593,8 +2594,44 @@ function goInfo(g) {
     case 'tour': return ['사용법 둘러보기', '시작'];
     case 'report': return ['이상한 점 알려 주기', '열기'];
     case 'myImport': return [aiWordsReady(true) ? '내 단어 올리기' : '내 단어 올리기 (사진 · 글)', '열기'];
+    case 'wrongFile': { const k = wrongRows(n).length; return k ? [`많이 틀린 단어 ${k}개 정리 파일`, '내보내기'] : null; }
   }
   return null;
+}
+// 많이 틀린 단어 정리: 단어책·내 단어 전부(학습 범위 밖 포함)에서 두 모드 기록을 합쳐 많이 틀린 순 (core.js rankWrong)
+// 최근에 쓴 오답은 코치가 아는 학습 기록(최근 14일)에서 단어마다 세 개까지
+function wrongRows(n = 0) {
+  const os = load(OTHER_P + 'stats.v1', {}), live = x => (x && !x.del ? x : null);
+  const given = new Map();
+  for (const e of cleanLog(load(LOG_KEY, [])).reverse()) {
+    if (e.o !== 'wrong' || !e.id || !e.g) continue;
+    const g = given.get(e.id) || [];
+    if (g.length < 3 && !g.includes(e.g)) given.set(e.id, [...g, e.g]);
+  }
+  const items = [];
+  for (const w of [...words, ...myWords]) {
+    const a = live(stats[w.id]), b = live(os[w.id]);
+    if (!((a && a.w) || (b && b.w))) continue;
+    const last = !b || (a && (a.s || 0) >= (b.s || 0)) ? a : b;
+    items.push({
+      word: w.word, pos: w.pos, meaning: w.meaning, where: dayTag(w), ex: w.ex1, exko: w.ex1ko,
+      e: WORD ? b : a, m: WORD ? a : b, state: wordState(normalizeStat(last)), mark: isUnknown(w.id), given: given.get(w.id) || [],
+    });
+  }
+  return rankWrong(items, n);
+}
+function exportWrong(n = 0) {
+  const rows = wrongRows(n);
+  if (!rows.length) return toast('아직 틀린 단어가 없어요');
+  const blob = new Blob(['\ufeff' + wrongCSV(rows)], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `voca-wrong-${dateStr()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`많이 틀린 단어 ${rows.length}개를 파일로 내보냈어요`);
 }
 function runGo(g) {
   const n = goNum(g);
@@ -2615,13 +2652,14 @@ function runGo(g) {
     case 'tour': goHome(false); setTimeout(startTour, 250); return;
     case 'report': return openReport(null);
     case 'myImport': return openMyImport();
+    case 'wrongFile': return exportWrong(n);
   }
 }
 function goCard(g) {
   const box = el('div', 'chat-plan quiz-card');
   const info = goInfo(g) || ['지금은 할 수 없어요', '시작'];
   const text = el('div', 'qc-text');
-  text.append(el('b', null, info[0]), el('span', null, info[1] === '열기' ? '눌러서 그 화면으로 가요' : '눌러서 바로 시작해요'));
+  text.append(el('b', null, info[0]), el('span', null, info[1] === '열기' ? '눌러서 그 화면으로 가요' : info[1] === '내보내기' ? '눌러서 받아요 · 엑셀·구글 시트에서 열려요' : '눌러서 바로 시작해요'));
   const go = el('button', 'btn small cp-ok', info[1]);
   go.type = 'button';
   go.disabled = !goInfo(g);
@@ -3042,9 +3080,10 @@ function openCoachChat() {
       if (!sets.length && !mk.length && !adds.length && (res.set || []).length && !res.options.length) notes.push('바뀐 건 없어요 (지금은 바꿀 수 없거나 이미 그렇게 되어 있어요)');
       if (notes.length) chat.items.push({ who: 'note', text: notes.join('\n'), t: Date.now() });
       const gi = res.go && goInfo(res.go);
-      if (gi) chat.items.push({ who: 'app', kind: 'go', go: res.go, text: `[앱] 바로 가기 카드: ${gi[0]} [${gi[1]}]${res.goNow ? ' (학생이 분명히 시켜서 바로 감)' : ''}`, t: Date.now() });
+      if (gi) chat.items.push({ who: 'app', kind: 'go', go: res.go, text: `[앱] 바로 가기 카드: ${gi[0]} [${gi[1]}]${res.goNow && res.go.what !== 'wrongFile' ? ' (학생이 분명히 시켜서 바로 감)' : ''}`, t: Date.now() });
       // "시작하자", "오답 단어장 열어 줘"처럼 분명히 시켰으면 버튼 없이 바로 (코치 말을 읽을 틈을 잠깐 두고). 카드는 이야기에 남아서 다시 누를 수 있음
-      if (gi && res.goNow) setTimeout(() => { if (current === 'coach') runGo(res.go); }, 900);
+      // 파일 내보내기는 늘 버튼으로 (눌러서 받아야 폰 브라우저가 막지 않음)
+      if (gi && res.goNow && res.go.what !== 'wrongFile') setTimeout(() => { if (current === 'coach') runGo(res.go); }, 900);
     }
     saveChat(chat);
     sync.soon();

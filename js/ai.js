@@ -772,7 +772,7 @@ const CHAT_CTRL = `설정·학습 계획 (학생이 설정이나 학습 계획 �
 - 시험일·목표일·쉬는 요일·하루 개수·날짜별 공부량·주 단어장은 set이 아니라 위의 일정 안(options)으로 바꿔요.
 - go: 학생이 지금 무엇을 하거나 어느 화면을 보고 싶어 할 때. 앱이 [시작]·[열기] 버튼 카드를 보여 주고, 학생이 "시작하자", "열어 줘"처럼 분명히 시켰으면 앱이 바로 그 화면으로 가요. what과 arg:
   today 오늘의 학습(총정리 기간엔 오늘 총정리) / review 오늘의 복습 / extraNew 추가 학습(arg 개수, 없으면 "") / extraReview 추가 복습(arg 개수) / day 한 DAY만 학습(arg DAY 번호) / wrong 범위의 다시 볼 단어 / unknown 형광펜 단어 테스트
-  book 단어장(arg 보기: all 전체 · wrong 오답 · new 미학습 · done 암기 완료 · unknown 형광펜) / dayBook 한 DAY의 단어장(arg DAY 번호, "DAY 27 단어 보여 줘"면 단어를 늘어놓지 말고 이걸로) / sched 내 일정표 / plan 학습 계획 화면 / settings 설정 화면 / account 계정·동기화 / tour 사용법 둘러보기 / report 이상한 점 알려 주기 / myImport 내 단어 올리기 화면(사진·노트·글로 여러 개. 사진은 Claude·Gemini 키일 때만. "사진으로 단어 올릴래", "노트 찍은 거 넣고 싶어"면 이걸로. 이야기 창에는 사진을 못 올려요)
+  book 단어장(arg 보기: all 전체 · wrong 오답 · new 미학습 · done 암기 완료 · unknown 형광펜) / dayBook 한 DAY의 단어장(arg DAY 번호, "DAY 27 단어 보여 줘"면 단어를 늘어놓지 말고 이걸로) / sched 내 일정표 / plan 학습 계획 화면 / settings 설정 화면 / account 계정·동기화 / tour 사용법 둘러보기 / report 이상한 점 알려 주기 / myImport 내 단어 올리기 화면(사진·노트·글로 여러 개. 사진은 Claude·Gemini 키일 때만. "사진으로 단어 올릴래", "노트 찍은 거 넣고 싶어"면 이걸로. 이야기 창에는 사진을 못 올려요) / wrongFile 많이 틀린 단어를 정리한 파일 내보내기(arg 개수, "많이 틀린 거 20개"면 "20", 말 안 했으면 "" = 틀린 적 있는 단어 전부. 앱이 두 모드 기록을 합쳐 많이 틀린 순으로 단어·뜻·틀린 횟수·예문을 엑셀에서 열리는 파일로 만들어요. 학생이 [내보내기]를 눌러야 받아져요. "틀린 거 정리해서 파일로", "오답 뽑아 줘", "엑셀로 줘"면 이걸로)
   아니면 what "". 퀴즈(quiz)와 같이 내지 마요.
   "오늘 거 하자", "시작하자", "공부할래"는 today예요. extraNew·extraReview는 학생이 "추가", "더"라고 할 때만이에요.
   "추가 학습 30개 할래"처럼 지금 하자는 말이면 go extraNew arg "30"이에요(set extraN은 개수만 바꾸고 싶을 때).
@@ -853,7 +853,7 @@ const QUIZ_SCHEMA = {
 };
 // 설정 하나 바꾸기 (<controls>의 키 · 값). 값은 늘 글자로 받고 앱이 그 설정의 고를 값인지 봄
 const SET_SCHEMA = { type: 'object', properties: { k: { type: 'string' }, v: { type: 'string' } }, required: ['k', 'v'], additionalProperties: false };
-export const GO_WHAT = ['today', 'review', 'extraNew', 'extraReview', 'day', 'wrong', 'unknown', 'book', 'dayBook', 'sched', 'plan', 'settings', 'account', 'tour', 'report', 'myImport'];
+export const GO_WHAT = ['today', 'review', 'extraNew', 'extraReview', 'day', 'wrong', 'unknown', 'book', 'dayBook', 'sched', 'plan', 'settings', 'account', 'tour', 'report', 'myImport', 'wrongFile'];
 const GO_SCHEMA = { type: 'object', properties: { what: { type: 'string', enum: ['', ...GO_WHAT] }, arg: { type: 'string' } }, required: ['what', 'arg'], additionalProperties: false };
 // 형광펜 칠하기·지우기 (영단어) · 내 단어장에 넣기
 const MARK_SCHEMA = { type: 'object', properties: { on: { type: 'array', items: { type: 'string' } }, off: { type: 'array', items: { type: 'string' } } }, required: ['on', 'off'], additionalProperties: false };
@@ -1009,7 +1009,7 @@ function looseChat(raw) {
  * 반환 { mood, text, plan: { rest?, perDay?, review?, today? } | null, remember: 글자 } 또는 null(실패, aiCoachError()로 까닭)
  */
 // Groq에 보낼 지시문 고르기 (무료 한도): 설정·화면을 바꾸거나 열거나 지금 무얼 시작하자는 말인 듯할 때
-export const NEEDS_CTRL = /설정|사진|올리|올릴|노트|날아|진도|안 ?쳐|넣어|추가해|저장해|칠해|지워|켜|꺼|끄|크게|작게|키워|줄여|테마|네온|오리지널|밝게|밝기|어둡|다크|글자|글꼴|폰트|소리|효과음|진동|발음|억양|속도|범위|DAY|데이|방식|4지|사지|객관식|주관식|직접 ?입력|키보드|해석|채점|엄격|느슨|선지|보기|배치|반응|다시 나|복습 ?주기|미리 ?보기|홈에|화면|열어|보여 ?줘|시작|풀래|풀자|추가 ?(학습|복습)|단어장|오답|형광펜|일정표|계정|동기화|사용법|둘러|신고|초기화|백업/i;
+export const NEEDS_CTRL = /설정|사진|올리|올릴|노트|날아|진도|안 ?쳐|넣어|추가해|저장해|칠해|지워|켜|꺼|끄|크게|작게|키워|줄여|테마|네온|오리지널|밝게|밝기|어둡|다크|글자|글꼴|폰트|소리|효과음|진동|발음|억양|속도|범위|DAY|데이|방식|4지|사지|객관식|주관식|직접 ?입력|키보드|해석|채점|엄격|느슨|선지|보기|배치|반응|다시 나|복습 ?주기|미리 ?보기|홈에|화면|열어|보여 ?줘|시작|풀래|풀자|추가 ?(학습|복습)|단어장|오답|형광펜|일정표|계정|동기화|사용법|둘러|신고|초기화|백업|파일|내보내|뽑아|엑셀|시트|인쇄|프린트|정리해/i;
 // 일정 얘기인 듯할 때 (설정 얘기와 같이 나오면 일정 설명도 넣음)
 export const NEEDS_PLAN = /일정|계획|시험|총정리|바퀴|감 ?유지|목표|쉬|쉴|휴식|가볍|라이트|몰아|조금만|개씩|하루에|오늘은|내일|모레|어제|그제|[월화수목금토일]요일|주말|다음 ?주|이번 ?주|바빠|바쁘|여행|아파|학원|못 ?해|못 ?할|짜 ?줘|주 ?단어장|간격|분량|몇 ?개|며칠|언제|끝나|D-?\d/i;
 export const NEEDS_DATA = /진도|기록|정답|설정|일정|계획|선택지|복습|DAY|데이|언제|며칠|몇|형광|어제|오늘|이번 ?주|틀린|틀렸|배운|배웠|외운|외웠|남은|남았|밀린|밀렸|얼마|많이|모드|방식|동기화|버전|주기|암기 완료|다시 볼/i;
