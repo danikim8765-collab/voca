@@ -551,8 +551,8 @@ input[type=range] { width: 100%; accent-color: var(--primary); margin-bottom: 8p
 .toast {
   position: fixed; left: var(--toast-l, 0px); right: 0; bottom: var(--toast-b, 0px); z-index: 30;
   padding: 14px 20px; border-radius: 16px 16px 0 0;
-  background: color-mix(in srgb, var(--card) 72%, transparent); color: var(--text);
-  backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  background: color-mix(in srgb, var(--card) 55%, transparent); color: var(--text);
+  backdrop-filter: blur(28px) saturate(1.6); -webkit-backdrop-filter: blur(28px) saturate(1.6); /* 더 투명하게 한 만큼 더 흐리게 (뒤 글자가 알림 글과 겹쳐 읽히지 않게) */
   box-shadow: 0 -1px 0 color-mix(in srgb, var(--line) 80%, transparent), 0 -6px 18px rgba(20, 30, 50, .06);
   font-size: 15px; font-weight: 600; line-height: 1.45; letter-spacing: -.01em; text-align: left; white-space: pre-line; word-break: keep-all; cursor: pointer;
 }
@@ -2006,8 +2006,8 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 /* 알림: 오리지널처럼 흰 상자면 어두운 네온 화면에서 튀어서, 유리 카드 + 빛나는 테두리로 */
 :root[data-skin="neon"] .toast {
   /* 네온: 어두운 유리 + 위쪽 가장자리에 빛나는 선(두 빛깔 그라데이션)과 위로 번지는 빛 */
-  background: linear-gradient(180deg, rgba(var(--halo), .10), rgba(var(--halo2), .04) 70%), rgba(8, 10, 22, .62);
-  backdrop-filter: blur(20px) saturate(1.7); -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  background: linear-gradient(180deg, rgba(var(--halo), .10), rgba(var(--halo2), .04) 70%), rgba(8, 10, 22, .48);
+  backdrop-filter: blur(28px) saturate(1.8); -webkit-backdrop-filter: blur(28px) saturate(1.8);
   box-shadow: 0 -10px 30px -6px rgba(var(--halo), .28), inset 0 1px 0 rgba(255, 255, 255, .05);
   color: #fff;
 }
