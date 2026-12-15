@@ -389,7 +389,7 @@ test('모름 표시: 기기끼리 더 최근에 바꾼 쪽으로', async () => {
   assert.ok(!sameMarks(m, a));
 });
 
-test('코치 캐릭터: 동기화할 때 더 최근에 고른 쪽으로, 한쪽만 골랐으면 그쪽', async () => {
+test('에이전트 캐릭터: 동기화할 때 더 최근에 고른 쪽으로, 한쪽만 골랐으면 그쪽', async () => {
   const { mergeCoach, sameCoach } = await import('../js/core.js');
   assert.deepEqual(mergeCoach({ char: 'owl', at: 5 }, { char: 'cat', at: 3 }), { char: 'owl', at: 5 });
   assert.deepEqual(mergeCoach({ char: 'owl', at: 5 }, { char: 'cat', at: 9 }), { char: 'cat', at: 9 });
@@ -770,7 +770,7 @@ test('4지선다 보기: 부사(실제로·마찬가지로·동시에)는 부사
   }
 });
 
-test('단어 코치 일정: 남은 날을 배우는 날과 훑는 날로 알맞게 나눔', async () => {
+test('단어 에이전트 일정: 남은 날을 배우는 날과 훑는 날로 알맞게 나눔', async () => {
   const { coachPlan, addDays, daysBetween } = await import('../js/core.js');
   const today = '2026-11-11';
   const plan = (d, total, remaining) => coachPlan({ today, exam: addDays(today, d), total, remaining });
@@ -803,7 +803,7 @@ test('단어 코치 일정: 남은 날을 배우는 날과 훑는 날로 알맞�
     assert.equal(daysBetween(today, x.goal), x.learnDays);
     assert.ok(x.perDay * x.learnDays >= r);
   }
-  // 코치와 정한 훑는 날 수는 그대로 따름 (배우는 날은 적어도 하루)
+  // 에이전트와 정한 훑는 날 수는 그대로 따름 (배우는 날은 적어도 하루)
   const long = coachPlan({ today, exam: addDays(today, 14), total: 200, remaining: 200, review: 7 });
   assert.deepEqual([long.reviewDays, long.learnDays, long.perDay, long.goal, long.auto], [7, 7, 29, addDays(today, 7), p.reviewDays]);
   assert.equal(coachPlan({ today, exam: addDays(today, 14), total: 200, remaining: 200, review: 30 }).learnDays, 1);
@@ -829,7 +829,7 @@ test('단어 코치 일정: 남은 날을 배우는 날과 훑는 날로 알맞�
   assert.equal(coachPlan({ today, exam: today, total: 10, remaining: 10 }), null);
 });
 
-test('단어 코치 일정: 하루 개수를 고정하면 그 개수 그대로, 남는 단어는 마지막 날에 붙이거나 하루를 늘림', async () => {
+test('단어 에이전트 일정: 하루 개수를 고정하면 그 개수 그대로, 남는 단어는 마지막 날에 붙이거나 하루를 늘림', async () => {
   const { coachPlan, addDays } = await import('../js/core.js');
   const today = '2026-11-11', exam = addDays(today, 14); // 수요일, 시험은 2주 뒤. 토요일(14·21일) 쉼
   const plan = o => coachPlan({ today, exam, total: 200, remaining: 175, rest: [6], ...o });
@@ -954,7 +954,7 @@ test('뜻 채점: 정답 뜻의 일부 글자만 쓴 건 오답 (반대말·다�
   assert.equal(gradeMeaning('수감자', '유죄를 선고하다 / 죄수, 수감자', 'easy').score, 2);
 });
 
-test('코치 이야기 합치기: 두 모드 기록을 시각 순으로 하나, 같은 말·같은 기억은 한 번', async () => {
+test('에이전트 이야기 합치기: 두 모드 기록을 시각 순으로 하나, 같은 말·같은 기억은 한 번', async () => {
   const { mergeChats } = await import('../js/core.js');
   const a = { items: [{ who: 'me', text: '안녕', t: 1 }, { who: 'coach', text: '반가워요', t: 3 }], notes: [{ text: '수요일은 학원', t: 1 }] };
   const b = { items: [{ who: 'me', text: '단어 모드야', t: 2 }, { who: 'coach', text: '반가워요', t: 3 }], notes: [{ text: '수요일은 학원', t: 5 }, { text: '목표는 만점', t: 4 }] };
@@ -1109,7 +1109,7 @@ test('복습은 외운 단어만 4지선다: 복습에서 두 번 맞힌 단어�
   assert.equal(questionKind('choice', s, mix), 'choice');
 });
 
-test('코치와 이야기: 학생 말에 나온 단어(변화형·파생어·뜻)와 DAY를 찾음', () => {
+test('에이전트와 이야기: 학생 말에 나온 단어(변화형·파생어·뜻)와 DAY를 찾음', () => {
   const csv = 'DAY,단어,뜻,파생어\n26,fatal,"1. 치명적인 2. 결정적인, 중대한","fatality 명 사망자 / fatally 부 치명적으로"\n26,take A for B,A를 B로 여기다,-\n27,definite,"명확한, 확고한",-\n';
   const ws = rowsToWords([{ name: 'a', text: csv }]);
   const f = t => findMentioned(ws, [t]).words.map(w => w.word);
@@ -1135,7 +1135,7 @@ test('초록 말풍선 앞 글자: 짧으면 1글자, 길면 2글자, 다른 비
   assert.equal(nearLetters(''), null);
 });
 
-test('코치 이야기를 기기끼리 합침: 지운 기억·모두 지우기는 되살아나지 않고, 첫 인사는 하루에 하나', async () => {
+test('에이전트 이야기를 기기끼리 합침: 지운 기억·모두 지우기는 되살아나지 않고, 첫 인사는 하루에 하나', async () => {
   const { mergeCoachChat } = await import('../js/core.js');
   const phone = { items: [{ who: 'coach', text: '안녕(폰)', t: 1, g: '2026-11-25' }, { who: 'me', text: '폰에서 한 말', t: 2 }], notes: [{ text: '수요일은 학원', t: 1 }], gone: { '목표는 만점': 9 } };
   const pc = { items: [{ who: 'coach', text: '안녕(PC)', t: 3, g: '2026-11-25' }, { who: 'me', text: 'PC에서 한 말', t: 4 }], notes: [{ text: '목표는 만점', t: 5 }, { text: '소리 내어 외움', t: 6 }], sum: { text: '요약', upTo: 2, at: 7 } };
@@ -1164,7 +1164,7 @@ test('학습 기록: 기기끼리 합치고 14일·800줄까지만', async () =>
   assert.equal(cleanLog(Array.from({ length: 900 }, (_, i) => ({ t: now - i, m: 'e', id: `x${i}` })), { now }).length, 800);
 });
 
-test('코치에게 넘기는 최근 학습 기록: 학습마다 틀린 단어와 고른 답, 지난 말 뒤에 한 학습 표시', async () => {
+test('에이전트에게 넘기는 최근 학습 기록: 학습마다 틀린 단어와 고른 답, 지난 말 뒤에 한 학습 표시', async () => {
   const { activityDigest } = await import('../js/core.js');
   const now = new Date(2026, 10, 25, 15, 0).getTime(), min = 60000;
   const W = { a: { word: 'abandon', meaning: '버리다' }, c: { word: 'comply', meaning: '따르다; 준수하다' }, d: { word: 'defer', meaning: '미루다' } };
@@ -1184,7 +1184,7 @@ test('코치에게 넘기는 최근 학습 기록: 학습마다 틀린 단어와
   assert.match(lines[0], /예문 모드 '오늘의 복습' 3문제: 끝냄\. 단어 3개 중 맞힘 1, 힌트 1, 틀림 1$/);
   assert.match(text, /틀린 단어: comply\(따르다\) → 'complain'\(이\)라고 함/);
   assert.match(text, /힌트 쓴 단어: defer/);
-  assert.match(text, /단어 모드 '새 단어' 20문제: 푸는 중이거나 잠깐 멈춤.*\[코치와 마지막으로 이야기한 뒤\]/);
+  assert.match(text, /단어 모드 '새 단어' 20문제: 푸는 중이거나 잠깐 멈춤.*\[에이전트와 마지막으로 이야기한 뒤\]/);
   assert.match(text, /defer\(미루다\) → 모르겠어요/);
   assert.match(text, /푼 순서\(마지막 1개, 맨 끝이 방금\): defer X/);
   assert.match(text, /\[defer\] "defer랑 delay 차이\?"/);
@@ -1290,7 +1290,7 @@ test('날마다 공부량(loads): 쉬기는 쉬는 날로, 가볍게·몰아서�
   assert.equal(R.words.length, 0);
 });
 
-test('dayForecast: 코치 제안 카드의 날짜 칸 (배우는 날 · 총정리 · 시험)', async () => {
+test('dayForecast: 에이전트 제안 카드의 날짜 칸 (배우는 날 · 총정리 · 시험)', async () => {
   const { dayForecast, withLoads } = await import('../js/core.js');
   // 배우는 날 3일(30단어) → 총정리 4일(12단어) → 시험
   const base = { today: '2026-11-28', exam: '2026-12-05', goal: '2026-12-01', coach: true, learnLeft: 30, total: 12, lap1: 4, weak: 0 };
@@ -1303,7 +1303,7 @@ test('dayForecast: 코치 제안 카드의 날짜 칸 (배우는 날 · 총정�
   assert.deepEqual(g.slice(0, 3).map(x => x.words), [12, 6, 12]);
   assert.equal(g.slice(3, 7).reduce((n, x) => n + x.words, 0), 12); // 총정리는 다 나눠짐
   assert.ok(g[5].words > g[3].words); // 몰아서 날이 더 많음
-  // 코치가 아니면 하루 새 단어 수 × 무게
+  // 에이전트가 아니면 하루 새 단어 수 × 무게
   const h = dayForecast({ ...base, coach: false, perDay: 20, learnLeft: 100, rest: withLoads([], { '2026-11-29': 0.5 }) });
   assert.deepEqual(h.slice(0, 3).map(x => x.words), [20, 10, 20]);
 });
@@ -1374,7 +1374,7 @@ test('총정리 진도 맞추기(credit): 기록이 날아간 만큼 개수로, 
   assert.equal(d.done, 1);
 });
 
-test('코치가 부를 이름(who)은 기기끼리 더 최근에 정한 쪽으로, 모두 지우기와 상관없이 남음', async () => {
+test('에이전트가 부를 이름(who)은 기기끼리 더 최근에 정한 쪽으로, 모두 지우기와 상관없이 남음', async () => {
   const { mergeCoachChat } = await import('../js/core.js');
   const a = { items: [], notes: [], who: { name: '민지', at: 5 } };
   const b = { items: [], notes: [], who: { name: '', skip: 1, at: 3 }, wiped: 10 };

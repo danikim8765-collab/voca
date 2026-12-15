@@ -204,29 +204,29 @@
     </div>
   </section>
 
-  <!-- 코치 탭: 메신저처럼. AI를 켰으면 주고받기(일정은 앱이 계산해 카드로), 아니면 오늘 코치 말과 할 일 버튼 (app.js openCoach) -->
+  <!-- 에이전트 탭: 메신저처럼. AI를 켰으면 주고받기(일정은 앱이 계산해 카드로), 아니면 오늘 에이전트 말과 할 일 버튼 (app.js openCoach) -->
   <section id="coach" class="screen chat-screen" aria-labelledby="cc-name">
     <div class="chat-card">
       <div class="chat-head">
         <div class="chat-char" id="cc-char"></div>
-        <!-- 코치 얼굴·이름을 누르면 코치 바꾸기 (app.js changeCoach) -->
-        <button class="chat-who" id="cc-who" type="button" aria-label="코치 바꾸기"><b id="cc-name">코치</b><span id="cc-sub"></span></button>
+        <!-- 에이전트 얼굴·이름을 누르면 에이전트 바꾸기 (app.js changeCoach) -->
+        <button class="chat-who" id="cc-who" type="button" aria-label="에이전트 바꾸기"><b id="cc-name">에이전트</b><span id="cc-sub"></span></button>
         <button class="chat-ic-btn" id="cc-sched-btn" type="button" data-icon="calendar" aria-label="내 일정표" title="내 일정표" hidden></button>
-        <button class="chat-ic-btn" id="cc-menu" type="button" data-icon="memo" aria-label="코치가 기억하는 것" title="코치가 기억하는 것"></button>
+        <button class="chat-ic-btn" id="cc-menu" type="button" data-icon="memo" aria-label="에이전트가 기억하는 것" title="에이전트가 기억하는 것"></button>
       </div>
       <div class="chat-body">
         <div class="chat-log" id="cc-log" aria-live="polite"></div>
         <div class="chat-mem" id="cc-mem" hidden>
-          <div class="chat-mem-head"><b>코치가 기억하는 것</b><button class="chat-ic-btn" id="cc-mem-close" type="button" data-icon="close" aria-label="닫기" title="닫기"></button></div>
+          <div class="chat-mem-head"><b>에이전트가 기억하는 것</b><button class="chat-ic-btn" id="cc-mem-close" type="button" data-icon="close" aria-label="닫기" title="닫기"></button></div>
           <p class="muted">이 기기에만 저장돼요. 다른 기기로 옮겨지지 않아요.</p>
           <div id="cc-mem-list"></div>
           <button class="btn ghost small" id="cc-wipe" type="button">이야기와 기억 모두 지우기</button>
         </div>
       </div>
       <div class="chat-chips" id="cc-chips"></div>
-      <p class="chat-noai" id="cc-noai" hidden>설정 &gt; AI를 켜면 코치와 자유롭게 이야기할 수 있어요</p>
+      <p class="chat-noai" id="cc-noai" hidden>설정 &gt; AI를 켜면 에이전트와 자유롭게 이야기할 수 있어요</p>
       <div class="chat-ask" id="cc-ask">
-        <textarea id="cc-input" class="type-input" rows="1" placeholder="코치에게 말하기" autocomplete="off" enterkeyhint="send" maxlength="1000" aria-label="코치에게 말하기"></textarea>
+        <textarea id="cc-input" class="type-input" rows="1" placeholder="에이전트에게 말하기" autocomplete="off" enterkeyhint="send" maxlength="1000" aria-label="에이전트에게 말하기"></textarea>
         <button class="chat-send" id="cc-send" type="button" data-icon="send" aria-label="보내기" title="보내기"></button>
       </div>
     </div>
@@ -314,7 +314,7 @@
       <div class="set-row" id="rest-x-row" hidden><span class="t">다른 단어장 복습 간격<small class="d">'더&nbsp;하기'에서 해요 · 늘리면 덜 나와요</small></span>
         <div class="seg" id="seg-rest-x"><button data-v="1">그대로</button><button data-v="1.25">1.25배</button><button data-v="1.5">1.5배</button><button data-v="2">2배</button></div>
       </div>
-      <label class="switch-row coach-row"><span>단어 코치</span><input type="checkbox" role="switch" class="switch" id="opt-coach-plan"></label>
+      <label class="switch-row coach-row"><span>단어 에이전트</span><input type="checkbox" role="switch" class="switch" id="opt-coach-plan"></label>
       <div class="set-row"><span class="t">하루 새 단어<small class="d" id="coach-new-note" hidden></small></span>
         <div class="seg" id="seg-new">
           <button data-v="0">쉬기</button>
@@ -324,7 +324,7 @@
           <button data-v="40">40</button>
         </div>
       </div>
-      <!-- 목표일(새 단어를 보는 마지막 날). 코치가 켜져 있으면 코치 일정의 목표일 (app.js setGoal) -->
+      <!-- 목표일(새 단어를 보는 마지막 날). 에이전트가 켜져 있으면 에이전트 일정의 목표일 (app.js setGoal) -->
       <div class="set-row date-row" id="plan-goal-row"><label class="t" for="plan-goal-date">목표일<small class="d" id="plan-goal-d">새 단어를 다 배울 날</small></label>
         <input type="date" id="plan-goal-date" class="date-input row-date">
         <button class="mark-btn" id="btn-goal-clear" type="button" data-icon="close" aria-label="목표일 지우기" title="목표일 지우기"></button>
@@ -333,7 +333,7 @@
         <input type="date" id="exam-date" class="date-input row-date">
         <button class="mark-btn" id="btn-exam-clear" type="button" data-icon="close" aria-label="시험일 지우기" title="시험일 지우기"></button>
       </div>
-      <!-- 코치가 켜져 있을 때: 지금 일정 한 줄 · 상의하기 · 쉬는 요일 (예전엔 설정 > 복습에도 똑같이 있었음, app.js renderCoachPlan) -->
+      <!-- 에이전트가 켜져 있을 때: 지금 일정 한 줄 · 상의하기 · 쉬는 요일 (예전엔 설정 > 복습에도 똑같이 있었음, app.js renderCoachPlan) -->
       <p class="muted coach-plan" id="coach-plan" hidden></p>
       <p class="srs-warn" id="srs-warn" hidden></p>
       <div class="row coach-btns">
@@ -638,7 +638,7 @@ give up — she refused to give up her dream</pre>
       </div>
       <div class="again-grid" id="again-rows" role="group" aria-label="다시 나올 때"></div>
     </div>
-    <!-- 복습: 간격 한 줄(누르면 그래프·고르기 시트, app.js settingsRows). 코치·목표일·시험일·쉬는 요일은 학습 계획에 -->
+    <!-- 복습: 간격 한 줄(누르면 그래프·고르기 시트, app.js settingsRows). 에이전트·목표일·시험일·쉬는 요일은 학습 계획에 -->
     <div class="card" id="srs-card" data-tab="quiz">
       <div class="label">복습</div>
       <div id="srs-opts">
@@ -737,14 +737,14 @@ give up — she refused to give up her dream</pre>
       <!-- AI 고급 설정: 숨겨 둔 메뉴. 설정 맨 아래 '새 버전 확인'을 빠르게 7번 누르면 열림 -->
       <div id="ai-adv" hidden>
       <div class="label mt">AI 고급 설정</div>
-      <div class="label">코치 AI</div>
+      <div class="label">에이전트 AI</div>
       <p class="muted" id="ai-coach-info"></p>
       <div id="ai-coach-off">
-        <input id="ai-coach-key" class="type-input" type="password" placeholder="코치에 쓸 키 (AIza…, sk-ant-…, gsk_…, sk-or-…)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-        <button class="btn secondary" id="btn-ai-coach-connect">코치 AI 연결</button>
+        <input id="ai-coach-key" class="type-input" type="password" placeholder="에이전트에 쓸 키 (AIza…, sk-ant-…, gsk_…, sk-or-…)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <button class="btn secondary" id="btn-ai-coach-connect">에이전트 AI 연결</button>
         <p class="srs-warn key-err" id="ai-coach-err" hidden></p>
       </div>
-      <button class="btn ghost small" id="btn-ai-coach-off" hidden>코치 AI 연결 끊기</button>
+      <button class="btn ghost small" id="btn-ai-coach-off" hidden>에이전트 AI 연결 끊기</button>
       <button class="btn ghost small" id="btn-ai-adv-hide">고급 설정 숨기기</button>
       </div>
       </div>
@@ -787,12 +787,12 @@ give up — she refused to give up her dream</pre>
     </div>
   </section>
 
-  <!-- 아래 탭: 진도 · 단어장 · 홈(가운데) · 코치 · 설정. 코치를 끄면 코치 탭을 숨기고 홈이 가운데 오게 다시 놓음 (app.js renderTabs) -->
+  <!-- 아래 탭: 진도 · 단어장 · 홈(가운데) · 에이전트 · 설정. 에이전트를 끄면 에이전트 탭을 숨기고 홈이 가운데 오게 다시 놓음 (app.js renderTabs) -->
   <nav class="tabbar" id="tabbar" aria-label="메뉴">
     <button type="button" data-tab="days" data-icon="tabDays" aria-label="DAY별 진도" title="DAY별 진도"><span class="tab-name" aria-hidden="true">진도</span></button>
     <button type="button" data-tab="list" data-icon="tabBook" aria-label="단어장" title="단어장"><span class="tab-name" aria-hidden="true">단어장</span></button>
     <button type="button" data-tab="home" class="on" aria-current="page" data-icon="tabHome" aria-label="홈" title="홈"><span class="tab-name" aria-hidden="true">홈</span></button>
-    <button type="button" data-tab="coach" data-icon="tabCoach" aria-label="코치" title="코치"><span class="tab-name" aria-hidden="true">코치</span></button>
+    <button type="button" data-tab="coach" data-icon="tabCoach" aria-label="에이전트" title="에이전트"><span class="tab-name" aria-hidden="true">에이전트</span></button>
     <button type="button" data-tab="settings" data-icon="gear" aria-label="설정" title="설정"><span class="tab-name" aria-hidden="true">설정</span></button>
   </nav>
 
@@ -823,24 +823,24 @@ give up — she refused to give up her dream</pre>
     </div>
   </div>
 
-  <!-- 코치 고르기: 단어 코치를 처음 켤 때 -->
+  <!-- 에이전트 고르기: 단어 에이전트를 처음 켤 때 -->
   <div class="dialog" id="coach-pick" role="dialog" aria-modal="true" aria-labelledby="cp-title" hidden>
     <div class="dialog-card">
-      <div class="dlg-title" id="cp-title">함께할 코치를 골라 주세요</div>
-      <div class="dlg-body" id="cp-desc">코치 탭 위 코치를 누르면 언제든 바꿀 수 있어요.</div>
+      <div class="dlg-title" id="cp-title">함께할 에이전트를 골라 주세요</div>
+      <div class="dlg-body" id="cp-desc">에이전트 탭 위 에이전트를 누르면 언제든 바꿀 수 있어요.</div>
       <div class="coach-choices" id="cp-choices"></div>
       <p class="cp-bio" id="cp-bio" aria-live="polite"></p>
       <div class="dlg-actions">
         <button class="btn dlg-cancel" id="cp-cancel">취소</button>
-        <button class="btn dlg-ok" id="cp-ok">이 코치로</button>
+        <button class="btn dlg-ok" id="cp-ok">이 에이전트로</button>
       </div>
     </div>
   </div>
 
-  <!-- 일정 상의하기: 시험 전 전체 복습을 며칠 할지 코치와 정함 -->
+  <!-- 일정 상의하기: 시험 전 전체 복습을 며칠 할지 에이전트와 정함 -->
   <div class="dialog" id="coach-talk" role="dialog" aria-modal="true" aria-labelledby="ct-title" hidden>
     <div class="dialog-card talk-card">
-      <div class="dlg-title" id="ct-title">코치와 일정 상의하기</div>
+      <div class="dlg-title" id="ct-title">에이전트와 일정 상의하기</div>
       <div class="dlg-body" id="ct-desc">시험 전 전체 복습을 며칠 할지 골라요.</div>
       <div class="talk-say">
         <div class="talk-char" id="ct-char"></div>
@@ -871,7 +871,7 @@ give up — she refused to give up her dream</pre>
     </div>
   </div>
 
-  <!-- 사용법 둘러보기: 처음 홈에 올 때 한 번, 설정 > 연결 > 앱 정보에서 다시. 코치가 말풍선으로 화면을 짚어 줌 (app.js startTour) -->
+  <!-- 사용법 둘러보기: 처음 홈에 올 때 한 번, 설정 > 연결 > 앱 정보에서 다시. 에이전트가 말풍선으로 화면을 짚어 줌 (app.js startTour) -->
   <div class="tour" id="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" hidden>
     <div class="tour-spot" id="tour-spot" aria-hidden="true"></div>
     <div class="tour-card" id="tour-card">
@@ -944,7 +944,7 @@ give up — she refused to give up her dream</pre>
       </div>
     </div>
   </div>
-  <div id="toast" class="toast" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <!-- 앱이 안 뜨는 폰에서 이유를 보여줌 (오래된 브라우저, 오류) -->
   <script>

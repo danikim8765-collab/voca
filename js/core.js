@@ -435,11 +435,11 @@ export const cleanRest = rest => {
   if (rest && rest.loads) out.loads = rest.loads;
   return out;
 };
-// ---------- 날마다 공부량 (코치와 정함: '화·수는 가볍게, 목요일은 몰아서', '월요일 125개') ----------
+// ---------- 날마다 공부량 (에이전트와 정함: '화·수는 가볍게, 목요일은 몰아서', '월요일 125개') ----------
 // loads = { 'YYYY-MM-DD': 0 | 0.5 | 1 | 1.5 | { n } } 쉬기·가볍게·보통·몰아서, 또는 그날 할 개수를 딱 정함(n, 화면에 보이는 단위:
 // 새 단어 날은 새 단어 수, 총정리 날은 문제 수). 정하지 않은 날은 보통(쉬는 요일이면 쉬기).
 // 쉬는 요일 배열에 .loads로 붙여 넘겨서, 쉬는 날을 세는 곳(studyDays 등)이 그날 하루 쉬기도 알아봄.
-// 몫을 나누는 곳(총정리 하루 몫, 코치의 하루 새 단어)은 개수를 정한 날에 그 개수를 먼저 떼고, 남은 양을 정하지 않은 날에
+// 몫을 나누는 곳(총정리 하루 몫, 에이전트의 하루 새 단어)은 개수를 정한 날에 그 개수를 먼저 떼고, 남은 양을 정하지 않은 날에
 // 무게대로 나눔: 가볍게 = 보통의 절반, 몰아서 = 1.5배 (splitDays)
 export const LOADS = { rest: 0, light: 0.5, normal: 1, heavy: 1.5 };
 export const LOAD_NAME = { 0: '쉬기', 0.5: '가볍게', 1: '보통', 1.5: '몰아서' };
@@ -833,7 +833,7 @@ export function buildPlan(allWords, rangeWords, stats, { today = dateStr(), newP
 }
 
 /**
- * 단어 코치의 일정: 시험일까지 남은 날을 '새 단어를 배우는 날'과 '범위 전체를 다시 훑는 날'로 나눔.
+ * 단어 에이전트의 일정: 시험일까지 남은 날을 '새 단어를 배우는 날'과 '범위 전체를 다시 훑는 날'로 나눔.
  *  total: 학습 범위 단어 수, remaining: 아직 안 배운 단어 수 (오늘 배울 것 포함)
  *  - 배우는 날의 하루 부담(새 단어 + 그 단어들의 주기 복습)과 훑는 날의 하루 부담(전체 ÷ 남은 날)이 비슷해지게 나눔:
  *    새 단어 하나는 문제 네 번쯤의 품(NEW_COST), 총정리는 단어마다 두 모드 문제 두 개(SWEEP_COST)라
@@ -841,12 +841,12 @@ export function buildPlan(allWords, rangeWords, stats, { today = dateStr(), newP
  *    (처음부터면 남은 날의 1/3쯤이 훑는 날 — 2주 남았으면 9일 배우고 5일 총정리. 많이 배워 뒀으면 훑는 날이 늘어남)
  *  - 훑는 날은 적어도 하루(엿새 넘게 남았으면 이틀)는 남김. 그래서 목표일이 시험 바로 전날이 되지 않음
  *  - 하루 새 단어가 10개도 안 되게 늘어지면 하루 10개로 당겨 끝내고 남는 날은 훑는 데 씀
- *  review: 사람이 코치와 정한 훑는 날 수(0 = 코치가 정함). 정했으면 그대로 따름(배우는 날은 적어도 하루 남김, 10개 당기기 없음)
+ *  review: 사람이 에이전트와 정한 훑는 날 수(0 = 에이전트가 정함). 정했으면 그대로 따름(배우는 날은 적어도 하루 남김, 10개 당기기 없음)
  *  rest: 쉬는 요일(0 일 … 6 토). 날 나누기는 달력으로 하고, 하루 개수는 쉬는 날을 빼고 공부하는 날로 나눔
  *  fix: 하루 새 단어 수를 이 개수로 고정(0 = 고정 안 함). 고정하면 review는 안 보고, 배우는 날 수가 개수에서 정해지고 남는 날이 훑는 날
  *    딱 나눠떨어지지 않아 남는 단어는 tail로: 'last' = 마지막 날에 붙임(날 수 그대로), 그 밖 = 하루를 더 씀(마지막 날은 남는 단어만)
  *    그 개수로는 시험 전날까지 다 못 보면 fits: false, 그때의 일정은 시험 전날까지 고르게 나눈 것(minPerDay개씩)
- * 반환 { goal: 새 단어를 끝낼 날(이날부터 훑기), perDay, learnDays, reviewDays, days, finalPerDay, load: 'ok'|'busy'|'heavy', auto: 코치가 정했을 훑는 날 수 }
+ * 반환 { goal: 새 단어를 끝낼 날(이날부터 훑기), perDay, learnDays, reviewDays, days, finalPerDay, load: 'ok'|'busy'|'heavy', auto: 에이전트가 정했을 훑는 날 수 }
  *  고정이면 더해서 { fix, fits, over: 남는 단어 수, tail, studyN: 배우는 공부일 수, lastDay: 마지막 날 개수, todayNew: 오늘 개수(쉬는 날은 따로 봄), minPerDay }
  * 시험일이 없거나 오늘·지난 날이면 null
  */
@@ -920,8 +920,8 @@ export function coachPlan({ today = dateStr(), exam, total = 0, remaining = 0, r
 }
 
 /**
- * 앞으로 날마다 할 양 (코치 제안 카드의 날짜 칸). 앱이 실제로 쓰는 나누기와 같은 방식으로 셈:
- *  배우는 날(오늘 ~ 목표일 전날): 코치면 남은 새 단어를 남은 공부량 무게로 나눔(coachDaily), 하루 개수 고정이면 그 개수, 코치가 아니면 하루 새 단어 수 × 무게
+ * 앞으로 날마다 할 양 (에이전트 제안 카드의 날짜 칸). 앱이 실제로 쓰는 나누기와 같은 방식으로 셈:
+ *  배우는 날(오늘 ~ 목표일 전날): 에이전트면 남은 새 단어를 남은 공부량 무게로 나눔(coachDaily), 하루 개수 고정이면 그 개수, 에이전트가 아니면 하루 새 단어 수 × 무게
  *  총정리(목표일 ~ 시험 전날): 1바퀴는 범위 단어를 무게대로 나눠 단어마다 두 문제, 2바퀴는 약한 단어를 무게대로 한 문제씩
  *  복습일이 된 단어는 날마다 따로 더해짐(여기엔 안 셈)
  * o: { today, until(이 날 전까지), exam, goal(총정리 첫날, 없으면 ''), rest(쉬는 요일 + loads), coach, learnLeft, fix, perDay,
@@ -979,7 +979,7 @@ export function dayForecast(o) {
     const n = s1.m.get(d) || 0;
     out.push({ day: d, kind: 'sweep', w, words: n, problems: n * 2, ...(pin != null ? { pin } : {}) });
   }
-  // 정한 개수대로면 끝내지 못하는 양 (코치일 때 새 단어, 총정리 1바퀴 단어, 2바퀴 약한 단어)
+  // 정한 개수대로면 끝내지 못하는 양 (에이전트일 때 새 단어, 총정리 1바퀴 단어, 2바퀴 약한 단어)
   // (총정리가 이미 시작됐으면 남은 새 단어는 총정리가 훑으니 '남는 양'이 아님)
   out.short = { learn: coach && learnEnd > today && learnEnd <= until ? left : 0, lap1: s1.short, lap2: s2.short };
   return out;
@@ -1051,14 +1051,14 @@ export const KEEP_SIZE = 20; // 감 유지 날 하루에 보는 약한 단어 (�
 export const SWEEP_MODES = ['w', 'e']; // 몫 안에서 단어마다 두 문제 (푸는 순서는 sweepOrder의 first)
 export const LAP1_SHARE = 0.7; // 1바퀴(전체)에 쓰는 날의 몫
 export const WEAK_STAGE = 3;   // 이 단계 아래면 약한 단어 (기본 간격으로 7일 단계 아래)
-// lap1: 코치와 정한 1바퀴 날 수(0 = 알아서). 공부하는 날 수(d) 안으로 맞춤 (d면 2바퀴 없음)
+// lap1: 에이전트와 정한 1바퀴 날 수(0 = 알아서). 공부하는 날 수(d) 안으로 맞춤 (d면 2바퀴 없음)
 export const lapOneDays = (d, lap1 = 0) => (lap1 > 0 ? Math.max(1, Math.min(d, Math.round(lap1))) : d >= 4 ? Math.min(d - 1, Math.max(1, Math.round(d * LAP1_SHARE))) : d);
 // 2바퀴 첫날 (2바퀴가 없으면 ''). goal 총정리 첫날, end 총정리 끝의 다음 날
 export function lapTwoStart(goal, end, rest, lap1 = 0) {
   const D = Math.max(1, studyDays(goal, end, rest)), L1 = lapOneDays(D, lap1);
   return L1 < D ? nthStudyDay(goal, L1, rest) : '';
 }
-// 코치에게 말로 정한 바퀴 나누기 → 총정리 설정의 lap1 (0 = 알아서 앞 70%쯤. 카드에서 고를 때처럼 추천과 같으면 0)
+// 에이전트에게 말로 정한 바퀴 나누기 → 총정리 설정의 lap1 (0 = 알아서 앞 70%쯤. 카드에서 고를 때처럼 추천과 같으면 0)
 // n: 1바퀴 날 수 / from: 2바퀴 첫날 YYYY-MM-DD · 'N일'(2바퀴 날 수) · '-'(2바퀴 없이 한 바퀴) · 'auto'(앱 추천). from이 n보다 먼저
 export function lapChoice(goal, end, rest, { n = 0, from = '' } = {}) {
   const D = Math.max(1, studyDays(goal, end, rest));
@@ -1467,7 +1467,7 @@ export function mergeProgress(a, b, { pruneBefore = 0 } = {}) {
   if (pa && pb) {
     const e = examAt(pa) >= examAt(pb) ? pa : pb;
     prefs = { ...prefs, exam: e.exam || '', examAt: examAt(e) };
-    // 쉬는 요일도 두 모드가 같이 써서(코치가 하나) 같은 까닭으로 따로, 더 최근에 바꾼 쪽(restAt)으로
+    // 쉬는 요일도 두 모드가 같이 써서(에이전트가 하나) 같은 까닭으로 따로, 더 최근에 바꾼 쪽(restAt)으로
     const r = restAt(pa) >= restAt(pb) ? pa : pb;
     prefs = { ...prefs, coachRest: Array.isArray(r.coachRest) ? r.coachRest : [], restAt: restAt(r) };
     // 다시 나오기 설정도 두 모드가 같이 써서 따로, 더 최근에 바꾼 쪽(againAt)으로
@@ -1491,7 +1491,7 @@ export const examAt = p => (p && p.examAt != null ? p.examAt : (p && p.at) || 0)
 // 쉬는 요일을 바꾼 시각 (예전 설정엔 없어서 설정 전체를 바꾼 시각으로 봄)
 export const restAt = p => (p && p.restAt != null ? p.restAt : (p && p.at) || 0);
 
-// 코치와 이야기하기 기록 합치기: 예전엔 예문·단어 모드가 따로 저장해서, 하나로 합칠 때 씀.
+// 에이전트와 이야기하기 기록 합치기: 예전엔 예문·단어 모드가 따로 저장해서, 하나로 합칠 때 씀.
 // { items: [{ who, text, t }], notes: [{ text, t }] } 둘 → 시각 순으로 하나 (같은 말은 한 번), 기억은 같은 글을 한 번
 export function mergeChats(a, b, { keep = 200, notes = 30 } = {}) {
   const items = [], seen = new Set();
@@ -1511,7 +1511,7 @@ export function mergeChats(a, b, { keep = 200, notes = 30 } = {}) {
   return { items: items.slice(-keep), notes: ns.slice(-notes) };
 }
 
-// ---------- 코치가 아는 학습 기록 · 기기끼리 맞추는 코치 이야기 ----------
+// ---------- 에이전트가 아는 학습 기록 · 기기끼리 맞추는 에이전트 이야기 ----------
 // 학습 기록(log): 문제를 풀 때마다, 학습을 시작·끝낼 때, 정답 화면에서 AI에게 물을 때 한 줄씩. 두 모드가 같이 씀.
 // { t: 시각, m: 'e'(예문)|'w'(단어), sid: 학습 하나의 번호, id?: 단어, o?: 'ok'|'hint'|'wrong', k?: 어떻게(idk·copied·partial·hint), g?: 학생이 고르거나 쓴 답,
 //   ev?: 'start'|'end'|'quit'|'ask', label?, total?, q?: AI에게 물은 말 }
@@ -1529,7 +1529,7 @@ export function cleanLog(log, { now = Date.now(), keep = LOG_KEEP, days = LOG_DA
 }
 export const mergeLog = (a, b, o = {}) => cleanLog([...(a || []), ...(b || [])], o);
 
-// 코치 이야기를 기기끼리 합치기. mergeChats에 더해
+// 에이전트 이야기를 기기끼리 합치기. mergeChats에 더해
 // wiped: '이야기와 기억 모두 지우기'를 누른 시각 (그 앞의 이야기·기억은 어느 기기에서 왔든 버림)
 // gone: { 기억 글: 지운 시각 } 지운 기억이 다른 기기에서 되살아나지 않게 (지운 뒤에 다시 적은 건 남김)
 // sum: 앞선 이야기 요약 — 더 최근에 고친(at) 쪽. 그날 첫 인사(g: 날짜)는 기기마다 하나씩 생기니 하루에 하나만
@@ -1550,7 +1550,7 @@ export function mergeCoachChat(a, b, { keep = 200, notes = 30 } = {}) {
   const ns = m.notes.filter(n => (n.t || 0) >= wiped && !(gone[n.text] >= (n.t || 0))).slice(-notes);
   const at = s => (s ? s.at || s.upTo || 0 : -1);
   const sum = at(a.sum) >= at(b.sum) ? a.sum || null : b.sum;
-  // 코치가 부를 이름 { name, at, skip }: 더 최근에 정한 쪽 ('모두 지우기'와 상관없이 남김)
+  // 에이전트가 부를 이름 { name, at, skip }: 더 최근에 정한 쪽 ('모두 지우기'와 상관없이 남김)
   const who = ((a.who && a.who.at) || 0) >= ((b.who && b.who.at) || 0) ? a.who : b.who;
   return { items, notes: ns, ...(sum ? { sum } : {}), ...(wiped ? { wiped } : {}), ...(Object.keys(gone).length ? { gone } : {}), ...(who ? { who } : {}) };
 }
@@ -1564,8 +1564,8 @@ export function sameCoachData(x, y) {
 }
 
 /**
- * 코치에게 넘기는 최근 학습 기록 (글자). 학습 하나씩 시각순으로, 틀린 단어와 고른 답까지.
- * word(id) → { word, meaning } | null, mode('e'|'w') → '예문 모드', since: 코치와 마지막으로 이야기한 시각,
+ * 에이전트에게 넘기는 최근 학습 기록 (글자). 학습 하나씩 시각순으로, 틀린 단어와 고른 답까지.
+ * word(id) → { word, meaning } | null, mode('e'|'w') → '예문 모드', since: 에이전트와 마지막으로 이야기한 시각,
  * live: { sid, pos, total } 지금 이 기기에서 풀고 있는 학습
  */
 export function activityDigest(log, { now = Date.now(), word = () => null, mode = m => m, since = 0, live = null, max = 2400 } = {}) {
@@ -1596,7 +1596,7 @@ export function activityDigest(log, { now = Date.now(), word = () => null, mode 
     const state = isLive ? `지금 푸는 중 (${live.pos}/${live.total || s.total}문제)`
       : s.end === 'end' ? '끝냄' : s.end === 'quit' ? `중간에 그만둠${s.total ? ` (${s.pos || ids.length}/${s.total}문제)` : ''}`
         : now - s.to < 15 * 60000 ? '푸는 중이거나 잠깐 멈춤' : '끝내지 않고 멈춤';
-    const head = `- ${md(s.from)} ${hm(s.from)}~${hm(s.to)} ${mode(s.m)} '${s.label || '학습'}'${s.total ? ` ${s.total}문제` : ''}: ${state}. 단어 ${ids.length}개 중 맞힘 ${ids.length - bad.length - hint.length}, 힌트 ${hint.length}, 틀림 ${bad.length}${s.from > since && since ? ' [코치와 마지막으로 이야기한 뒤]' : ''}`;
+    const head = `- ${md(s.from)} ${hm(s.from)}~${hm(s.to)} ${mode(s.m)} '${s.label || '학습'}'${s.total ? ` ${s.total}문제` : ''}: ${state}. 단어 ${ids.length}개 중 맞힘 ${ids.length - bad.length - hint.length}, 힌트 ${hint.length}, 틀림 ${bad.length}${s.from > since && since ? ' [에이전트와 마지막으로 이야기한 뒤]' : ''}`;
     const out = [head];
     const gave = id => { const a = [...s.ans].reverse().find(x => x.id === id && x.o === 'wrong'); return a && a.g ? ` → '${String(a.g).slice(0, 24)}'(이)라고 함` : a && a.k === 'idk' ? ' → 모르겠어요' : a && a.k === 'copied' ? ' → 정답 보고 씀' : ''; };
     if (bad.length) out.push(`  틀린 단어: ${bad.filter(name).slice(0, 12).map(i => `${name(i)}(${mean(i)})${gave(i)}`).join(', ')}${bad.length > 12 ? ' …' : ''}`);
@@ -1933,7 +1933,7 @@ export function sameMarks(x, y) {
   return kx.length === ky.length && kx.every(k => y[k] && !!x[k].on === !!y[k].on && x[k].t === y[k].t);
 }
 
-// 고른 코치 캐릭터 { char, at }: 동기화할 때 더 최근에 고른 쪽으로. 한쪽만 골랐으면 그쪽.
+// 고른 에이전트 캐릭터 { char, at }: 동기화할 때 더 최근에 고른 쪽으로. 한쪽만 골랐으면 그쪽.
 // 둘 다 언제 골랐는지 모르면(at 0, 이 기능 전에 고름) Gist 쪽을 따름 — 기기마다 제 것을 고집하면 서로 덮어쓰기만 해서
 export function mergeCoach(local, remote) {
   const ok = x => !!(x && typeof x.char === 'string' && x.char);
@@ -2343,8 +2343,8 @@ export function requeue(queue, pos, id, slots, rand = Math.random) {
   return [...head, ...tail.filter((x, i) => !(x === id && tail[i - 1] === id))];
 }
 
-// ---------- 코치와 이야기하기: 학생 말에 나온 단어 찾기 ----------
-// 영단어(변화형 포함: fatally·took도)나 뜻(세 글자 이상, '치명적인이'처럼 조사가 붙어도), 'DAY 30'을 찾아 코치에게 그 단어 자료를 넘기려고.
+// ---------- 에이전트와 이야기하기: 학생 말에 나온 단어 찾기 ----------
+// 영단어(변화형 포함: fatally·took도)나 뜻(세 글자 이상, '치명적인이'처럼 조사가 붙어도), 'DAY 30'을 찾아 에이전트에게 그 단어 자료를 넘기려고.
 // 반환 { words: [단어], days: [DAY 번호] }. 앞에 나온 글(texts[0])에서 찾은 것부터, max개까지
 const mentionRe = new Map();
 function mentionRegex(w) {
@@ -2387,7 +2387,7 @@ export function findMentioned(words, texts, { max = 6, maxDays = 2 } = {}) {
   return { words: out, days: dayList };
 }
 
-// ---------- 많이 틀린 단어 정리 파일 (코치 바로 가기 'wrongFile', docs/기능기록서.md '코치가 바꾸는 설정 · 바로 가기') ----------
+// ---------- 많이 틀린 단어 정리 파일 (에이전트 바로 가기 'wrongFile', docs/기능기록서.md '에이전트가 바꾸는 설정 · 바로 가기') ----------
 // items: [{ word, pos, meaning, where, ex, exko, e: {w, c} | null (예문 모드), m: {w, c} | null (단어 모드), state, mark, given: [] }]
 // 두 모드의 틀린 횟수를 더해 많이 틀린 순(같으면 틀린 비율이 높은 순, 그다음 단어 순). 한 번도 안 틀린 단어는 뺌. n > 0이면 앞에서 n개
 const missOf = x => ({ w: ((x.e && x.e.w) || 0) + ((x.m && x.m.w) || 0), c: ((x.e && x.e.c) || 0) + ((x.m && x.m.c) || 0) });

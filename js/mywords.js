@@ -13,19 +13,24 @@
 //  books[단어장 id] = 학생이 만든 내 단어장 { n 이름, t 만든 시각, u 고친 시각 } (지운 건 { del: 1, n, t, u }: 다른 기기가 모르고 단어를 넣으면 되살리려고 이름을 남김)
 //  my·hit의 bk = 어느 내 단어장에 어느 날 올렸나 { 단어장 id: ['YYYY-MM-DD', …] }. 같은 단어는 카드 하나이고 단어장 여러 개에 들 수 있음.
 //   bk가 없는 예전 것은 기본 단어장(DEFAULT_BOOK '내 단어장')에, 올린 날들로 (bookDates)
+//  my·hit의 bu = 권·주차·DAY로 나눠 보는 단어장(단어책 페이지를 올린 단어장)에서 그 단어가 든 곳 { 단어장 id: ['권-주차-DAY', …] } (예: '1-2-3' = 1권 2주차 DAY 3).
+//   단어장에 bu가 든 단어가 하나라도 있으면 그 단어장은 날짜 대신 권 › 주차 › DAY로 보여요. 소속(bk)과 같이 다니고 합칠 때도 bk와 같은 쪽을 따름
+//  my의 xt = 단어책 페이지에 있던 칸 [['유의어', '…'], ['파생어', '…'], …] (정답 화면에 책 단어처럼)
 //  my·hit의 bt = 단어장마다 넣거나 뺀 시각 { 단어장 id: 시각 } (없으면 u). 두 기기를 합칠 때 단어장마다 더 나중 것을 따름 (mergeMy).
 //   단어장에서 빼서 아무 단어장에도 없게 된 단어는 { del: 1, u, bt } (단어 자체를 지운 것 { del: 1, u }과 달리, 다른 기기가 다른 단어장에 넣은 건 살아남음)
 import { parseCSV, mapColumns, formRegex, sameSense, makeBlanks, TOMB_KEEP } from './core.js';
 
 export const MY_KEY = 'voca.mywords.v1';
 export const MY_HEADER = '# VOCA 내 단어 v1';
-export const MY_COLS = ['날짜', '단어', '빈칸형태', '뜻', '품사', '예문', '예문해석', '예문2', '예문2해석', '출처'];
+// 뒤의 다섯 칸(DAY·유의어·반의어·파생어·표현숙어)은 단어책 페이지 사진(예: 이명학 수능루틴)에서만 채움. 예전 글은 출처까지만 있어도 됨
+export const MY_COLS = ['날짜', '단어', '빈칸형태', '뜻', '품사', '예문', '예문해석', '예문2', '예문2해석', '출처', 'DAY', '유의어', '반의어', '파생어', '표현숙어'];
+export const XT_COLS = ['유의어', '반의어', '파생어', '표현숙어']; // 단어책 CSV와 같은 이름 (정답 화면·단어장에 책 단어처럼 보임)
 export const MAX_SENT = 3; // 단어 하나에 남기는 지문 문장 (새것부터)
 // 하루에 오늘의 학습에 넣는 새 내 단어 (기본 'all' = 올린 단어 전부: 오늘 모른 단어는 오늘 배움. 설정에서 5·10·20·30으로 바꿀 수 있음)
 export const MY_PER_DAY = 'all';
 export const perLimit = per => (per === 'all' || !(+per > 0) ? Infinity : +per);
 
-// 주 단어장이 아닌 단어장의 복습 간격 배수 (학습 계획·코치에서 고름. 3배쯤이면 거의 잊어서 넣지 않음)
+// 주 단어장이 아닌 단어장의 복습 간격 배수 (학습 계획·에이전트에서 고름. 3배쯤이면 거의 잊어서 넣지 않음)
 export const REST_XS = [1, 1.25, 1.5, 2];
 export const REST_X = 1.5;
 export const cleanRestX = x => (REST_XS.includes(+x) ? +x : REST_X);
@@ -88,6 +93,23 @@ export const DEFAULT_BOOK_NAME = '내 단어장';
 export const BOOK_NAME_MAX = 20;
 export const cleanBookName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, BOOK_NAME_MAX);
 const uniqDates = ds => [...new Set(ds.filter(d => /^\d{4}-\d\d-\d\d$/.test(d || '')))].sort();
+// ---------- 권 · 주차 · DAY ('1-2-3' = 1권 2주차 DAY 3) ----------
+const UNIT_RE = /^\d{1,2}-\d{1,2}-\d{1,2}$/;
+export const unitCode = (v, w, d) => (+v > 0 && +w > 0 && +d > 0 ? `${+v}-${+w}-${+d}` : '');
+export const unitParts = code => { const [v, w, d] = String(code || '').split('-').map(Number); return { v, w, d }; };
+// DAY를 둘씩 묶어 봄 (책이 DAY 1·2, 3·4, 5·6으로 나뉘어 있어서): DAY 3 → 'DAY 3·4'
+export const dayPairLabel = d => { const a = d % 2 ? d : d - 1; return `DAY ${a}·${a + 1}`; };
+export const unitCmp = (a, b) => { const x = unitParts(a), y = unitParts(b); return x.v - y.v || x.w - y.w || x.d - y.d; };
+const uniqUnits = us => [...new Set((Array.isArray(us) ? us : []).filter(u => UNIT_RE.test(u || '')))].sort(unitCmp);
+// 단어가 든 권·주차·DAY { 단어장 id: [code…] } (그 단어장에 들어 있는 것만)
+export function bookUnits(it) {
+  if (!live(it) || !it.bu || typeof it.bu !== 'object') return {};
+  const bd = bookDates(it), out = {};
+  for (const [b, us] of Object.entries(it.bu)) { const u = uniqUnits(us); if (u.length && bd[b]) out[b] = u; }
+  return out;
+}
+// 단어책 페이지 칸 정리 (빈 칸·'-'는 뺌)
+const cleanXt = xt => (Array.isArray(xt) ? xt : []).filter(p => Array.isArray(p) && XT_COLS.includes(p[0]) && String(p[1] || '').trim() && String(p[1]).trim() !== '-').map(([k, v]) => [k, String(v).trim()]);
 // 단어(내 단어·또 적은 단어책 단어)가 든 단어장과 그 단어장에 올린 날들. 예전 것(bk 없음)은 기본 단어장에 올린 날 전부로
 export function bookDates(it) {
   if (!live(it)) return {};
@@ -129,7 +151,8 @@ function dropFrom(it, book, now) {
   if (!bd[book]) return it;
   const { [book]: _, ...rest } = bd;
   const bt = { ...(it.bt || {}), [book]: now };
-  return Object.keys(rest).length ? { ...it, bk: rest, bt, u: now } : { del: 1, u: now, bt };
+  const { [book]: _u, ...bu } = it.bu || {};
+  return Object.keys(rest).length ? { ...it, bk: rest, bt, ...(Object.keys(bu).length ? { bu } : { bu: undefined }), u: now } : { del: 1, u: now, bt };
 }
 /** 내 단어장 지우기 → { store, gone: [그 단어장에만 있어서 지운 단어 id(my|… 또는 단어책 id)] } */
 export function deleteBook(store, id, now = Date.now()) {
@@ -157,10 +180,12 @@ export function removeFromBook(store, { key = '', bookId = '' }, book, now = Dat
   return { store: { ...store, hit: { ...store.hit, [bookId]: n } }, gone: !!n.del };
 }
 // 단어장에 그날 올린 것으로 적음 (bt에 넣은 시각도)
-const addBookDate = (it, book, date, now) => {
+//  unit('1-2-3')이 있으면 그 단어장의 권·주차·DAY에도 (bu)
+const addBookDate = (it, book, date, now, unit = '') => {
   if (!book) return it.bk ? { bk: it.bk } : {};
-  const bd = bookDates(it);
-  return { bk: { ...bd, [book]: uniqDates([...(bd[book] || []), date]) }, bt: { ...(it.bt || {}), [book]: now } };
+  const bd = bookDates(it), bu = bookUnits(it);
+  const units = unit ? { bu: { ...bu, [book]: uniqUnits([...(bu[book] || []), unit]) } } : Object.keys(bu).length ? { bu } : {};
+  return { bk: { ...bd, [book]: uniqDates([...(bd[book] || []), date]) }, bt: { ...(it.bt || {}), [book]: now }, ...units };
 };
 export const myKey = w => String(w || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
 export const myId = key => 'my|' + key;
@@ -178,7 +203,7 @@ const FORMAT_RULES = `형식
 - 날짜: 사진이나 노트에 적힌 날짜(YYYY-MM-DD). 없으면 오늘 날짜.
 - 단어: 원형(사전에 실리는 형태). studied → study, went → go, 숙어는 give up처럼.
 - 빈칸형태: 지문 문장 속에 실제로 쓰인 형태 그대로 (studied, gave up). 원형과 같으면 비워도 돼.
-- 뜻: 사전 뜻 전부가 아니라 그 지문에서 쓰인 뜻 한두 개만 짧게.
+- 뜻: 사전 뜻 전부가 아니라 그 지문에서 쓰인 뜻 한두 개만 짧게. (단어책 페이지는 책에 적힌 뜻 전부, 아래대로)
 - 품사: 동·명·형·부·전·접 중 하나 (숙어는 비워도 돼).
 - 예문: 그 단어가 든 지문 문장. 손글씨를 알아보기 어려우면 문맥에 맞게 고치되 그 단어는 바꾸지 마.
   모의고사 지문은 한 문장이 4~5줄인 일이 많아서, 20단어가 넘으면 그 단어가 든 부분만 남겨 한 줄(12~20단어)쯤의 완전한 문장으로 줄여.
@@ -189,15 +214,31 @@ const FORMAT_RULES = `형식
 - 예문해석: 예문의 자연스러운 우리말 해석. '뜻' 칸의 말이 해석에 그대로 들어가게.
 - 예문2: 같은 뜻으로 쓰인 짧고 쉬운 예문을 새로 하나 지어 줘. 그 단어가 꼭 들어가게 (빈칸 퀴즈에 같이 나와).
 - 예문2해석: 예문2의 해석.
-- 출처: 사진이나 노트에 적힌 출처(예: 고2 11월 모의 31번). 없으면 비워.`;
+- 출처: 사진이나 노트에 적힌 출처(예: 고2 11월 모의 31번). 없으면 비워.
+- DAY·유의어·반의어·파생어·표현숙어: 단어책 페이지 사진일 때만 채워 (아래 '단어책 페이지'). 그 밖엔 비워.`;
 
 const EXAMPLE = `${MY_HEADER}
 ${MY_COLS.join(',')}
-2026-12-28,study,studied,연구하다,동,"Scientists have studied the effects of sleep on memory.",과학자들은 수면이 기억에 미치는 영향을 연구해 왔다.,She studies the history of art.,그녀는 미술사를 연구한다.,고2 11월 모의 31번`;
+2026-12-28,study,studied,연구하다,동,"Scientists have studied the effects of sleep on memory.",과학자들은 수면이 기억에 미치는 영향을 연구해 왔다.,She studies the history of art.,그녀는 미술사를 연구한다.,고2 11월 모의 31번,,,,,
+2026-12-28,demand,demands,"v. 요구하다, 필요로 하다 / n. 요구, 수요",동,"The job demands a lot of patience.",그 일은 많은 인내심을 필요로 한다.,There is a growing demand for clean energy.,깨끗한 에너지에 대한 수요가 늘고 있다.,단어책 DAY 1,1,"require 필요로 하다",supply 공급하다; 공급,demanding 형 힘든 / 요구가 많은,"in demand 수요가 많은 / a demand for ~에 대한 요구"`;
 
 // 사진에서 단어를 뽑는 규칙 (Claude 채팅 부탁 문구와 앱 안 AI 정리가 같이 씀)
 // 학생은 문제를 풀며 밑줄·동그라미·체크를 많이 쳐서, 모르는 단어는 형광펜(색 상관없이)이나 초록 네모·동그라미로만 표시함
-export const PHOTO_RULES = `사진마다 문제지·교재(인쇄된 지문)인지 손글씨 노트인지 먼저 보고 아래대로 해.
+export const PHOTO_RULES = `사진마다 단어책 페이지인지, 문제지·교재(인쇄된 지문)인지, 손글씨 노트인지 먼저 보고 아래대로 해.
+- 단어책 페이지 사진이면 (번호 붙은 표제어마다 발음기호·뜻·관련어·예문이 인쇄된 단어 목록. 예: 이명학 수능루틴, 능률보카):
+  학생이 이 책으로 공부하려고 올린 거라 책에 있는 정보를 최대한 다 옮겨.
+  표시가 없으면 페이지의 표제어를 다 넣어. 형광펜이나 초록 펜 표시가 있으면 표시한 표제어만 넣어.
+  책에 인쇄된 색 글씨·색 상자·색 네모는 학생 표시가 아니야.
+  DAY: 페이지 머리(위쪽 띠)에 보이는 DAY 번호를 숫자만. 안 보이면 비워.
+  뜻: 책에 인쇄된 뜻을 빠짐없이 그대로. 품사가 여럿이면 품사 약어와 같이 " / "로 이어 ("v. 요구하다, 필요로 하다 / n. 요구, 수요"). 품사 칸엔 첫 품사.
+  유의어·반의어·파생어·표현숙어: 표제어 아래 관련어 줄을 나눠 넣어. 칸 하나에 여럿이면 " / "로 잇고, 단어 뒤에 책에 적힌 뜻을 붙여 ("demanding 형 힘든 / demand 명 수요").
+   책은 보통 줄 앞 색 네모로 종류를 나눠: 분홍·빨강 = 유의어, 파랑 = 반의어, 노랑 = 표현·숙어, 초록 = 파생어. 색이 안 보이면 뜻으로 나눠 (같은 뜻 = 유의어, 반대 뜻 = 반의어, 같은 뿌리의 다른 품사 = 파생어, 여러 단어 덩어리 = 표현숙어). 없는 칸은 비워.
+  예문·예문해석: 책 예문과 책 해석을 줄이지 말고 그대로. 빈칸형태는 예문 속 형태(prepared). 예문 끝의 출처 표시(평가원·교과서 같은 작은 상자)는 빼.
+   책에 예문이 없는 단어는 예문·예문해석을 비워.
+  예문2: 첫 뜻으로 쓰인 짧고 쉬운 예문을 새로 지어 (책에 예문이 없으면 꼭).
+  출처: 책 이름과 DAY (예: 이명학 수능루틴 DAY 1). 책 이름이 안 보이면 'DAY 1'만.
+  혼동어휘·다의어 쪽('등급을 가르는 어휘' 같은 것)도 표제어마다 한 줄씩 넣어. 다의어는 뜻 칸에 뜻을 다 (" / "로), 예문은 첫 뜻의 것.
+  DAILY TEST·문제·정답 페이지는 단어 목록이 아니라서 빼. 사진이 다 그런 페이지면 CSV 없이 그렇다고만 말해.
 - 문제지·교재 사진이면: 학생은 문제를 풀면서 밑줄·동그라미·체크·메모를 많이 해. 그건 풀이 표시라서 빼.
   모르는 단어 표시는 이 둘뿐이야: ① 형광펜으로 칠한 단어(색은 상관없어) ② 초록색 펜으로 네모나 동그라미를 친 단어.
   이 두 표시가 있는 단어(숙어면 표시한 덩어리)만 넣어. 그 위에 다른 표시가 겹쳐 있어도 넣어.
@@ -213,7 +254,7 @@ export const PHOTO_RULES = `사진마다 문제지·교재(인쇄된 지문)인�
 - 읽을 수 없는 단어는 빼고 코드 블록 밖에 알려 줘. 표시나 적은 단어를 하나도 못 찾으면 CSV 없이 그렇다고만 말해.`;
 
 // Claude 채팅에 지문·노트 사진과 같이 붙여넣을 부탁 문구 (설정의 '부탁 문구 복사')
-export const CLAUDE_PROMPT = `아래는 내가 영어 문제를 풀다가 모르는 단어를 표시한 지문 사진이나 따로 적어 둔 노트 사진이야. 내 단어 앱(VOCA)에 올릴 수 있게 아래 형식의 CSV로 정리해서 코드 블록 하나로 줘.
+export const CLAUDE_PROMPT = `아래는 내가 영어 문제를 풀다가 모르는 단어를 표시한 지문 사진이나 따로 적어 둔 노트 사진, 또는 공부할 단어책 페이지 사진이야. 내 단어 앱(VOCA)에 올릴 수 있게 아래 형식의 CSV로 정리해서 코드 블록 하나로 줘.
 
 ${FORMAT_RULES}
 
@@ -229,7 +270,7 @@ ${EXAMPLE}`;
  */
 export function aiAddPrompt({ images = 0, typed = '', today = '' } = {}) {
   // 지시문은 늘 같게 (캐시). 오늘 날짜는 사용자 글에
-  const system = `영어 공부하는 고등학생이 문제를 풀다 모른 단어를 단어 앱(VOCA)에 올리게 정리해 줘요.
+  const system = `영어 공부하는 고등학생이 문제를 풀다 모른 단어나 단어책 페이지의 단어를 단어 앱(VOCA)에 올리게 정리해 줘요.
 답은 아래 형식의 CSV를 코드 블록 하나에 담아서 줘요. 코드 블록 밖에는 꼭 알려야 할 것(못 읽은 단어 등)만 한두 줄로 써요.
 
 ${FORMAT_RULES.replace('없으면 오늘 날짜.', '없으면 오늘 날짜(아래에 알려 줌).')}
@@ -300,6 +341,7 @@ export function parseMyText(text, { today = '' } = {}) {
   const hn = headers.map(norm);
   const at = names => { const i = hn.findIndex(h => names.includes(h)); return i < 0 ? null : i; };
   const dateCol = at(['날짜', 'date', '일자']), srcCol = at(['출처', 'source', '지문']);
+  const xtCols = XT_COLS.map(k => [k, at([norm(k)])]).filter(([, i]) => i != null);
   const rows = [], bad = [];
   for (const { cells, line } of rowsRaw.slice(hasHead ? 1 : 0)) {
     const get = k => (map[k] != null ? String(cells[map[k]] || '').trim() : '');
@@ -317,6 +359,8 @@ export function parseMyText(text, { today = '' } = {}) {
       pos: get('pos'),
       ex: get('ex1'), exko: get('ex1ko'), ex2: get('ex2'), ex2ko: get('ex2ko'),
       src: srcCol != null ? String(cells[srcCol] || '').trim() : '',
+      day: +(get('day').match(/\d{1,2}/) || [0])[0] || 0, // 단어책 페이지의 DAY (없으면 0)
+      xt: cleanXt(xtCols.map(([k, i]) => [k, cells[i]])),
     });
   }
   return { rows, bad };
@@ -372,6 +416,7 @@ export function matchRows(rows, bookWords, store = emptyMy()) {
  * entries는 matchRows 결과 (확인 화면에서 act를 바꿨을 수 있음: 'book' ↔ 'new', 'deriv' → 'book')
  *  en.note: '노트에만' (새 내 단어는 카드로 배우지 않고 단어장에만. 이미 있는 내 단어면 처음부터 다시 하지 않고 문장만 더함)
  *  note를 고르지 않고 다시 올린 '노트에만' 단어는 카드가 됨 (또 막혔으니)
+ *  en.unit: 권·주차·DAY('1-2-3', 단어책 페이지를 올릴 때 앱이 정함). 있으면 그 단어장에서 그 자리에도 보여요
  */
 export function applyImport(store, entries, { now = Date.now(), book = '' } = {}) {
   const out = { ...store, v: 1, my: { ...(store.my || {}) }, hit: { ...(store.hit || {}) }, round: store.round || null };
@@ -388,14 +433,14 @@ export function applyImport(store, entries, { now = Date.now(), book = '' } = {}
       const isMy = String(en.target).startsWith('my|');
       const k = isMy ? keyOfId(en.target) : en.target, bag = isMy ? out.my : out.hit;
       const it = bag[k];
-      if (live(it) && !(bookDates(it)[book] || []).includes(r.date)) bag[k] = { ...it, ...addBookDate(it, book, r.date, now), u: now };
+      if (live(it) && (!(bookDates(it)[book] || []).includes(r.date) || (en.unit && !(bookUnits(it)[book] || []).includes(en.unit)))) bag[k] = { ...it, ...addBookDate(it, book, r.date, now, en.unit), u: now };
       continue;
     }
     if (act === 'book' && !en.book) act = 'new';
     if (act === 'book') {
       const id = en.book.id;
       const h = live(out.hit[id]) ? out.hit[id] : { n: 0, x: [] };
-      out.hit[id] = { ...h, w: en.book.word, m: r.meaning, n: (h.n || 0) + 1, d: r.date, t: now, u: now, x: addSent(h.x, r), ...addBookDate(h, book, r.date, now) };
+      out.hit[id] = { ...h, w: en.book.word, m: r.meaning, n: (h.n || 0) + 1, d: r.date, t: now, u: now, x: addSent(h.x, r), ...addBookDate(h, book, r.date, now, en.unit) };
       if (!hitBook.includes(id)) hitBook.push(id);
       continue;
     }
@@ -408,7 +453,8 @@ export function applyImport(store, entries, { now = Date.now(), book = '' } = {}
         ...rest, m: it.m || r.meaning, p: it.p || r.pos, b: it.b || r.form,
         ...(r.ex2 ? { e2: r.ex2, e2ko: r.ex2ko } : {}),
         x: addSent(it.x, r), n: (it.n || 1) + 1, hd: r.date, u: now,
-        ...(en.note && nc ? { nc: 1 } : {}), ...addBookDate(it, book, r.date, now),
+        ...(!(it.xt && it.xt.length) && cleanXt(r.xt).length ? { xt: cleanXt(r.xt) } : {}),
+        ...(en.note && nc ? { nc: 1 } : {}), ...addBookDate(it, book, r.date, now, en.unit),
       };
       if (!en.note && !hitMy.includes(id) && !newMy.includes(id)) hitMy.push(id);
     } else {
@@ -416,7 +462,8 @@ export function applyImport(store, entries, { now = Date.now(), book = '' } = {}
         w: r.word, ...(r.form ? { b: r.form } : {}), m: r.meaning, ...(r.pos ? { p: r.pos } : {}),
         x: addSent([], r), ...(r.ex2 ? { e2: r.ex2, ...(r.ex2ko ? { e2ko: r.ex2ko } : {}) } : {}),
         ...(act === 'deriv' && en.of ? { of: en.of } : {}), n: 1, d: r.date, t: now, u: now,
-        ...(en.note ? { nc: 1 } : {}), ...(book ? { bk: { [book]: [r.date] }, bt: { [book]: now } } : {}),
+        ...(cleanXt(r.xt).length ? { xt: cleanXt(r.xt) } : {}),
+        ...(en.note ? { nc: 1 } : {}), ...(book ? { bk: { [book]: [r.date] }, bt: { [book]: now }, ...(en.unit ? { bu: { [book]: [en.unit] } } : {}) } : {}),
       };
       if (!en.note) newMy.push(id);
     }
@@ -444,7 +491,7 @@ export function myWordObjects(store) {
     const s1 = x[0] || {};
     // 빈칸: 원형으로 문장에서 변화형까지 찾고, 못 찾으면 지문 속 형태로
     const blank = it.b && s1.e && !makeBlanks(s1.e, it.w, it.w).ok && makeBlanks(s1.e, it.b, it.b).ok ? it.b : it.w;
-    const extras = [];
+    const extras = cleanXt(it.xt);
     if (x.length > 1) extras.push(['다른 지문', x.slice(1).map(s => s.e + (s.src ? ` (${s.src})` : '')).join(' / ')]);
     return {
       id: myId(key), day: 0, my: true, key, word: it.w,
@@ -454,7 +501,7 @@ export function myWordObjects(store) {
       star: false, koMark: '', pos: it.p || '', pron: '',
       extras, source: 'my', of: it.of || '', n: it.n || 1, note: !!it.nc, pr: it.pr || 0, t: it.t || 0,
       added: it.d || '', dates: [...new Set([it.d, ...x.map(s => s.d)].filter(Boolean))].sort(),
-      books: bookDates(it),
+      books: bookDates(it), units: bookUnits(it),
     };
   });
 }
@@ -484,7 +531,8 @@ const memT = (it, b) => (it.bt && it.bt[b]) || it.u || 0;
 function memOf(it) {
   if (!it) return null;
   const bd = bookDates(it), m = {};
-  for (const b of new Set([...Object.keys(bd), ...Object.keys(it.bt || {})])) m[b] = { t: memT(it, b), ds: bd[b] || null };
+  const bu = bookUnits(it);
+  for (const b of new Set([...Object.keys(bd), ...Object.keys(it.bt || {})])) m[b] = { t: memT(it, b), ds: bd[b] || null, us: bu[b] || null };
   return m;
 }
 const hasMem = it => !!it && (live(it) ? Object.keys(bookDates(it)).length > 0 || !!it.bt : !!it.bt);
@@ -494,18 +542,22 @@ function mergeItem(x, y) {
   const base = (y.u || 0) > (x.u || 0) ? y : x;
   // 단어 자체를 지웠거나 소속을 모르는 것끼리는 예전처럼 더 최근 것
   if (!hasMem(x) || !hasMem(y)) return base;
-  const mx = memOf(x), my = memOf(y), bk = {}, bt = {};
+  const mx = memOf(x), my = memOf(y), bk = {}, bt = {}, bu = {};
   for (const b of new Set([...Object.keys(mx), ...Object.keys(my)])) {
     const p = mx[b], q = my[b];
     const tp = p ? p.t : -1, tq = q ? q.t : -1;
     const ds = tp > tq ? p.ds : tq > tp ? q.ds : p.ds || q.ds ? uniqDates([...(p.ds || []), ...(q.ds || [])]) : null;
     if (ds && ds.length) bk[b] = ds;
+    // 권·주차·DAY는 소속과 같은 쪽을 따름 (같은 시각이면 합침)
+    const us = tp > tq ? p.us : tq > tp ? q.us : uniqUnits([...((p && p.us) || []), ...((q && q.us) || [])]);
+    if (ds && ds.length && us && us.length) bu[b] = us;
     bt[b] = Math.max(tp, tq);
   }
   const u = Math.max(x.u || 0, y.u || 0);
   if (!Object.keys(bk).length) return { del: 1, u, bt };
   const body = live(base) ? base : base === x ? y : x; // 내용은 살아 있는 쪽 중 더 최근 것
-  return { ...body, bk, bt, u };
+  const { bu: _bu, ...rest } = body;
+  return { ...rest, bk, bt, ...(Object.keys(bu).length ? { bu } : {}), u };
 }
 // 지운 단어장에 남은 소속 정리 (단어장 되살리기 · 빼기). books는 이미 합친 것
 function settleBooks(my, hit, books) {
@@ -566,13 +618,16 @@ const csvCell = v => { const s = String(v == null ? '' : v); return /[",\n]/.tes
 /** 내 단어 내보내기: 올릴 때와 같은 형식 (다시 올려도 그대로, Claude에게 주고 시험지를 만들게 해도 됨). 단어책 단어를 또 적은 것도 같이 */
 export function exportMyCSV(store) {
   const lines = [MY_HEADER, MY_COLS.join(',')];
-  const row = (d, w, b, m, p, s, e2, e2ko) => [d, w, b, m, p, s.e || '', s.ko || '', e2 || '', e2ko || '', s.src || ''].map(csvCell).join(',');
+  // DAY 칸은 그 단어의 첫 권·주차·DAY의 DAY (다시 올릴 때 권·주차는 확인 화면에서 정함)
+  const dayOf = it => { const u = Object.values(bookUnits(it))[0]; return u ? unitParts(u[0]).d : ''; };
+  const xtOf = it => XT_COLS.map(k => ((cleanXt(it.xt).find(([h]) => h === k) || [])[1] || ''));
+  const row = (d, w, b, m, p, s, e2, e2ko, it) => [d, w, b, m, p, s.e || '', s.ko || '', e2 || '', e2ko || '', s.src || '', dayOf(it), ...xtOf(it)].map(csvCell).join(',');
   for (const [, it] of Object.entries(store.my || {}).filter(([, v]) => live(v)).sort((a, b) => (a[1].t || 0) - (b[1].t || 0))) {
     const xs = (it.x && it.x.length ? it.x : [{}]).slice().reverse(); // 처음 적은 문장부터
-    xs.forEach((s, i) => lines.push(row(s.d || it.d || '', it.w, it.b || '', it.m || '', it.p || '', s, i === xs.length - 1 ? it.e2 : '', i === xs.length - 1 ? it.e2ko : '')));
+    xs.forEach((s, i) => lines.push(row(s.d || it.d || '', it.w, it.b || '', it.m || '', it.p || '', s, i === xs.length - 1 ? it.e2 : '', i === xs.length - 1 ? it.e2ko : '', it)));
   }
   for (const [, h] of Object.entries(store.hit || {}).filter(([, v]) => live(v) && v.w)) {
-    for (const s of (h.x || []).slice().reverse()) lines.push(row(s.d || h.d || '', h.w, '', h.m || '', '', s, '', ''));
+    for (const s of (h.x || []).slice().reverse()) lines.push(row(s.d || h.d || '', h.w, '', h.m || '', '', s, '', '', h));
   }
   return lines.join('\n') + '\n';
 }

@@ -17,7 +17,7 @@ globalThis.fetch = async (url, opts = {}) => {
 };
 const { createSync, isLimited, limitWait } = await import('../js/sync.js');
 
-// 한 기기: 진도는 비워 두고 코치 캐릭터만
+// 한 기기: 진도는 비워 두고 에이전트 캐릭터만
 function device(char) {
   const d = { char, marks: {} };
   d.sync = createSync({
@@ -29,7 +29,7 @@ function device(char) {
   return d;
 }
 
-test('코치 캐릭터: 동기화를 켰을 때만 다른 기기와 맞춰짐', async () => {
+test('에이전트 캐릭터: 동기화를 켰을 때만 다른 기기와 맞춰짐', async () => {
   // 토큰이 없으면 아무 데도 안 보냄
   store.clear();
   const solo = device({ char: 'owl', at: 5 });
@@ -50,7 +50,7 @@ test('코치 캐릭터: 동기화를 켰을 때만 다른 기기와 맞춰짐', 
   await pad.sync.now();
   await phone.sync.now();
   assert.deepEqual(phone.char, { char: 'slime', at: 9 });
-  // 형광펜만 바뀌어도 코치 캐릭터는 지워지지 않음
+  // 형광펜만 바뀌어도 에이전트 캐릭터는 지워지지 않음
   phone.marks = { ...phone.marks, w2: { on: 1, t: 10 } };
   await phone.sync.now();
   assert.deepEqual(JSON.parse(gist['voca-marks.json']).coach, { char: 'slime', at: 9 });
@@ -155,7 +155,7 @@ test('GitHub가 막으면 기다리는 동안 아무것도 안 보내고, Gist�
   globalThis.fetch = real;
 });
 
-test('코치 이야기·학습 기록(voca-coach.json): 폰에서 한 학습을 PC 코치가 앎', async () => {
+test('에이전트 이야기·학습 기록(voca-coach.json): 폰에서 한 학습을 PC 에이전트가 앎', async () => {
   const { mergeCoachData, sameCoachData } = await import('../js/core.js');
   store.clear();
   store.set('voca.sync.v1', JSON.stringify({ token: 't', gistId: 'g1' }));

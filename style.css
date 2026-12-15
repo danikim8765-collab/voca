@@ -161,7 +161,7 @@ button { cursor: pointer; }
   background: var(--fill); font-size: 16px; font-weight: 700; appearance: none; text-align: center;
 }
 .chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-/* 알약 버튼 한 모양: 칩 · 설정 바로가기 · 단어장 DAY 고르기 · 코치 대화 위 버튼. 고른 것(.on)은 테두리+옅은 바탕 */
+/* 알약 버튼 한 모양: 칩 · 설정 바로가기 · 단어장 DAY 고르기 · 에이전트 대화 위 버튼. 고른 것(.on)은 테두리+옅은 바탕 */
 .chip, .dp {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   min-height: var(--chip-h); padding: 0 14px; border: 0; border-radius: var(--r-pill);
@@ -461,10 +461,10 @@ button { cursor: pointer; }
 @keyframes up { from { transform: translateY(100%); } }
 .fb-word { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 /* 긴 단어(accommodation 등)가 신고·형광펜 버튼을 화면 밖으로 밀지 않게: 단어 칸이 줄어들고,
-   글자는 한 줄에 들어가게 작아짐(app.js fitFbWord, 18px까지, 그래도 길면 코치 캐릭터를 뺌). 그래도 길면 줄을 바꿈 */
+   글자는 한 줄에 들어가게 작아짐(app.js fitFbWord, 18px까지, 그래도 길면 에이전트 캐릭터를 뺌). 그래도 길면 줄을 바꿈 */
 .fb-word > div:first-child { flex: 1 1 auto; min-width: 0; }
 .fb-word .w { font-size: var(--w-fit, 30px); font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
-.fb-word.tight .fb-coach { display: none; } /* 단어가 너무 길면 머리의 코치 캐릭터는 뺌 */
+.fb-word.tight .fb-coach { display: none; } /* 단어가 너무 길면 머리의 에이전트 캐릭터는 뺌 */
 .fb-word.tight .report-btn { margin-left: auto; }
 .speak { border: 0; background: var(--primary-soft); color: var(--primary); border-radius: var(--r-pill); width: 36px; height: 36px; flex: none; display: grid; place-items: center; padding: 0; }
 .speak .ic { width: 18px; height: 18px; }
@@ -546,12 +546,24 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none; } }
 input[type=range] { width: 100%; accent-color: var(--primary); margin-bottom: 8px; }
 
+/* 알림 (app.js toast·toastPlace): 아래 탭 바로 위에 붙는 반투명 유리 띠. 아래 탭이 없는 화면(퀴즈)은 화면 맨 아래,
+   넓은 화면(왼쪽 사이드바)은 오른쪽 칸 아래에 떠 있는 유리 카드(.float). 긴 말(.long)은 굵은 제목 + 한 줄씩 */
 .toast {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%);
-  background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: var(--r-md); font-size: 14px; z-index: 30;
-  box-shadow: 0 6px 20px rgba(10, 20, 40, .18);
-  width: max-content; max-width: 90vw; text-align: center; white-space: pre-line;
+  position: fixed; left: var(--toast-l, 0px); right: 0; bottom: var(--toast-b, 0px); z-index: 30;
+  padding: 14px 20px; border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--card) 72%, transparent); color: var(--text);
+  backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--line) 80%, transparent), 0 -6px 18px rgba(20, 30, 50, .06);
+  font-size: 15px; font-weight: 600; line-height: 1.45; letter-spacing: -.01em; text-align: left; white-space: pre-line; word-break: keep-all; cursor: pointer;
 }
+.toast.edge { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); } /* 화면 맨 아래에 붙을 때 */
+.toast.float { left: calc(var(--toast-l, 0px) + 16px); right: 16px; bottom: 16px; max-width: 560px; margin: 0 auto; border-radius: 16px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent), 0 8px 24px rgba(20, 30, 50, .10); }
+.toast.in { animation: toast-in .26s cubic-bezier(.2, .9, .3, 1.08); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+.toast .toast-t { display: block; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.toast .toast-b { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--muted); }
+.toast .toast-t + .toast-b { margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { .toast.in { animation: none; } }
 /* 확인 창 (정말 지울까요?) */
 .dialog { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); animation: dlg-fade .18s ease-out; }
 .dialog-card { width: 100%; max-width: 320px; background: var(--card); color: var(--text); border-radius: var(--r-2xl); padding: 24px 18px 16px; text-align: center; box-shadow: var(--shadow-pop); animation: dlg-pop .24s cubic-bezier(.2, .9, .3, 1.15); }
@@ -608,7 +620,7 @@ input[type=range] { width: 100%; accent-color: var(--primary); margin-bottom: 8p
 .steps a { color: var(--primary); font-weight: 700; }
 code { background: var(--primary-soft); padding: 1px 5px; border-radius: var(--r-xs); font-size: .9em; }
 /* 앱 키보드가 떠 있을 땐 알림을 위쪽에 */
-#quiz.active.kb-mode ~ .toast { bottom: auto; top: calc(env(safe-area-inset-top) + 64px); }
+#quiz.active.kb-mode ~ .toast { bottom: auto; top: calc(env(safe-area-inset-top) + 64px); left: 16px; right: 16px; max-width: 560px; margin: 0 auto; border-radius: 16px; padding-bottom: 14px; } /* 앱 키보드가 아래를 차지할 때는 위에 떠 있는 카드 */
 
 /* 문장 빈칸에 직접 입력: 문장과 같은 글꼴·크기, 여유 있는 칸 */
 .sent .en { --typed-weight: 400; }
@@ -773,7 +785,6 @@ html.no-ptr, html.no-ptr body { overscroll-behavior-y: none; }
   --thumb: #3a3a42;
 }
 :root[data-mode="word"] .choice { font-size: calc(16px * var(--fz)); line-height: 1.45; }
-:root[data-mode="word"] .toast { box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
 
 /* 단어 모드 문제: 단어를 크게 */
 .word-card { position: relative; text-align: center; padding: 34px 18px 30px; }
@@ -882,6 +893,11 @@ html.no-ptr, html.no-ptr body { overscroll-behavior-y: none; }
 .day-head b { font-size: 15px; font-weight: 800; }
 .day-head span { font-size: 12px; color: var(--muted); margin-left: 8px; }
 #word-list .day-head:first-child { margin-top: 4px; }
+/* 권·주차·DAY 단어장: 주차가 바뀔 때 얇은 선 (app.js renderList) */
+.week-head { display: flex; align-items: center; gap: 10px; margin: 26px 4px 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.week-head::after { content: ''; flex: 1; height: 1px; background: var(--muted); opacity: .35; }
+#word-list .week-head:first-child { margin-top: 4px; }
+.week-head + .day-head { margin-top: 10px; }
 
 /* 원형까지 맞게 썼을 때: 확인 버튼이 톡 튀며 빛나고, 0.8초 동안 차오른 뒤 넘어감 */
 #q-actions .key.enter.ready, #q-actions .btn.primary.ready {
@@ -1065,7 +1081,7 @@ html:not(.desk) .desk-only { display: none; }
 #feedback.typing .grab, #feedback.typing .fb-actions, #feedback.typing #fb-pron { display: none; }
 #feedback.typing .fb-word .w { font-size: min(22px, var(--w-fit, 30px)); }
 #feedback.typing .fb-tabs { margin: 6px 0 8px; }
-/* 'AI에게 묻기': 코치 탭처럼 위에서부터 주고받은 이야기 → 빠른 질문 → 입력칸 */
+/* 'AI에게 묻기': 에이전트 탭처럼 위에서부터 주고받은 이야기 → 빠른 질문 → 입력칸 */
 .ask { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .ask > .chips, .ask > .ask-form { flex: none; }
 .ask-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
@@ -1078,7 +1094,7 @@ html:not(.desk) .desk-only { display: none; }
 .ask-msg.me { align-self: flex-end; background: var(--primary); color: var(--card); }
 .ask-msg.ai { align-self: flex-start; background: var(--bg); }
 .ask-msg.wait { color: var(--muted); }
-/* 받는 중: 처음엔 점 세 개, 글이 오기 시작하면 끝에 깜빡이는 막대 (코치 탭과 같음) */
+/* 받는 중: 처음엔 점 세 개, 글이 오기 시작하면 끝에 깜빡이는 막대 (에이전트 탭과 같음) */
 .ask-msg.typing { display: flex; gap: 4px; padding: 14px; }
 .ask-msg.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: chat-dot 1s infinite ease-in-out; }
 .ask-msg.typing i:nth-child(2) { animation-delay: .15s; }
@@ -1165,9 +1181,9 @@ body[data-tint] {
 /* 예문 한 칸에 문장이 여럿일 때: 문장마다 줄을 나누고 해석을 바로 아래에 */
 .sent.multi .sent-part + .sent-part { margin-top: 16px; }
 
-/* 단어 코치: 홈 맨 위에서 고른 캐릭터가 말풍선으로 오늘 분량을 알려 줌 (그림은 32×32 픽셀이라 2배·3배 크기로) */
+/* 단어 에이전트: 홈 맨 위에서 고른 캐릭터가 말풍선으로 오늘 분량을 알려 줌 (그림은 32×32 픽셀이라 2배·3배 크기로) */
 .buddy-svg { display: block; width: 100%; height: 100%; }
-/* 코치 그림의 빛나는 칸: 모드 주색(n1) · 보조색(n2). 네온에서만 나옴 (js/coach-art.js) */
+/* 에이전트 그림의 빛나는 칸: 모드 주색(n1) · 보조색(n2). 네온에서만 나옴 (js/coach-art.js) */
 .buddy-svg .n1 { fill: var(--primary); }
 .buddy-svg .n2 { fill: var(--neon2, var(--primary)); }
 /* 평소 표정의 눈 깜빡임: 5초에 한 번 잠깐 */
@@ -1179,11 +1195,11 @@ body[data-tint] {
 @keyframes buddy-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-10px); } 100% { transform: translateY(0); } }
 .res-buddy { width: 96px; height: 96px; margin: 0 auto 4px; }
 .res-buddy .buddy-svg { animation: buddy-hop .6s ease-out 2; }
-/* 정답 시트에서 같이 반응하는 코치 */
+/* 정답 시트에서 같이 반응하는 에이전트 */
 .fb-coach { flex: none; width: 48px; height: 48px; margin: -6px 8px -6px auto; }
 .fb-coach .buddy-svg { animation: buddy-hop .4s ease-out; }
 .fb-coach + .mark-btn { margin-left: 0; }
-/* 코치 고르기 (처음 켤 때의 창, 설정의 캐릭터 줄) */
+/* 에이전트 고르기 (처음 켤 때의 창, 설정의 캐릭터 줄) */
 .coach-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 14px 0 4px; }
 .coach-choice { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px 6px; border: 0; border-radius: var(--r-lg); background: var(--fill); color: var(--muted); font-size: 13px; font-weight: 700; }
 .coach-choice .buddy-svg { width: 48px; height: 48px; }
@@ -1193,7 +1209,7 @@ body[data-tint] {
 #coach-pick .coach-choice.on .buddy-svg { animation: buddy-hop .4s ease-out; }
 #settings .coach-choices { margin: 6px 0 12px; }
 #settings .coach-btns .btn { flex: 1; margin: 0; }
-/* 학습 계획 '하루 분량'의 코치 부분 (예전 설정 > 복습에서 옮김) */
+/* 학습 계획 '하루 분량'의 에이전트 부분 (예전 설정 > 복습에서 옮김) */
 #plan .coach-plan { margin: 2px 0 8px; font-size: 13px; line-height: 1.55; color: var(--muted); padding: 10px 12px; background: var(--fill); border-radius: var(--r-md); }
 #plan .srs-warn { margin: 4px 0 8px; }
 #plan .coach-btns { gap: 8px; margin: 0 0 4px; }
@@ -1201,7 +1217,7 @@ body[data-tint] {
 #plan .coach-btns .btn { margin: 0; }
 #plan .rest-row { min-height: 0; padding-bottom: 2px; }
 #plan .rest-chips { margin: 4px 0 8px; }
-/* 코치 탭 머리: 이름을 누르면 코치 바꾸기 (› 로 눌린다는 표시) */
+/* 에이전트 탭 머리: 이름을 누르면 에이전트 바꾸기 (› 로 눌린다는 표시) */
 button.chat-who { border: 0; background: none; padding: 4px 0; margin: 0; color: inherit; font: inherit; cursor: pointer; }
 button.chat-who b::after { content: ' ›'; color: var(--muted); font-weight: 600; }
 button.chat-who:active { opacity: .6; }
@@ -1234,8 +1250,8 @@ button.chat-who:active { opacity: .6; }
 .talk-opts .p-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .talk-opts .p-name { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { .buddy-svg, .chat-char .buddy-svg, .chat-char.hop .buddy-svg, .res-buddy .buddy-svg, .fb-coach .buddy-svg, #coach-pick .coach-choice.on .buddy-svg, .talk-char .buddy-svg { animation: none; } }
-/* 코치와 이야기하기: 폰은 화면 가득, 넓은 화면은 가운데 카드 */
-/* 코치 탭: 메신저처럼 화면 가득 (위 코치 이름 · 가운데 이야기 · 아래 입력, 그 아래 탭) */
+/* 에이전트와 이야기하기: 폰은 화면 가득, 넓은 화면은 가운데 카드 */
+/* 에이전트 탭: 메신저처럼 화면 가득 (위 에이전트 이름 · 가운데 이야기 · 아래 입력, 그 아래 탭) */
 /* min-height 0: 모든 화면의 min-height 100dvh가 남아 있으면 키보드가 올라와 높이를 줄여도(app.js fit) 화면 높이 그대로라
    아이폰·아이패드에서 입력 칸이 키보드 밑에 가려짐 (iOS의 100dvh는 키보드가 올라와도 안 줄어듦) */
 #coach.screen.active { position: fixed; top: 0; left: 0; right: 0; height: 100dvh; min-height: 0; max-width: none; padding: 0 0 var(--tab-h); display: flex; }
@@ -1260,7 +1276,7 @@ body.kb-up #coach.screen.active { padding-bottom: 0; }
 .chat-msg.typing i:nth-child(2) { animation-delay: .15s; }
 .chat-msg.typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes chat-dot { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
-/* 받는 중인 코치 말: 끝에 깜빡이는 막대 */
+/* 받는 중인 에이전트 말: 끝에 깜빡이는 막대 */
 .chat-msg.live::after { content: ''; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -2px; background: var(--muted); animation: chat-caret 1s steps(1) infinite; }
 @keyframes chat-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat-msg.live::after { animation: none; } }
@@ -1295,7 +1311,7 @@ body.kb-up .chat-ask { padding-bottom: 8px; }
 #cc-wipe { align-self: flex-start; margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .chat-msg.typing i { animation: none; } }
 #btn-coach-replan { margin: 0 0 8px; }
-/* 다시 나오기: 상황(줄) × 때(칸) 표. 칸은 코치 고르기처럼 테두리로 고름 */
+/* 다시 나오기: 상황(줄) × 때(칸) 표. 칸은 에이전트 고르기처럼 테두리로 고름 */
 .again-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; background: var(--bg); border-radius: var(--r-md); padding: 10px 8px; margin-bottom: 8px; }
 .again-grid .ag-head { text-align: center; font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.25; }
 .again-grid .ag-head small { display: block; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--muted); }
@@ -1379,7 +1395,7 @@ body.kb-up .chat-ask { padding-bottom: 8px; }
 .heat-legend { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .heat-legend i { width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
 
-/* ---------- 아래 탭 (진도 · 단어장 · 홈 · 코치 · 설정) ---------- */
+/* ---------- 아래 탭 (진도 · 단어장 · 홈 · 에이전트 · 설정) ---------- */
 :root { --tab-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
 /* 글자 없이 아이콘만인 버튼 (이름은 aria-label · title) */
 .chat-ic-btn { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--text2); display: grid; place-items: center; padding: 0; }
@@ -1557,7 +1573,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 /* 2바퀴(약한 단어만) 날: 남은 칸은 점선 고리 */
 .sd.lap2.next i { box-shadow: none; outline: 1.5px dashed var(--soft); outline-offset: -1.5px; }
 .sd.lap2.next small { opacity: .85; }
-/* 코치 탭 빨간 느낌표: 총정리 일정을 상의할 때까지 (app.js renderTabs · sweepTalkPending) */
+/* 에이전트 탭 빨간 느낌표: 총정리 일정을 상의할 때까지 (app.js renderTabs · sweepTalkPending) */
 .tabbar button[data-tab="coach"] { position: relative; }
 .tabbar button[data-tab="coach"].alert { opacity: 1; }
 .tabbar button[data-tab="coach"].alert::after {
@@ -1570,7 +1586,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 @media (prefers-reduced-motion: reduce) { .tabbar button[data-tab="coach"].alert::after { animation: none; } }
 /* 컴퓨터(왼쪽 세로 탭)에선 아이콘 오른쪽 위 */
 .desk .tabbar button[data-tab="coach"].alert::after { top: 6px; left: calc(50% + 6px); }
-/* 코치 화면의 총정리 일정 카드 */
+/* 에이전트 화면의 총정리 일정 카드 */
 .sweep-talk { gap: 8px; }
 .sweep-talk .st-label { margin-top: 8px; font-size: 13px; font-weight: 700; color: var(--text2); }
 .sweep-talk .cp-choices { margin-top: 0; }
@@ -1579,7 +1595,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .sweep-talk .seg { margin: 0; flex: 0 1 220px; background: var(--fill); }
 .sweep-talk .seg button { font-size: 13px; padding: 7px 4px; white-space: nowrap; }
 .sweep-talk .cp-ok { margin-top: 10px; min-height: 44px; font-size: 15px; }
-/* 코치 추천 줄 (총정리 일정 카드) */
+/* 에이전트 추천 줄 (총정리 일정 카드) */
 .sweep-talk .st-rec { display: flex; gap: 8px; align-items: flex-start; padding: 9px 11px; border-radius: var(--r-md); background: var(--primary-soft); font-size: 13px; line-height: 1.5; color: var(--text2); }
 .sweep-talk .st-rec b { flex: none; color: var(--primary); font-weight: 800; }
 .sweep-talk .st-rec-btn { margin-top: 10px; min-height: 40px; }
@@ -1653,7 +1669,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .sww-note { font-size: 13px; margin: 10px 0 0; }
 :root[data-theme="dark"][data-view="sweep"] .sw-title, :root[data-theme="dark"] #sw-weak .prog-num b { color: #ffa94d; }
 
-/* ---------- 코치 에이전트: 일정 안 비교 카드 · 바로 풀기 카드 (app.js optionsCard · quizCard) ---------- */
+/* ---------- 에이전트: 일정 안 비교 카드 · 바로 풀기 카드 (app.js optionsCard · quizCard) ---------- */
 .opt-card { gap: 12px; padding: 14px; }
 .opt-card.past { opacity: .78; }
 .opt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -1699,12 +1715,12 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .qc-text b { font-size: 15px; }
 .qc-text span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quiz-card .btn { margin: 0; flex: none; min-height: 44px; padding: 0 18px; }
-/* 오늘 카드의 '오늘은 가볍게' 같은 표시 (코치와 정한 공부량) */
+/* 오늘 카드의 '오늘은 가볍게' 같은 표시 (에이전트와 정한 공부량) */
 .load-tag { font-size: 12px; font-weight: 700; }
 
-/* 코치를 처음 만났을 때 '뭐라고 부를까요?' */
+/* 에이전트를 처음 만났을 때 '뭐라고 부를까요?' */
 .name-card .nc-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-/* 코치 카드(.chat-plan) 바탕이 --card라 입력 칸도 --card면 안 보였음(네온에선 더). 카드 위 입력 칸처럼 옅은 칸으로, 버튼과 같은 높이 */
+/* 에이전트 카드(.chat-plan) 바탕이 --card라 입력 칸도 --card면 안 보였음(네온에선 더). 카드 위 입력 칸처럼 옅은 칸으로, 버튼과 같은 높이 */
 .name-card .nc-row .type-input { flex: 1; min-width: 0; margin: 0; padding: 11px 14px; font-size: 16px; min-height: 46px; box-sizing: border-box; }
 .chat-plan .type-input:not(:focus) { background: var(--fill); }
 .name-card .nc-row .btn { margin: 0; flex: none; min-height: 46px; padding: 0 18px; }
@@ -1988,7 +2004,21 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 /* 고른 칩(신고 이유 등)도 고른 seg처럼 테두리가 빛나게 (2026-11-30 네온 점검) */
 :root[data-skin="neon"] :is(.chip, .dp).on { background: var(--primary-soft); color: var(--primary); box-shadow: inset 0 0 0 1px rgba(var(--halo), .55), 0 0 12px rgba(var(--halo), .25); }
 /* 알림: 오리지널처럼 흰 상자면 어두운 네온 화면에서 튀어서, 유리 카드 + 빛나는 테두리로 */
-:root[data-skin="neon"] .toast { background: rgba(14, 17, 30, .92); color: var(--text); box-shadow: inset 0 0 0 1px rgba(var(--halo), .45), 0 0 18px rgba(var(--halo), .22), 0 8px 24px rgba(0, 0, 0, .5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+:root[data-skin="neon"] .toast {
+  /* 네온: 어두운 유리 + 위쪽 가장자리에 빛나는 선(두 빛깔 그라데이션)과 위로 번지는 빛 */
+  background: linear-gradient(180deg, rgba(var(--halo), .10), rgba(var(--halo2), .04) 70%), rgba(8, 10, 22, .62);
+  backdrop-filter: blur(20px) saturate(1.7); -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  box-shadow: 0 -10px 30px -6px rgba(var(--halo), .28), inset 0 1px 0 rgba(255, 255, 255, .05);
+  color: #fff;
+}
+:root[data-skin="neon"] .toast::before {
+  content: ''; position: absolute; left: 14px; right: 14px; top: 0; height: 1.5px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(var(--halo)) 18%, rgb(var(--halo2)) 82%, transparent);
+  box-shadow: 0 0 8px rgba(var(--halo), .9), 0 0 18px rgba(var(--halo2), .55);
+}
+:root[data-skin="neon"] .toast.float { box-shadow: 0 0 0 1px rgba(var(--halo), .35), 0 0 24px rgba(var(--halo), .22), 0 10px 28px rgba(0, 0, 0, .5); }
+:root[data-skin="neon"] .toast .toast-t, :root[data-skin="neon"] .toast:not(.long) { text-shadow: 0 0 10px rgba(var(--halo), .55); }
+:root[data-skin="neon"] .toast .toast-b { color: rgba(var(--halo), .78); text-shadow: none; }
 /* 퀴즈 위 '· 다시 n': 다른 네온 글자처럼 빛나게 */
 :root[data-skin="neon"] #quiz-count .again { text-shadow: 0 0 4px rgba(var(--hint-glow), 1), 0 0 10px rgba(var(--hint-glow), .8), 0 0 20px rgba(var(--hint-glow), .5); }
 :root[data-skin="neon"] .switch { background: #23263a; }
@@ -2034,8 +2064,8 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-skin="neon"] .coach.near { box-shadow: inset 0 0 0 1px rgba(var(--ok-glow), .6), 0 0 16px rgba(var(--ok-glow), .22); }
 :root[data-skin="neon"] .coach.off { box-shadow: inset 0 0 0 1px rgba(255, 77, 109, .6), 0 0 16px rgba(255, 77, 109, .22); }
 
-/* ---------- 코치 탭 (메신저): 네온 규칙이 없어서 오리지널 어두운 모습 그대로였음 (2026-12-02 사용자 신고) ----------
-   코치 말은 유리 카드(읽는 글이라 글자엔 빛 없음), 내 말 · 보내기 · 일정 카드의 고르기는 누르는 쪽이라 모드 색으로 빛남 */
+/* ---------- 에이전트 탭 (메신저): 네온 규칙이 없어서 오리지널 어두운 모습 그대로였음 (2026-12-02 사용자 신고) ----------
+   에이전트 말은 유리 카드(읽는 글이라 글자엔 빛 없음), 내 말 · 보내기 · 일정 카드의 고르기는 누르는 쪽이라 모드 색으로 빛남 */
 :root[data-skin="neon"] .chat-head { box-shadow: 0 1px 0 var(--edge); }
 :root[data-skin="neon"] .chat-char { filter: drop-shadow(0 0 10px rgba(var(--halo), .35)); }
 :root[data-skin="neon"] .chat-who b { color: #fbfeff; }
@@ -2183,7 +2213,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .moved-card .mv-go { margin: 0; background: var(--primary); color: var(--on-primary); text-decoration: none; }
 .moved-card .mv-url { font-size: 13px; color: var(--muted); }
 
-/* ---------- 사용법 둘러보기 (app.js startTour): 짚는 곳만 밝게, 코치 말풍선 ---------- */
+/* ---------- 사용법 둘러보기 (app.js startTour): 짚는 곳만 밝게, 에이전트 말풍선 ---------- */
 .tour { position: fixed; inset: 0; z-index: 60; }
 .tour-spot {
   position: fixed; border-radius: 16px; pointer-events: none;
@@ -2362,7 +2392,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .mp-date { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .mp-date .type-input { flex: 1; min-width: 0; margin: 0; padding: 10px 12px; font-size: 16px; min-height: 46px; background: var(--fill); }
 .mp-date .btn { flex: none; min-height: 46px; margin: 0; padding: 0 18px; }
-/* 일정표 · 코치 카드: 단어책을 쉬는 날(주 단어장이 내 단어장) */
+/* 일정표 · 에이전트 카드: 단어책을 쉬는 날(주 단어장이 내 단어장) */
 .p-pause { --ph: var(--muted); }
 .sd-day.k-pause, .opt-day.k-pause { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 16%, transparent) 0 2px, transparent 2px 7px), var(--fill); } /* 빗금: 쉬는 날(무늬 없음)과 구별 */
 .sd-day.k-pause .sd-n, .opt-day.k-pause .od-n { color: var(--muted); font-weight: 700; }
@@ -2384,6 +2414,13 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .my-book-pick b { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .my-book-pick .muted { flex: none; font-size: 14px; }
 .my-book-pick .chev { font-style: normal; color: var(--muted); }
+/* 올리기 확인: 권 · 주차 · DAY로 넣기 (app.js unitPickCard) */
+.my-unit { margin-top: 10px; padding: 12px 16px; font-size: 13px; }
+.my-unit .switch-row { font-size: 15px; font-weight: 700; padding: 0; }
+.my-unit-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.my-unit-row .muted { flex: 1; min-width: 0; font-size: 13px; }
+.my-unit-sel { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); min-width: 92px; }
+.my-unit > .muted:last-child { margin-top: 10px; }
 /* 더 하기의 다른 단어장 복습 (app.js renderOtherDue) */
 .other-due { margin-top: 14px; }
 .other-due .label { margin-bottom: 6px; }

@@ -7,7 +7,7 @@ import { api as accountCall } from './account.js';
 const API = 'https://api.github.com';
 // 예문 모드 진도는 voca-progress.json, 단어 모드는 같은 Gist의 voca-word-progress.json
 const FILES = ['voca-progress.json', 'voca-word-progress.json'];
-const MARKS = 'voca-marks.json'; // 단어장 '모름' 표시, 고른 코치 캐릭터, 화면 꾸미기: 두 모드가 같이 씀
+const MARKS = 'voca-marks.json'; // 단어장 '모름' 표시, 고른 에이전트 캐릭터, 화면 꾸미기: 두 모드가 같이 씀
 const MY = 'voca-mywords.json'; // 내 단어(노트에서 올린 단어)·독해에서 막힌 단어책 단어·단어책 바퀴: 두 모드가 같이 씀 (js/mywords.js)
 const KEY = 'voca.sync.v1'; // 토큰·Gist는 두 모드가 같이 씀
 
@@ -32,8 +32,8 @@ export function isLimited(status, headers = {}, message = '') {
 
 // look: { get, set, merge, same } 화면 꾸미기 (get이 null이면 이 기기는 꾸미기를 주고받지 않음, js/look.js).
 // mine: { get, set, merge, same } 내 단어 묶음 (js/mywords.js).
-// extra: [{ file, get, set, merge, same }] 그 밖에 파일 하나씩 통째로 합치는 것 (코치 이야기·학습 기록 voca-coach.json). get이 null이면 그 파일은 건너뜀.
-// marks: { get, set } 모름 표시. coach: { get, set } 고른 코치 캐릭터 { char, at } (토큰을 넣어 동기화할 때만 다른 기기와 맞춰짐). other: { get, set } 다른 모드 진도(단어장에서 두 모드 기록을 합쳐 보여 주려고 받아만 둠)
+// extra: [{ file, get, set, merge, same }] 그 밖에 파일 하나씩 통째로 합치는 것 (에이전트 이야기·학습 기록 voca-coach.json). get이 null이면 그 파일은 건너뜀.
+// marks: { get, set } 모름 표시. coach: { get, set } 고른 에이전트 캐릭터 { char, at } (토큰을 넣어 동기화할 때만 다른 기기와 맞춰짐). other: { get, set } 다른 모드 진도(단어장에서 두 모드 기록을 합쳐 보여 주려고 받아만 둠)
 export function createSync({ getLocal, applyMerged, onStatus, file = FILES[0], marks = null, coach = null, look = null, other = null, mine = null, extra = [] }) {
   const FILE = file;
   const OTHER = FILES.find(f => f !== FILE);
