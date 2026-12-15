@@ -167,7 +167,7 @@ test('Gemini 키 연결 실패 까닭: 틀린 키, 꺼진 API, 제한', async ()
   await assert.rejects(aiConnect('AIzaX', 'coach'), e => e.reason === 'disabled');
   reply = err(403, 'API_KEY_HTTP_REFERRER_BLOCKED', 'Requests from referer <empty> are blocked.');
   await assert.rejects(aiConnect('AIzaX', 'coach'), e => e.reason === 'restricted');
-  // 코치용 Gemini 키는 flash부터
+  // 에이전트용 Gemini 키는 flash부터
   calls = [];
   reply = () => json({ name: 'models/gemini-flash-latest' });
   await aiConnect('AIzaGOOD', 'coach');
@@ -201,7 +201,7 @@ const claudeText = t => () => json({ stop_reason: 'end_turn', content: [{ type: 
 const sysText = b => (Array.isArray(b.system) ? b.system.map(x => x.text).join('') : b.system);
 const userText = b => { const c = b.messages[0].content; return Array.isArray(c) ? c.map(x => x.text).join('') : c; };
 
-test('코치 말: 사실에 없는 숫자를 지어내면 버림', async () => {
+test('에이전트 말: 사실에 없는 숫자를 지어내면 버림', async () => {
   assert.equal(numbersOk('11월 20일까지 하루 25개예요', '11월 20일, 하루 25개'), true);
   assert.equal(numbersOk('하루 30개예요', '하루 25개'), false);
   assert.equal(numbersOk('오늘도 힘내요', ''), true);
@@ -218,7 +218,7 @@ test('코치 말: 사실에 없는 숫자를 지어내면 버림', async () => {
   assert.equal((await aiCoachSay({ char: 'cat', facts })).mood, 'normal');
 });
 
-test('코치 말: 스위치를 끄거나 하루 한도를 넘으면 안 부름', async () => {
+test('에이전트 말: 스위치를 끄거나 하루 한도를 넘으면 안 부름', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   store.set('voca.ai.on.v1', '0');
   assert.equal(await aiCoachSay({ char: 'cat', facts: '' }), null);
@@ -231,7 +231,7 @@ test('코치 말: 스위치를 끄거나 하루 한도를 넘으면 안 부름',
   assert.equal(calls.length, 30);
 });
 
-test('코치와 이야기: AI는 한 번만 부르고, 학생이 원하는 값(쉬는 요일·하루 개수·복습 날 수·오늘 개수)만 뽑음', async () => {
+test('에이전트와 이야기: AI는 한 번만 부르고, 학생이 원하는 값(쉬는 요일·하루 개수·복습 날 수·오늘 개수)만 뽑음', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   const args = { char: 'slime', facts: '시험까지 23일', weak: '- fatal: 치명적인 (틀림 3번, 맞힘 1번)', notes: ['수요일은 학원'], message: '토요일날 빼고 40개씩 하면 복습 며칠' };
   reply = claudeText('{"mood":"normal","text":"토요일을 쉬고 40개씩으로 계산해 볼게요.","review":0,"perDay":40,"rest":"6","today":-1,"remember":""}');
@@ -239,7 +239,7 @@ test('코치와 이야기: AI는 한 번만 부르고, 학생이 원하는 값(�
   assert.equal(calls.length, 1);
   const body = JSON.parse(calls[0].opts.body);
   assert.match(sysText(body), /슬라임/);
-  assert.match(sysText(body), /자기 생각이 있는 코치/);
+  assert.match(sysText(body), /자기 생각이 있는 에이전트/);
   assert.match(userText(body), /<message>토요일날 빼고 40개씩 하면 복습 며칠<\/message>/);
   assert.match(userText(body), /fatal/);
   assert.match(userText(body), /- 수요일은 학원/);
@@ -252,7 +252,7 @@ test('코치와 이야기: AI는 한 번만 부르고, 학생이 원하는 값(�
   assert.deepEqual((await aiCoachChat(args)).plan, { perDay: 30, rest: [] });
 });
 
-test('코치와 이야기: 일정 안 여러 개(날짜별 공부량·시험일·총정리 시작) · 퀴즈 바로 시작', async () => {
+test('에이전트와 이야기: 일정 안 여러 개(날짜별 공부량·시험일·총정리 시작) · 퀴즈 바로 시작', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   const args = { char: 'owl', facts: '시험까지 3일', calendar: '11/28(토) 학습', message: '화수목은 가볍게', day: '2026-11-28' };
   const opts = [
@@ -282,7 +282,7 @@ test('코치와 이야기: 일정 안 여러 개(날짜별 공부량·시험일�
   assert.equal((await aiCoachChat(args)).text, '좋아요.');
 });
 
-test('코치와 이야기: 날짜별 개수(n) · 분명히 시킨 건 바로 적용(act apply, 안 하나만)', async () => {
+test('에이전트와 이야기: 날짜별 개수(n) · 분명히 시킨 건 바로 적용(act apply, 안 하나만)', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   const args = { char: 'owl', facts: '시험까지 9일', calendar: '2026-11-29 (이번 주 일) 오늘: 총정리 130문제', message: '월요일 125개 화요일 100개 수요일은 그대로', day: '오늘 11월 29일 일요일, 시계는 오후 3:10', today: '2026-11-29' }; // 앱은 day에 시각 말, today에 날짜를 넘김
   const o = { label: '말한 대로', why: '', days: [{ date: '월', load: 'normal', n: 125 }, { date: '2026-12-01', load: 'light', n: 100 }, { date: '2026-12-02', load: 'normal', n: 224 }, { date: '2026-12-03', load: 'light', n: -1 }, { date: '2026-12-04', load: 'zzz', n: 3000 }], exam: '', goal: '', rest: '', perDay: 0, review: 0, today: -1 };
@@ -322,7 +322,7 @@ test('코치와 이야기: 날짜별 개수(n) · 분명히 시킨 건 바로 �
   assert.equal(r6.apply, true);
 });
 
-test('코치와 이야기: 앱 자료(<data>)와 학생 말에 나온 단어 자료(<lookup>)를 넘기고, 목표일·시험일 설명도 지시에 있음', async () => {
+test('에이전트와 이야기: 앱 자료(<data>)와 학생 말에 나온 단어 자료(<lookup>)를 넘기고, 목표일·시험일 설명도 지시에 있음', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   const args = { char: 'cat', facts: '시험일(시험 보는 날): 12월 12일', data: '- DAY별 진도: DAY 26 10/40·0·4', lookup: '[fatal] DAY 26\n뜻: 치명적인', message: '잘 지내?' };
   reply = claudeText('{"mood":"normal","text":"그럭저럭요.","review":0,"perDay":0,"rest":"","today":-1,"remember":""}');
@@ -343,7 +343,7 @@ test('코치와 이야기: 앱 자료(<data>)와 학생 말에 나온 단어 자
   assert.match(lastUser(JSON.parse(calls[calls.length - 1].opts.body)), /<data>/);
 });
 
-test('코치와 이야기: 숫자·길이·형식으로 말을 버리지 않고, 하루 횟수도 세지 않음', async () => {
+test('에이전트와 이야기: 숫자·길이·형식으로 말을 버리지 않고, 하루 횟수도 세지 않음', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   const args = { char: 'owl', facts: '시험까지 23일', message: '요령 좀' };
   // 사실에 없는 숫자, 긴 답, 줄바꿈·목록도 그대로. 굵게 표시 같은 기호만 뺌
@@ -371,24 +371,24 @@ test('코치와 이야기: 숫자·길이·형식으로 말을 버리지 않고,
   assert.equal(aiCoachError(), '429');
 });
 
-test('코치와 이야기: 앞선 이야기는 날짜를 적어 넘기고, 길면 오래된 것부터 뺌', () => {
+test('에이전트와 이야기: 앞선 이야기는 날짜를 적어 넘기고, 길면 오래된 것부터 뺌', () => {
   const h = [
     { who: 'me', text: '수요일은 학원이야', day: '11월 12일' }, { who: 'coach', text: '알겠어요.', day: '11월 12일' },
     { who: 'me', text: '하루 40개씩 하면?', day: '11월 13일' }, { who: 'app', text: '토요일 쉼 · 새 단어 하루 40개', day: '11월 13일' },
   ];
-  assert.equal(chatTranscript(h), '(11월 12일)\n학생: 수요일은 학원이야\n코치: 알겠어요.\n(11월 13일)\n학생: 하루 40개씩 하면?\n[앱 계산]: 토요일 쉼 · 새 단어 하루 40개');
+  assert.equal(chatTranscript(h), '(11월 12일)\n학생: 수요일은 학원이야\n에이전트: 알겠어요.\n(11월 13일)\n학생: 하루 40개씩 하면?\n[앱 계산]: 토요일 쉼 · 새 단어 하루 40개');
   assert.equal(chatTranscript(h, { max: 2 }), '(11월 13일)\n학생: 하루 40개씩 하면?\n[앱 계산]: 토요일 쉼 · 새 단어 하루 40개');
   const big = Array.from({ length: 30 }, (_, i) => ({ who: 'me', text: `${i}`.padEnd(500, '가') }));
   assert.equal(chatTranscript(big, { chars: 2000 }).split('\n').length, 4);
   assert.equal(chatTranscript(big, { chars: 10 }).split('\n').length, 2); // 아무리 길어도 마지막 둘은 남김
 });
 
-test('코치: 고른 모델이 막히면(503·429·시간 초과) 다른 모델로 넘어가고, 막힌 모델은 잠깐 건너뜀', async () => {
+test('에이전트: 고른 모델이 막히면(503·429·시간 초과) 다른 모델로 넘어가고, 막힌 모델은 잠깐 건너뜀', async () => {
   assert.deepEqual(coachModels({ provider: 'gemini', model: 'gemini-flash-latest' }), ['gemini-flash-latest', 'gemini-flash-lite-latest']);
   assert.deepEqual(coachModels({ provider: 'gemini', model: 'gemini-flash-lite-latest' }), ['gemini-flash-lite-latest']);
   // Groq도 모델마다 한도가 따로라 막히면 예비 모델로
   assert.deepEqual(coachModels({ provider: 'groq', model: 'openai/gpt-oss-120b' }), ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3-32b']);
-  // Claude: 말풍선은 Haiku만, 코치와 이야기하기는 Sonnet → 막히면 Haiku
+  // Claude: 말풍선은 Haiku만, 에이전트와 이야기하기는 Sonnet → 막히면 Haiku
   assert.deepEqual(coachModels({ provider: 'claude', model: 'claude-haiku-5-5' }), ['claude-haiku-5-5']);
   assert.deepEqual(coachModels({ provider: 'claude', model: 'claude-haiku-5-5' }, true), ['claude-sonnet-5-5', 'claude-haiku-5-5']);
   store.set('voca.ai.coach.v1', JSON.stringify({ key: 'AIzaCoach', provider: 'gemini', model: 'gemini-flash-latest' }));
@@ -431,14 +431,14 @@ test('코치: 고른 모델이 막히면(503·429·시간 초과) 다른 모델�
   assert.equal(aiCoachError(), '413');
 });
 
-test('코치용 키를 따로 넣으면 코치는 그 AI, 채점은 원래 AI', async () => {
+test('에이전트용 키를 따로 넣으면 에이전트는 그 AI, 채점은 원래 AI', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'gsk_main', provider: 'groq', model: 'openai/gpt-oss-120b' }));
-  // 코치용 키가 없으면 코치도 채점용(Groq)을 씀
+  // 에이전트용 키가 없으면 에이전트도 채점용(Groq)을 씀
   assert.equal(aiCoachName(), 'Groq');
   reply = () => json({ choices: [{ finish_reason: 'stop', message: { content: '{"mood":"happy","text":"좋아요."}' } }] });
   assert.equal((await aiCoachSay({ char: 'cat', facts: '' })).text, '좋아요.');
   assert.match(calls.at(-1).url, /groq\.com/);
-  // 코치용 Claude 키 연결
+  // 에이전트용 Claude 키 연결
   reply = () => json({ id: 'claude-sonnet-5-5' });
   await aiConnect('sk-ant-coach', 'coach');
   assert.deepEqual([aiName(), aiName('coach'), aiCoachName()], ['Groq', 'Claude', 'Claude']);
@@ -450,7 +450,7 @@ test('코치용 키를 따로 넣으면 코치는 그 AI, 채점은 원래 AI', 
   reply = () => json({ choices: [{ finish_reason: 'stop', message: { content: '{"score":2,"missing":0,"note":""}' } }] });
   assert.equal((await aiGradeMeaning(Q)).score, 2);
   assert.match(calls.at(-1).url, /groq\.com/);
-  // 채점용 키 없이 코치용만 있어도 코치는 동작
+  // 채점용 키 없이 에이전트용만 있어도 에이전트는 동작
   aiDisconnect();
   assert.equal(aiEnabled(), false);
   assert.equal(aiCoachOnline(), true);
@@ -470,7 +470,7 @@ test('AQ.로 시작하는 Google 키: Gemini API가 안 받으면 Vertex AI로 �
   await aiConnect('AQ.vertex', 'coach');
   assert.equal(aiName('coach'), 'Gemini(Vertex AI)');
   assert.match(calls.at(-1).url, /aiplatform\.googleapis\.com\/v1\/publishers\/google\/models\/gemini-2\.5-flash:generateContent$/);
-  // 코치 말도 Vertex 주소로
+  // 에이전트 말도 Vertex 주소로
   reply = () => json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"mood":"happy","text":"좋아요."}' }] } }] });
   assert.equal((await aiCoachSay({ char: 'cat', facts: '' })).text, '좋아요.');
   assert.match(calls.at(-1).url, /aiplatform\.googleapis\.com.*gemini-2\.5-flash:generateContent$/);
@@ -485,7 +485,7 @@ test('AQ.로 시작하는 Google 키: Gemini API가 안 받으면 Vertex AI로 �
   await assert.rejects(aiConnect('AQ.bad', 'coach'), e => e.reason === 'tokentype');
 });
 
-test('Gemini 코치: 생각을 짧게 하라고 보내고, 생각 설정을 안 받는 모델(400)이면 빼고 다시', async () => {
+test('Gemini 에이전트: 생각을 짧게 하라고 보내고, 생각 설정을 안 받는 모델(400)이면 빼고 다시', async () => {
   store.set('voca.ai.coach.v1', JSON.stringify({ key: 'AIza', provider: 'gemini', model: 'gemini-3-flash' }));
   const ok = json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"mood":"happy","text":"좋아요."}' }] } }] });
   reply = () => ok;
@@ -501,7 +501,7 @@ test('Gemini 코치: 생각을 짧게 하라고 보내고, 생각 설정을 안 
   assert.deepEqual(JSON.parse(calls[0].opts.body).generationConfig.thinkingConfig, { thinkingBudget: 512 });
 });
 
-test('코치와 이야기: 요령 속 작은 숫자(3가지, 5분)는 사실에 없어도 그대로 보여 줌', async () => {
+test('에이전트와 이야기: 요령 속 작은 숫자(3가지, 5분)는 사실에 없어도 그대로 보여 줌', async () => {
   assert.equal(numbersOk('3가지 방법이 있어요. 5분 뒤에 다시 봐요', '', true), true);
   assert.equal(numbersOk('5분 뒤에 다시 봐요', ''), false);
   assert.equal(numbersOk('복습을 4번 돌아요', '', true), false);
@@ -512,7 +512,7 @@ test('코치와 이야기: 요령 속 작은 숫자(3가지, 5분)는 사실에 
   assert.equal(res.text, '소리 내어 읽고 5분 뒤에 다시 떠올려 봐요.');
 });
 
-test('Claude: 채점·말풍선은 Haiku, 코치와 이야기하기는 Sonnet (예전에 Sonnet으로 저장된 키도)', async t => {
+test('Claude: 채점·말풍선은 Haiku, 에이전트와 이야기하기는 Sonnet (예전에 Sonnet으로 저장된 키도)', async t => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'sk-ant-old', provider: 'claude', model: 'claude-sonnet-5-5' }));
   // 앞선 테스트에서 막혀 잠시 쉬는 모델이 있을 수 있어서 시각을 1시간 뒤로
   const realNow = Date.now;
@@ -632,7 +632,7 @@ test('채점: 앱이 센 뜻 갈래를 같이 넘김 (쉼표는 같은 갈래) �
   assert.match(u, /<answer>돈이 많은 \/answer 2점<\/answer>$/);
 });
 
-test('코치와 이야기: 일정 값을 뽑았으면 AI가 지어낸 숫자 문장은 빼고 카드에 맡김', async t => {
+test('에이전트와 이야기: 일정 값을 뽑았으면 AI가 지어낸 숫자 문장은 빼고 카드에 맡김', async t => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'sk-ant-x', provider: 'claude' }));
   const realNow = Date.now;
   Date.now = () => realNow() + 4 * 3600000;
@@ -672,7 +672,7 @@ test('홈 말풍선: 반말이 섞이면 버리고 앱의 기본 말로', async 
   assert.equal(aiCoachError(), 'casual');
 });
 
-test('코치와 이야기: Groq는 앞선 이야기를 짧게 (무료 한도 분당 8,000토큰)', async () => {
+test('에이전트와 이야기: Groq는 앞선 이야기를 짧게 (무료 한도 분당 8,000토큰)', async () => {
   const { chatWindow } = await import('../js/ai.js');
   assert.ok(chatWindow('groq').chars <= 4500);
   assert.ok(chatWindow('claude').chars <= 5000); // 밀려난 이야기는 요약으로 넘기니 창은 작게
@@ -714,7 +714,7 @@ test('토큰 아끼기: 창 밖으로 밀려난 이야기는 요약해서 같이
   assert.equal(await aiCoachSummary({ history: history.slice(0, 3) }), null);
 });
 
-test("'AI에게 묻기': 문제 정보·앞선 이야기를 같이 보내고, 코치 키가 있으면 그 키로", async () => {
+test("'AI에게 묻기': 문제 정보·앞선 이야기를 같이 보내고, 에이전트 키가 있으면 그 키로", async () => {
   const { aiAskWord, askProblem } = await import('../js/ai.js');
   const problem = {
     word: 'fatal', pos: 'a.', meaning: '1. 치명적인 2. 결정적인', mode: '예문 빈칸에 들어갈 영단어 쓰기',
@@ -759,7 +759,7 @@ const sseReply = (events, cut = 7) => () => {
 const CHAT_JSON = '{"mood":"happy","text":"좋아요.\\n- \\"fatal\\"은 치명적인\\u0021","rest":"","perDay":0,"review":0,"today":-1,"remember":""}';
 const pieces = (s, n) => { const out = []; for (let i = 0; i < s.length; i += n) out.push(s.slice(i, i + n)); return out; };
 
-test('받는 중인 답에서 지금까지 온 코치 말(text)만', () => {
+test('받는 중인 답에서 지금까지 온 에이전트 말(text)만', () => {
   assert.equal(streamedText(''), '');
   assert.equal(streamedText('{"mood":"ha'), '');
   assert.equal(streamedText('{"mood":"happy","text":"좋아'), '좋아');
@@ -772,7 +772,7 @@ test('받는 중인 답에서 지금까지 온 코치 말(text)만', () => {
   assert.equal(streamedText('```json\n{"mo'), '');
 });
 
-test('코치와 이야기: onText를 주면 세 회사 모두 받는 대로 넘기고, 다 받은 답은 전과 같음', async () => {
+test('에이전트와 이야기: onText를 주면 세 회사 모두 받는 대로 넘기고, 다 받은 답은 전과 같음', async () => {
   const args = { char: 'owl', facts: '시험까지 9일', message: '안녕' };
   const want = { mood: 'happy', text: '좋아요.\n- "fatal"은 치명적인!', plan: null, options: [], quiz: null, remember: '' };
   const run = async () => { const seen = []; const r = await aiCoachChat({ ...args, onText: t => seen.push(t) }); return { r, seen }; };
@@ -835,7 +835,7 @@ test('내 단어 사진 올리기: Claude는 사진 블록 + 글, 사진이면 S
   assert.equal(aiWordsReady(true), 'noimage'); // Groq는 사진 못 읽음
   assert.equal(aiWordsReady(false), '');
   store.set('voca.ai.coach.v1', JSON.stringify({ key: 'sk-ant-x', provider: 'claude' }));
-  assert.equal(aiWordsReady(true), ''); // 코치용 Claude 키로
+  assert.equal(aiWordsReady(true), ''); // 에이전트용 Claude 키로
   reply = () => json({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'csv' }] });
   const r = await aiMakeWords({ system: 's', user: 'u', images: [img] });
   assert.deepEqual(r, { text: 'csv' });
@@ -847,7 +847,7 @@ test('내 단어 사진 올리기: Claude는 사진 블록 + 글, 사진이면 S
   assert.deepEqual(await aiMakeWords({ system: 's', user: 'u' }), { error: 'off' });
 });
 
-test('코치 안의 날짜: "다음 주 목" 같은 주·요일 표시를 앱이 날짜로 바꿈 (주는 월요일부터)', async () => {
+test('에이전트 안의 날짜: "다음 주 목" 같은 주·요일 표시를 앱이 날짜로 바꿈 (주는 월요일부터)', async () => {
   const { dayFromLabel, cleanOption } = await import('../js/ai.js');
   const sat = '2026-11-28'; // 토요일
   assert.equal(dayFromLabel('목', sat), '2026-12-03');          // 다가오는 목요일
@@ -870,7 +870,7 @@ test('코치 안의 날짜: "다음 주 목" 같은 주·요일 표시를 앱이
   assert.deepEqual(o.days, [{ date: '2026-12-03', load: 'light' }]); // 이번 주 목(11/26)은 지난 날이라 버림
 });
 
-test('코치 안: 앱은 day에 문장을 넘기고 today에 날짜를 넘김 · 날짜·요일 안이 버려지지 않고 멈추지도 않음 (2026-11-29 고친 것)', async () => {
+test('에이전트 안: 앱은 day에 문장을 넘기고 today에 날짜를 넘김 · 날짜·요일 안이 버려지지 않고 멈추지도 않음 (2026-11-29 고친 것)', async () => {
   const { cleanOption, dayFromLabel } = await import('../js/ai.js');
   const label = '오늘 11월 29일 일요일, 시계는 오후 3:20';
   // 문장이 '오늘'로 들어와도 멈추지 않음
@@ -891,7 +891,7 @@ test('코치 안: 앱은 day에 문장을 넘기고 today에 날짜를 넘김 ·
   assert.equal(r.options[0].exam, '2026-12-10');
 });
 
-test('코치 안의 sweepEnd: 총정리 끝나는 날 (요일 표시도 날짜로, "-"는 시험 전날까지로 되돌림)', async () => {
+test('에이전트 안의 sweepEnd: 총정리 끝나는 날 (요일 표시도 날짜로, "-"는 시험 전날까지로 되돌림)', async () => {
   const { cleanOption } = await import('../js/ai.js');
   const sun = '2026-11-29'; // 일요일
   const a = cleanOption({ label: '감 유지', why: '', days: [], exam: '2026-12-10', goal: '', sweepEnd: '다음 주 일', rest: '', perDay: 0, review: 0, today: -1 }, sun);
@@ -905,7 +905,7 @@ test('코치 안의 sweepEnd: 총정리 끝나는 날 (요일 표시도 날짜�
   assert.equal(cleanOption({ label: 'x', sweepEnd: '언젠가' }, sun), null);
 });
 
-test('코치 안: 주 단어장 이름과 다른 단어장 복습 간격', async () => {
+test('에이전트 안: 주 단어장 이름과 다른 단어장 복습 간격', async () => {
   const { cleanOption } = await import('../js/ai.js');
   const base = { label: '내신 집중', why: '', days: [], exam: '', goal: '', sweepEnd: '', rest: '', perDay: 0, review: 0, today: -1 };
   const a = cleanOption({ ...base, main: "'능률보카 수능 고난도'", restX: 2 }, '2026-12-01');
@@ -916,7 +916,7 @@ test('코치 안: 주 단어장 이름과 다른 단어장 복습 간격', async
   assert.equal(cleanOption({ ...base, restX: 1.25 }, '2026-12-01').restX, 1.25);
 });
 
-test('코치 안의 주 단어장 기간: mainFrom · mainUntil (주·요일 표시도 날짜로, main이 있을 때만)', async () => {
+test('에이전트 안의 주 단어장 기간: mainFrom · mainUntil (주·요일 표시도 날짜로, main이 있을 때만)', async () => {
   const { cleanOption } = await import('../js/ai.js');
   const today = '2026-11-29'; // 일요일
   const a = cleanOption({ label: '내신 집중', main: '내신', mainFrom: '', mainUntil: '2026-12-18' }, today);
@@ -930,7 +930,7 @@ test('코치 안의 주 단어장 기간: mainFrom · mainUntil (주·요일 표
   assert.equal(cleanOption({ label: 'x', main: '내신', mainFrom: '2026-11-20' }, today).mainFrom, '');
 });
 
-test('코치가 바꾸는 설정: 설정 표로 거름 (없는 키·고를 수 없는 값·지금과 같은 값은 버림, 화면 이름·켜기 말도 받음)', async () => {
+test('에이전트가 바꾸는 설정: 설정 표로 거름 (없는 키·고를 수 없는 값·지금과 같은 값은 버림, 화면 이름·켜기 말도 받음)', async () => {
   const { pickSets, controlsText } = await import('../js/ai.js');
   const table = [
     { k: 'size', name: '글자 크기', kind: 'pick', vals: [['s', '작게'], ['m', '보통'], ['l', '크게'], ['xl', '더 크게']], now: 'm' },
@@ -957,7 +957,7 @@ test('코치가 바꾸는 설정: 설정 표로 거름 (없는 키·고를 수 �
   assert.match(t, /- range 학습 범위: 1-5 \[DAY 1~28\]/);
 });
 
-test('코치와 이야기: 설정 표(<controls>)를 넘기고, set·go를 받음 · 분명히 시켰으면 setNow', async () => {
+test('에이전트와 이야기: 설정 표(<controls>)를 넘기고, set·go를 받음 · 분명히 시켰으면 setNow', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   const args = { char: 'cat', facts: '시험까지 9일', controls: '- size 글자 크기: m [s=작게, m=보통, l=크게]', message: '글자 크게 해 줘' };
   reply = claudeText('{"mood":"happy","text":"글자를 크게 바꿨어요.","act":"apply","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[{"k":"size","v":"l"},{"k":"","v":"x"}],"go":{"what":"","arg":""},"remember":""}');
@@ -984,7 +984,7 @@ test('코치와 이야기: 설정 표(<controls>)를 넘기고, set·go를 받�
   assert.equal(r3.go, undefined);
 });
 
-test('코치와 이야기: Groq는 설정·화면 얘기인 듯할 때만 설정 표를 넘김 (무료 한도)', async () => {
+test('에이전트와 이야기: Groq는 설정·화면 얘기인 듯할 때만 설정 표를 넘김 (무료 한도)', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'gsk_x', provider: 'groq', model: 'openai/gpt-oss-120b' }));
   reply = () => json({ choices: [{ message: { content: '{"mood":"normal","text":"좋아요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"","arg":""},"remember":""}' } }] });
   const args = { char: 'cat', facts: '시험까지 9일', controls: '- size 글자 크기: m [s=작게, m=보통, l=크게]' };
@@ -995,7 +995,7 @@ test('코치와 이야기: Groq는 설정·화면 얘기인 듯할 때만 설정
   assert.match(sent(), /<controls>\n- size/);
 });
 
-test('코치와 이야기: 설정·바로 가기 카드를 냈을 때도 앱 자료에 없는 숫자가 든 문장은 뺌', async () => {
+test('에이전트와 이야기: 설정·바로 가기 카드를 냈을 때도 앱 자료에 없는 숫자가 든 문장은 뺌', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'k' }));
   const args = { char: 'cat', facts: '오늘 새 단어 15개', controls: '- range 학습 범위: 26-37 [DAY 26~50]', message: '범위를 DAY 26부터 30까지로 해 줘' };
   reply = claudeText('{"mood":"happy","text":"범위를 DAY 26~30으로 바꿨어요. 오늘은 200개를 배울 거예요.","act":"apply","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[{"k":"range","v":"26-30"}],"go":{"what":"","arg":""},"remember":""}');
@@ -1004,7 +1004,7 @@ test('코치와 이야기: 설정·바로 가기 카드를 냈을 때도 앱 자
   assert.equal((await aiCoachChat({ ...args, message: '오늘 거 시작하자' })).text, '아래 버튼을 누르면 바로 해요.');
 });
 
-test('코치와 이야기: 형광펜(mark)·내 단어 넣기(add)를 받음 · 분명히 시켰으면 setNow', async () => {
+test('에이전트와 이야기: 형광펜(mark)·내 단어 넣기(add)를 받음 · 분명히 시켰으면 setNow', async () => {
   const { cleanMark, cleanAdd } = await import('../js/ai.js');
   assert.equal(cleanMark({ on: [], off: [] }), null);
   assert.deepEqual(cleanMark({ on: ['fatal', 'fatal', '치명적', ' vivid '], off: ['fatal', 'grim'] }), { on: ['fatal', 'vivid'], off: ['grim'] });
@@ -1026,7 +1026,7 @@ test('분명한 명령인지 (설정·단어장 일은 앱이 바로 함)', asyn
   for (const t of ['화면이 눈부신데 어떻게 할까?', '글자 크게 해 줄래?', '네온으로 하면 좋을까', 'fatal 뜻이 뭐야', '형광펜 칠할 수 있어?', '어떻게 할래', '오늘 뭐 할래?']) assert.equal(saysDo(t), false, t);
 });
 
-test('코치와 이야기: Groq는 보내기 전에 크기를 어림해서 한도를 넘을 것 같으면 기록 → 일정 설명 순으로 뺌', async () => {
+test('에이전트와 이야기: Groq는 보내기 전에 크기를 어림해서 한도를 넘을 것 같으면 기록 → 일정 설명 순으로 뺌', async () => {
   store.set('voca.ai.v1', JSON.stringify({ key: 'gsk_x', provider: 'groq', model: 'openai/gpt-oss-120b' }));
   reply = () => json({ choices: [{ message: { content: '{"mood":"normal","text":"좋아요.","act":"","options":[],"quiz":{"what":"","n":0,"words":[]},"set":[],"go":{"what":"","arg":""},"mark":{"on":[],"off":[]},"add":[],"remember":""}' } }] });
   const big = '가'.repeat(2500);
@@ -1093,7 +1093,7 @@ test('같이 쓰는 정답 기억: 로그인했으면 서버를 먼저 · Claude
   } finally { setGradeServer(null); }
 });
 
-test('코치 안의 총정리 바퀴 나누기 lap1 · lap2 (2026-12-03 신고: 코치가 1바퀴·2바퀴를 못 정함)', async () => {
+test('에이전트 안의 총정리 바퀴 나누기 lap1 · lap2 (2026-12-03 신고: 에이전트가 1바퀴·2바퀴를 못 정함)', async () => {
   const { cleanOption } = await import('../js/ai.js');
   const thu = '2026-12-03'; // 목요일
   // 2바퀴 첫날: 요일 표시도 날짜로
@@ -1147,7 +1147,7 @@ test('바퀴 나누기 → 총정리 설정 lap1 (lapChoice) · 2바퀴 첫날 (
   assert.equal(lapTwoStart(g, end, [0], 5), '2026-12-07'); // 5번째 공부하는 날 다음 = 일요일을 건너뜀
 });
 
-test('코치 바로 가기: 많이 틀린 단어 파일 (wrongFile)', async () => {
+test('에이전트 바로 가기: 많이 틀린 단어 파일 (wrongFile)', async () => {
   const { cleanGo, NEEDS_CTRL } = await import('../js/ai.js');
   assert.deepEqual(cleanGo({ what: 'wrongFile', arg: '20' }), { what: 'wrongFile', arg: '20' });
   for (const t of ['내가 많이 틀린 거 정리해서 파일로 줘', '오답 엑셀로 뽑아 줘', '틀린 단어 내보내 줘']) assert.ok(NEEDS_CTRL.test(t), t);

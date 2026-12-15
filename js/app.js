@@ -7,7 +7,7 @@ import {
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
   rankWrong, wrongCSV,
 } from './core.js';
-import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey } from './mywords.js';
+import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
 import { createSync } from './sync.js';
 import { hangulInput, DUBEOL_ROWS, DUBEOL_SHIFT, jamoOfCode } from './hangul.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
@@ -122,9 +122,9 @@ const settings = Object.assign({
   baseAccept: 'pause', // 원형이 예문 형태의 앞부분일 때(outlaw → outlawed): pause = 0.8초 멈추면 정답, instant = 바로
   extraN: 20, // 추가 학습·복습 개수
   strict: 'mid', // 단어 모드 직접 입력 채점: easy | mid | hard
-  // 단어 코치: 시험일에 맞춰 목표일(coachGoal)과 하루 새 단어 수를 정해 줌. coachBase = 일정을 짤 때의 하루 개수, coachKey = 그때의 시험일·범위
-  // coachReview = 코치와 상의해서 정한 시험 전 총정리 날 수 (0 = 코치가 정함)
-  // coachFix = 코치와 정한 하루 새 단어 수(0 = 고정 안 함. 고정하면 복습 날 수는 거기서 정해짐), coachTail = 남는 단어를 'last' 마지막 날에 붙임 · 'extra' 하루 더
+  // 단어 에이전트: 시험일에 맞춰 목표일(coachGoal)과 하루 새 단어 수를 정해 줌. coachBase = 일정을 짤 때의 하루 개수, coachKey = 그때의 시험일·범위
+  // coachReview = 에이전트와 상의해서 정한 시험 전 총정리 날 수 (0 = 에이전트가 정함)
+  // coachFix = 에이전트와 정한 하루 새 단어 수(0 = 고정 안 함. 고정하면 복습 날 수는 거기서 정해짐), coachTail = 남는 단어를 'last' 마지막 날에 붙임 · 'extra' 하루 더
   // coachRest = 쉬는 요일(0 일 … 6 토). 그날은 새 단어·총정리 몫 없이 쉼
   coach: false, coachGoal: '', coachBase: 0, coachKey: '', coachReview: 0, coachRest: [], coachFix: 0, coachTail: '',
   // 다시 나오기 (core.js AGAIN_*): 틀림·힌트 두 번·힌트 한 번마다 이번 학습에서 다시 나올 때. 두 모드가 같이 씀(againAt = 바꾼 시각)
@@ -179,7 +179,7 @@ const hitNew = id => { const h = hitOf(id); return !!h && (h.t || 0) > bookReset
 const viaMy = id => isMyId(id) || hitNew(id);
 const gradDays = id => (isMyId(id) || hitOf(id) ? GRAD_MY : GRAD_BOOK); // 내 단어·독해에서 막힌 단어는 56일, 단어책은 28일 간격에서 맞히면 졸업
 const cfg = () => myCfg(myStore);
-// 주 단어장 기간을 미리 볼 때(코치 안 카드의 날짜 칸) 잠깐 바꿔 끼우는 설정 (forecastWith)
+// 주 단어장 기간을 미리 볼 때(에이전트 안 카드의 날짜 칸) 잠깐 바꿔 끼우는 설정 (forecastWith)
 let mainCfgPeek = null;
 const mainCfg = () => mainCfgPeek || cfg();
 // 단어장: 'csv' = GitHub에 올린 책(이름은 파일 이름에서) · 그 밖엔 학생이 만든 내 단어장 id (js/mywords.js books)
@@ -226,7 +226,7 @@ function shareExam(v, at) {
   o.exam = v; o.examAt = at;
   save(OTHER_P + 'settings.v1', o);
 }
-// 쉬는 요일도 두 모드가 같이 씀(코치가 하나라서). 시험일처럼 다른 모드 설정에는 쉬는 요일과 그 시각만
+// 쉬는 요일도 두 모드가 같이 씀(에이전트가 하나라서). 시험일처럼 다른 모드 설정에는 쉬는 요일과 그 시각만
 const myRestAt = () => restAt({ restAt: settings.restAt, at: settings.prefsAt });
 function shareRest(v, at) {
   const o = load(OTHER_P + 'settings.v1', {});
@@ -234,7 +234,7 @@ function shareRest(v, at) {
   o.coachRest = cleanRest(v); o.restAt = at;
   save(OTHER_P + 'settings.v1', o);
 }
-// 날마다 공부량(코치와 정한 '화·수 가볍게' 같은 것)도 두 모드가 같이 씀 (바꾼 시각 loadsAt을 따로). core.js LOADS
+// 날마다 공부량(에이전트와 정한 '화·수 가볍게' 같은 것)도 두 모드가 같이 씀 (바꾼 시각 loadsAt을 따로). core.js LOADS
 function shareLoads(v, at) {
   const o = load(OTHER_P + 'settings.v1', {});
   if ((o.loadsAt || 0) > at) return;
@@ -349,7 +349,7 @@ const sync = createSync({
     get: () => marks,
     set: m => { marks = m; save(KEY.marks, marks); if (current === 'list') renderList(); },
   },
-  // 고른 코치 캐릭터: 동기화(토큰)를 켰을 때만 다른 기기와 맞춰짐. 안 켰으면 이 기기에만
+  // 고른 에이전트 캐릭터: 동기화(토큰)를 켰을 때만 다른 기기와 맞춰짐. 안 켰으면 이 기기에만
   coach: {
     get: () => (COACH_NAMES[ui.coachChar] ? { char: ui.coachChar, at: ui.coachCharAt || 0 } : null),
     set: c => {
@@ -369,7 +369,7 @@ const sync = createSync({
     same: (x, y) => LOOK.sameLook(x, y),
   },
   other: { get: otherProgress, set: (st, m) => { save(OTHER_P + 'stats.v1', st); dropOtherMemo(); if (m) save(OTHER_P + 'bookResetAt.v1', m.bookResetAt || 0); if (current === 'home') renderHome(); } },
-  // 코치 이야기·기억과 학습 기록 (voca-coach.json): 다른 기기에서 한 학습과 이야기도 코치가 알게. 두 모드가 같이 씀
+  // 에이전트 이야기·기억과 학습 기록 (voca-coach.json): 다른 기기에서 한 학습과 이야기도 에이전트가 알게. 두 모드가 같이 씀
   extra: [{
     file: 'voca-coach.json',
     get: () => ({ v: 1, chat: mergeCoachChat(load(CHAT_KEY, null), null, { keep: CHAT_KEEP, notes: NOTE_KEEP }), log: cleanLog(load(LOG_KEY, [])) }),
@@ -377,7 +377,7 @@ const sync = createSync({
       save(LOG_KEY, cleanLog(m.log));
       const fail = (load(CHAT_KEY, null) || {}).sumFail;
       save(CHAT_KEY, { ...m.chat, ...(fail ? { sumFail: fail } : {}) });
-      if (liveChat) liveChat(); // 코치와 이야기하는 화면이 열려 있으면 바로 합쳐 다시 그림
+      if (liveChat) liveChat(); // 에이전트와 이야기하는 화면이 열려 있으면 바로 합쳐 다시 그림
     },
     merge: (l, r) => mergeCoachData(l, r),
     same: sameCoachData,
@@ -481,8 +481,8 @@ function show(id, push = true) {
   });
   window.scrollTo(0, 0);
 }
-// 아래 탭: 진도 · 단어장 · 홈 · 코치 · 설정. 코치를 끄면 코치 탭을 숨기고 홈이 가운데 오게 다시 놓음
-let coachLeave = null; // 코치 탭을 떠날 때 할 일 (채팅 정리)
+// 아래 탭: 진도 · 단어장 · 홈 · 에이전트 · 설정. 에이전트를 끄면 에이전트 탭을 숨기고 홈이 가운데 오게 다시 놓음
+let coachLeave = null; // 에이전트 탭을 떠날 때 할 일 (채팅 정리)
 function renderTabs() {
   const bar = $('#tabbar');
   const shown = { days: true, list: true, coach: !!settings.coach, settings: true };
@@ -490,12 +490,12 @@ function renderTabs() {
   const order = [...side];
   order.splice(Math.floor(side.length / 2), 0, 'home');
   for (const b of bar.querySelectorAll('[data-tab]')) b.hidden = !order.includes(b.dataset.tab);
-  // 총정리 전날부터 코치와 총정리 일정을 상의할 때까지 코치 탭에 빨간 느낌표
+  // 총정리 전날부터 에이전트와 총정리 일정을 상의할 때까지 에이전트 탭에 빨간 느낌표
   const cb = bar.querySelector('[data-tab="coach"]');
   const swa = shown.coach && words.length > 0 && sweepTalkPending(), mna = shown.coach && !!mainAskNow();
   const alert = swa || mna;
   cb.classList.toggle('alert', alert);
-  cb.setAttribute('aria-label', swa ? '코치 · 총정리 일정을 상의해요' : mna ? '코치 · 주 단어장을 물어봐요' : '코치');
+  cb.setAttribute('aria-label', swa ? '에이전트 · 총정리 일정을 상의해요' : mna ? '에이전트 · 주 단어장을 물어봐요' : '에이전트');
   order.forEach(k => bar.appendChild(bar.querySelector(`[data-tab="${k}"]`)));
   if (current === 'coach' && !shown.coach) goHome();
 }
@@ -517,7 +517,7 @@ window.addEventListener('popstate', () => {
   if (current !== 'home') goHome(false);
 });
 // ---------- 사용법 둘러보기: 처음 홈에 오면 한 번, 설정 > 연결 > 앱 정보 '사용법 둘러보기'로 다시 ----------
-// 짚는 곳만 밝게 하고 코치가 말풍선으로 설명. 없는(숨긴) 곳은 건너뜀. 끝내거나 건너뛰면 ui.tourDone (이 기기에만)
+// 짚는 곳만 밝게 하고 에이전트가 말풍선으로 설명. 없는(숨긴) 곳은 건너뜀. 끝내거나 건너뛰면 ui.tourDone (이 기기에만)
 let tourShown = false;
 // 처음 한 번: 홈에 있고 단어를 다 불러왔을 때만. 잠깐 뒤에 아직 홈이면 띄움(처음 열 때 홈이 잠깐 보였다 계정 화면으로 가는 때는 건너뜀)
 function maybeTour() {
@@ -530,10 +530,10 @@ function tourSteps() {
     { t: '반가워요!', d: 'VOCA를 처음 쓰면 30초만 같이 둘러봐요. 언제든 건너뛰어도 돼요.', mood: 'cheer' },
     { at: '#card-today', t: '오늘 할 일', d: '오늘 배울 새 단어와 복습이 여기 있어요. 카드를 누르면 바로 시작해요. 다 하면 학습 → 복습 → 더 하기로 넘어가요.' },
     { at: '#home .mode-switch', t: '예문 · 단어 두 모드', d: '왼쪽은 예문 빈칸 채우기, 오른쪽은 단어를 보고 뜻 맞히기예요. 진도는 모드마다 따로 쌓여요.' },
-    { at: '#plan-sum-card', t: '학습 계획', d: '범위, 문제 방식, 하루 새 단어, 시험일을 여기서 정해요. 내 단어장이 생기면 주 단어장도 여기서 골라요. 단어 코치를 켜면 시험일에 맞춰 하루 분량을 짜 줘요.' },
+    { at: '#plan-sum-card', t: '학습 계획', d: '범위, 문제 방식, 하루 새 단어, 시험일을 여기서 정해요. 내 단어장이 생기면 주 단어장도 여기서 골라요. 단어 에이전트를 켜면 시험일에 맞춰 하루 분량을 짜 줘요.' },
     { at: '#tabbar [data-tab="days"]', t: '진도', d: 'DAY마다 얼마나 외웠는지 한눈에 봐요. 칸을 누르면 그 DAY 단어장이에요.' },
     { at: '#tabbar [data-tab="list"]', t: '단어장', d: 'DAY 칩 앞의 단어장 칩을 누르면 책과 내 단어장을 오가요. 책은 DAY별, 내 단어장은 올린 날짜별이에요. 문제를 풀다 모른 단어는 오른쪽 위 +로 내 단어장에 올려요.' },
-    ...(coachOn ? [{ at: '#tabbar [data-tab="coach"]', t: '코치', d: '일정을 상의하거나 퀴즈를 내 달라고 해요. "월요일 125개"처럼 말하면 바로 바꿔 줘요. 코치 탭 위 코치를 누르면 다른 코치로 바꿔요.' }] : []),
+    ...(coachOn ? [{ at: '#tabbar [data-tab="coach"]', t: '에이전트', d: '일정을 상의하거나 퀴즈를 내 달라고 해요. "월요일 125개"처럼 말하면 바로 바꿔 줘요. 에이전트 탭 위 에이전트를 누르면 다른 에이전트로 바꿔요.' }] : []),
     { at: '#tabbar [data-tab="settings"]', t: '설정', d: '테마(오리지널 · 네온), 글자 크기, 소리, 백업이 있어요. 이 둘러보기도 설정 > 연결에서 다시 볼 수 있어요.' },
     { at: '#btn-sched', t: '내 일정표', d: '시험까지 날마다 할 양을 달력으로 봐요. 새 단어 · 총정리 · 시험 주간이 색으로 나뉘고, 날을 누르면 그날 양을 바로 바꿔요.' },
     { at: '#btn-account', t: '계정', d: '로그인하면 폰 · 패드 · 컴퓨터 어디서든 같은 진도로 이어서 공부해요.' },
@@ -604,7 +604,7 @@ function startTour() {
 }
 function goHome(viaHistory = true) {
   if (viaHistory && current !== 'home' && history.state && history.state.s) { history.back(); return; }
-  if (updateReady && !coachTalking) { location.reload(); return; } // 코치가 답하는 중이면 다음에 (답이 끊기지 않게)
+  if (updateReady && !coachTalking) { location.reload(); return; } // 에이전트가 답하는 중이면 다음에 (답이 끊기지 않게)
   show('home', false);
   renderHome();
 }
@@ -696,26 +696,26 @@ function rangeWords() {
   if (m.list !== words || m.from !== from || m.to !== to) rangeMemo = { list: words, from, to, out: words.filter(w => w.day >= from && w.day <= to) };
   return rangeMemo.out;
 }
-// 단어 코치: 켜져 있고 시험일이 앞으로 남아 있으면 코치가 목표일과 하루 새 단어 수를 정함
+// 단어 에이전트: 켜져 있고 시험일이 앞으로 남아 있으면 에이전트가 목표일과 하루 새 단어 수를 정함
 const coachActive = () => !!(settings.coach && settings.exam && settings.exam > dateStr());
 const goalDate = () => (coachActive() ? settings.coachGoal || '' : settings.goal);
-// 시험 전 총정리가 있는 일정인지: 목표일·시험일이 둘 다 있고 목표일이 먼저일 때 (코치가 켜져 있으면 코치의 목표일로 언제나)
+// 시험 전 총정리가 있는 일정인지: 목표일·시험일이 둘 다 있고 목표일이 먼저일 때 (에이전트가 켜져 있으면 에이전트의 목표일로 언제나)
 const sweepOn = () => (coachActive() ? !!settings.coachGoal : !!(settings.goal && settings.exam && settings.goal < settings.exam));
 const intervals = () => PRESETS[settings.srsPreset] || PRESETS.m;
 const maxStage = () => intervals().length; // 기본 4단계(1·3·7·14일)
 // ---------- 총정리 (목표일 ~ 시험 전날): 예문·단어 두 모드 문제를 한 학습에서 같이 ----------
-// 두 모드가 목표일을 따로 갖고 있어서(코치 일정도 모드마다) 둘 중 먼저 오는 목표일부터 총정리. 어느 모드에서 열든 같은 학습
+// 두 모드가 목표일을 따로 갖고 있어서(에이전트 일정도 모드마다) 둘 중 먼저 오는 목표일부터 총정리. 어느 모드에서 열든 같은 학습
 const ME = WORD ? 'w' : 'e', OTHER_M = WORD ? 'e' : 'w';
 function otherGoal() {
   const ex = settings.exam, o = load(OTHER_P + 'settings.v1', {});
   if (!ex) return '';
-  // 코치는 두 모드가 같이 켜고 끔. 그 모드가 지금 시험일로 짠 일정일 때만 (오래 안 연 모드의 예전 일정은 안 믿음)
+  // 에이전트는 두 모드가 같이 켜고 끔. 그 모드가 지금 시험일로 짠 일정일 때만 (오래 안 연 모드의 예전 일정은 안 믿음)
   if (settings.coach && ex > dateStr()) return o.coachGoal && String(o.coachKey || '').split('|')[0] === ex && o.coachGoal <= ex ? o.coachGoal : '';
   return o.goal && o.goal < ex ? o.goal : '';
 }
 const sweepGoal = () => {
   const sk = cleanSweepKind(settings.sweepKind), ex = settings.exam;
-  if (sk.start && ex && sk.startExam === ex && sk.start < ex) return sk.start; // 코치와 정한 첫날
+  if (sk.start && ex && sk.startExam === ex && sk.start < ex) return sk.start; // 에이전트와 정한 첫날
   const a = sweepOn() ? goalDate() : '', b = otherGoal();
   return a && b ? (a < b ? a : b) : a || b;
 };
@@ -748,12 +748,12 @@ const intervalsOf = m => (m === ME ? intervals() : PRESETS[otherSettings().srsPr
 // 주 단어장 (학습 계획의 '주 단어장', 두 모드·기기가 같이 씀 = 내 단어 설정 cfg.main. '' = 책). 지운 단어장이면 책으로
 //  오늘의 학습·복습은 주 단어장 것만. 책이 주 단어장이 아니면 책 새 단어는 쉼(오늘만 숫자를 눌러 더할 수 있음).
 //  내 단어장에 올린 단어는 주 단어장이 아니어도 올린 날 바로 배움(일부러 올린 단어라서).
-//  주 단어장이 아닌 단어장의 복습은 '더 하기'에서 골라서 하고, 간격은 restX배로 늘려 덜 나오게(기본 1.5배, 학습 계획·코치에서 바꿈)
+//  주 단어장이 아닌 단어장의 복습은 '더 하기'에서 골라서 하고, 간격은 restX배로 늘려 덜 나오게(기본 1.5배, 학습 계획·에이전트에서 바꿈)
 // 주 단어장은 날마다 (학생이 기간을 정했으면 그날의 것: '12/18까지 내신, 12/19부터 책'). 지운 단어장이면 책
 const liveBookIds = () => new Set(myBookList().map(b => b.id));
 const mainAt = (day, ids = liveBookIds()) => { const m = mainOn(mainCfg(), day); return m && ids.has(m) ? m : BOOK_CSV; };
 const mainBook = () => mainAt(dateStr());
-// 단어책 새 단어를 쉬는 날: [from, until) 중 주 단어장이 내 단어장인 날 (코치 일정 · 일정표가 이 날엔 새 단어를 안 나눔)
+// 단어책 새 단어를 쉬는 날: [from, until) 중 주 단어장이 내 단어장인 날 (에이전트 일정 · 일정표가 이 날엔 새 단어를 안 나눔)
 function pauseDays(from, until) {
   const c = mainCfg(), out = [];
   if (!from || !until || (!c.main && !c.mains.length)) return out;
@@ -952,7 +952,7 @@ function setRestX(x, { quiet = false } = {}) {
   if (!quiet) toast(`다른 단어장 복습 간격을 ${cleanRestX(x)}배로 바꿨어요`);
   renderHome();
 }
-// 업데이트 전부터 내 단어가 있던 학생에게 한 번 (코치를 켰으면 코치가 묻고, 아니면 알림): 내 단어 복습이 '더 하기'로 옮겨졌다고
+// 업데이트 전부터 내 단어가 있던 학생에게 한 번 (에이전트를 켰으면 에이전트가 묻고, 아니면 알림): 내 단어 복습이 '더 하기'로 옮겨졌다고
 function noticeBooks() {
   if (ui.booksNotice || !myBookList().length) return;
   ui.booksNotice = true; save(UI_KEY, ui);
@@ -983,7 +983,7 @@ const seenKey = k => { const { id, m } = itemOf(k); const s = statsOf(m)[id]; re
 const sweepPick = (credit = sweepCredit()) => pickBothSweep(reviewPool(), rangeWords(), { [ME]: stats, [OTHER_M]: statsOf(OTHER_M) }, { today: dateStr(), goal: sweepGoal(), exam: settings.exam, end: sweepUntil(), rest: restNow(), lap1: cleanSweepKind(settings.sweepKind).lap1, credit });
 const sweepCredit = () => { const c = cleanSweepKind(settings.sweepKind).credit; return c && c.exam === settings.exam ? c : null; };
 // 총정리 설정 (두 모드가 같이 씀, sweepKindAt = 바꾼 시각): 단어 문제(처음엔 직접 입력)·예문 문제(처음엔 4지선다), 먼저 풀 문제(first, 처음엔 예문),
-// 1바퀴 날 수(lap1, 0 = 알아서 앞 70%쯤), 코치와 상의를 마친 총정리(talked = 그때의 총정리 첫날. 코치 탭 느낌표를 끔)
+// 1바퀴 날 수(lap1, 0 = 알아서 앞 70%쯤), 에이전트와 상의를 마친 총정리(talked = 그때의 총정리 첫날. 에이전트 탭 느낌표를 끔)
 const SWEEP_KIND0 = { w: 'type', e: 'choice', first: 'e' };
 const cleanSweepKind = v => ({
   w: v && v.w === 'choice' ? 'choice' : v && v.w === 'type' ? 'type' : SWEEP_KIND0.w,
@@ -991,7 +991,7 @@ const cleanSweepKind = v => ({
   first: v && v.first === 'w' ? 'w' : 'e',
   lap1: v && Number.isFinite(+v.lap1) && +v.lap1 > 0 ? Math.round(+v.lap1) : 0,
   talked: v && /^\d{4}-\d\d-\d\d$/.test(v.talked || '') ? v.talked : '',
-  // 코치와 정한 총정리 첫날 (그때의 시험일 startExam과 같을 때만 씀. 두 모드·기기가 같은 날 시작하게)
+  // 에이전트와 정한 총정리 첫날 (그때의 시험일 startExam과 같을 때만 씀. 두 모드·기기가 같은 날 시작하게)
   start: v && /^\d{4}-\d\d-\d\d$/.test(v.start || '') ? v.start : '',
   startExam: v && /^\d{4}-\d\d-\d\d$/.test(v.startExam || '') ? v.startExam : '',
   // 총정리를 끝내는 날 (그때의 시험일 endExam과 같을 때만 씀). 그다음 날부터 시험 전날까지는 시험 주간 · 감 유지
@@ -1176,7 +1176,7 @@ function renderHome() {
   setSeg('#seg-ko', settings.showKo ? 'show' : 'hide');
   setSeg('#seg-new', String(settings.newPerDay));
   dropOtherMemo(); // 다른 모드 진도·설정은 다른 화면(그 모드)에서 바뀌었을 수 있어서 홈을 그릴 때마다 다시 읽음
-  renderTabs(); // 코치 탭 느낌표 (총정리 상의)
+  renderTabs(); // 에이전트 탭 느낌표 (총정리 상의)
   $('#sweep-kinds').hidden = !sweepGoal() || !settings.exam || dateStr() >= settings.exam;
   setSeg('#seg-sweep-w', sweepKind('w'));
   setSeg('#seg-sweep-e', sweepKind('e'));
@@ -1185,11 +1185,11 @@ function renderHome() {
   $('#row-sweep-strict').hidden = sweepKind('w') !== 'type'; // 단어 문제가 4지선다면 채점할 게 없음
   renderSweepEnd();
   $('#exam-date').value = settings.exam || '';
-  // 시험일 옆 D-n, 목표일(코치가 켜져 있으면 코치 일정의 목표일을 보여 주고 바꾸면 거기에 맞춰 다시 짬)
+  // 시험일 옆 D-n, 목표일(에이전트가 켜져 있으면 에이전트 일정의 목표일을 보여 주고 바꾸면 거기에 맞춰 다시 짬)
   const dn = settings.exam ? daysBetween(dateStr(), settings.exam) : null;
   $('#exam-dn').textContent = dn == null ? '' : dn > 0 ? `D-${dn}` : dn === 0 ? 'D-day' : '지났어요';
   $('#exam-dn').hidden = dn == null;
-  renderPlan(); // 코치 일정을 먼저 맞춘 뒤에 목표일 칸을 채움
+  renderPlan(); // 에이전트 일정을 먼저 맞춘 뒤에 목표일 칸을 채움
   fillGoalInput($('#plan-goal-date'));
   $('#plan-goal-d').textContent = goalNote();
   $('#btn-goal-clear').hidden = !$('#plan-goal-date').value;
@@ -1220,7 +1220,7 @@ function renderHome() {
     ...(settings.reviewMix ? ['복습 섞어서'] : []),
     ...(!WORD && !settings.showKo ? ['해석 가림'] : []),
     ...(!mainIsCsv() ? [`주 단어장 ${bookName(mainBook())}`, mainSpansNow()[0].to ? `${shortDay(mainSpansNow()[0].to)}까지 단어책 쉼` : '단어책 쉼'] : coachActive()
-      ? (dateStr() < goalDate() ? [`코치 · 새 단어 ${todayNewTarget()}`, `${fmtDay(lastLearnDay())}까지`] : ['코치 · 총정리 중'])
+      ? (dateStr() < goalDate() ? [`에이전트 · 새 단어 ${todayNewTarget()}`, `${fmtDay(lastLearnDay())}까지`] : ['에이전트 · 총정리 중'])
       : [settings.newPerDay ? `새 단어 ${settings.newPerDay}` : '새 단어 쉬는 중', ...(!sweepOn() ? [] : dateStr() < goalDate() ? [`${fmtDay(addDays(goalDate(), -1))}까지`] : ['총정리 중'])]),
   ].join(' · ')));
   $('#wrong-count').textContent = wrong || '';
@@ -1456,9 +1456,9 @@ function swipeHintOnce(grid) {
   io.observe(first.parentElement);
 }
 
-// ---------- 단어 코치 ----------
+// ---------- 단어 에이전트 ----------
 // 시험일만 알려 주면 남은 날을 '새 단어를 배우는 날'과 '범위 전체를 훑는 날'로 나눠 목표일과 하루 분량을 정하고(core.js coachPlan),
-// 매일 남은 단어 ÷ 목표일까지 남은 날로 오늘 몫을 다시 계산함. 홈 맨 위에서 고른 코치 캐릭터가 말로 알려 줌. 설정에서 끌 수 있음
+// 매일 남은 단어 ÷ 목표일까지 남은 날로 오늘 몫을 다시 계산함. 홈 맨 위에서 고른 에이전트 캐릭터가 말로 알려 줌. 설정에서 끌 수 있음
 const fmtDay = d => { const [, m, dd] = String(d || '').split('-'); return m ? `${+m}월 ${+dd}일` : ''; };
 const leftNew = () => rangeWords().filter(w => !stats[w.id]).length;
 // 목표일(coachGoal)은 총정리를 시작하는 날이라 새 단어를 보는 마지막 날은 그 전날
@@ -1483,15 +1483,15 @@ function coachDaily() {
   const free = Math.max(0, left - Math.min(left, pinSum(addDays(today, 1), goal, rest)));
   return Math.ceil(free * dayWeight(today, rest) / Math.max(0.01, freeWeightBetween(today, goal, rest)) - 1e-9);
 }
-// 쉬는 요일 (코치가 켜져 있을 때만 씀)
-// 쉬는 요일(코치가 켜져 있을 때만) + 날마다 공부량(코치가 꺼져 있어도: 코치와 정한 걸 하루 새 단어 수·총정리 몫에 씀)
+// 쉬는 요일 (에이전트가 켜져 있을 때만 씀)
+// 쉬는 요일(에이전트가 켜져 있을 때만) + 날마다 공부량(에이전트가 꺼져 있어도: 에이전트와 정한 걸 하루 새 단어 수·총정리 몫에 씀)
 const restNow = () => withLoads(coachActive() ? settings.coachRest : [], loadsNow());
 const restLabel = rest => (rest.length ? rest.map(i => WEEKDAY[i]).join('·') + '요일' : '');
 // 일정 짜기. byUser: 사람이 시킨 것(켜기, 다시 짜기, 시험일 바꾸기)이면 다른 기기에도 이 일정이 가게 설정 바꾼 시각을 올림
-// 배우는 날 + 총정리 날이 끝나는 날: 총정리를 일찍 끝내기로 했으면(sweepKind.end) 그다음 날, 아니면 시험일. 그 뒤는 감 유지라 코치 일정은 여기까지로 나눔
+// 배우는 날 + 총정리 날이 끝나는 날: 총정리를 일찍 끝내기로 했으면(sweepKind.end) 그다음 날, 아니면 시험일. 그 뒤는 감 유지라 에이전트 일정은 여기까지로 나눔
 const planEnd = () => { const sk = cleanSweepKind(settings.sweepKind), ex = settings.exam; return sk.end && ex && sk.endExam === ex && sk.end < addDays(ex, -1) ? addDays(sk.end, 1) : ex; };
 const coachPlanFor = (review, rest = restNow(), fix = 0, tail = '') => coachPlan({ today: dateStr(), exam: planEnd(), total: rangeWords().length, remaining: leftNew() + newToday(), review, rest, fix, tail, pause: pauseDays(dateStr(), planEnd()) });
-// 지금 설정대로의 일정 (복습 날 수를 정했거나, 하루 개수를 고정했거나, 코치에게 맡겼거나)
+// 지금 설정대로의 일정 (복습 날 수를 정했거나, 하루 개수를 고정했거나, 에이전트에게 맡겼거나)
 const coachPlanNow = () => coachPlanFor(settings.coachReview || 0, restNow(), settings.coachFix || 0, settings.coachTail || '');
 function planCoach(byUser) {
   const p = coachPlanNow();
@@ -1523,7 +1523,7 @@ function ensureCoachPlan() {
   // 새 단어를 일찍 다 끝냈으면(오늘 끝낸 날은 빼고) 오늘부터 전체 훑기
   if (today < g && !left && !newToday()) { settings.coachGoal = today; saveSettings(); }
 }
-// 코치 켜고 끄기. 예문·단어 모드가 같이 씀(시험일처럼): 다른 모드 설정에도 적어 두면 그 모드를 열 때 제 진도로 일정을 짬
+// 에이전트 켜고 끄기. 예문·단어 모드가 같이 씀(시험일처럼): 다른 모드 설정에도 적어 두면 그 모드를 열 때 제 진도로 일정을 짬
 function setCoach(on) {
   settings.coach = !!on;
   settings.prefsAt = Date.now();
@@ -1538,7 +1538,7 @@ function setCoach(on) {
   renderHome();
 }
 
-// 코치 캐릭터 (js/coach-art.js의 48×48 도트 그림, 코드로 찍음): 고양이·햄스터·부엉이·슬라임 가운데 고름. 기기에 저장(ui.coachChar, 고른 때 ui.coachCharAt), 두 모드가 같이 씀.
+// 에이전트 캐릭터 (js/coach-art.js의 48×48 도트 그림, 코드로 찍음): 고양이·햄스터·부엉이·슬라임 가운데 고름. 기기에 저장(ui.coachChar, 고른 때 ui.coachCharAt), 두 모드가 같이 씀.
 // 동기화를 켰으면 더 최근에 고른 쪽으로 다른 기기와 맞춰짐(Gist의 voca-marks.json)
 // 기분: normal 기본 · happy 기쁨(정답) · worry 걱정(오답) · sleep 졸림 · cheer 응원
 const COACH_MOOD = { normal: 'idle', happy: 'correct', worry: 'wrong', sleep: 'sleepy', cheer: 'cheer' };
@@ -1561,12 +1561,12 @@ function coachSvg(mood = 'normal', char = coachChar()) {
   return out;
 }
 
-// 코치 고르기 창: 처음 켤 때 뜨고, 설정에서 언제든 바꿀 수 있음. 고르면 캐릭터 이름, 취소면 null
-// 코치 고르기 창. 처음 켤 때와 코치 탭에서 바꿀 때 같이 씀
+// 에이전트 고르기 창: 처음 켤 때 뜨고, 설정에서 언제든 바꿀 수 있음. 고르면 캐릭터 이름, 취소면 null
+// 에이전트 고르기 창. 처음 켤 때와 에이전트 탭에서 바꿀 때 같이 씀
 function pickCoach({ change = false } = {}) {
   const d = $('#coach-pick'), box = $('#cp-choices');
-  $('#cp-title').textContent = change ? '코치 바꾸기' : '함께할 코치를 골라 주세요';
-  $('#cp-desc').textContent = change ? '진도와 이야기는 그대로예요. 말투와 그림만 바뀌어요.' : '코치 탭 위 코치를 누르면 언제든 바꿀 수 있어요.';
+  $('#cp-title').textContent = change ? '에이전트 바꾸기' : '함께할 에이전트를 골라 주세요';
+  $('#cp-desc').textContent = change ? '진도와 이야기는 그대로예요. 말투와 그림만 바뀌어요.' : '에이전트 탭 위 에이전트를 누르면 언제든 바꿀 수 있어요.';
   let cur = coachChar();
   const draw = () => {
     box.innerHTML = '';
@@ -1596,7 +1596,7 @@ function pickCoach({ change = false } = {}) {
 }
 async function changeCoach() {
   const c = await pickCoach({ change: true });
-  if (c && c !== coachChar()) { setCoachChar(c); toast(`${COACH_NAMES[c]} 코치로 바꿨어요`); }
+  if (c && c !== coachChar()) { setCoachChar(c); toast(`${COACH_NAMES[c]} 에이전트로 바꿨어요`); }
 }
 function setCoachChar(c) {
   ui.coachChar = c;
@@ -1606,7 +1606,7 @@ function setCoachChar(c) {
   if (current === 'settings') renderSrs();
   renderCoach();
 }
-// 스위치·'켜기' 버튼: 처음 켤 땐 코치부터 고름 (취소하면 안 켬)
+// 스위치·'켜기' 버튼: 처음 켤 땐 에이전트부터 고름 (취소하면 안 켬)
 async function toggleCoach(on) {
   if (on && !COACH_NAMES[ui.coachChar]) {
     const c = await pickCoach();
@@ -1617,14 +1617,14 @@ async function toggleCoach(on) {
   }
   setCoach(on);
 }
-// 정답 시트 한쪽에서 코치가 맞았는지 틀렸는지 같이 반응 (코치가 켜져 있을 때만)
+// 정답 시트 한쪽에서 에이전트가 맞았는지 틀렸는지 같이 반응 (에이전트가 켜져 있을 때만)
 function setFbCoach(state) {
   const box = $('#fb-coach');
   box.hidden = !settings.coach;
   if (settings.coach) box.innerHTML = coachSvg(state === 'ok' ? 'happy' : state === 'bad' ? 'worry' : 'normal');
 }
 
-// 코치가 지금 할 말: { mood, text, acts: [[버튼 글자, 할 일]] }
+// 에이전트가 지금 할 말: { mood, text, acts: [[버튼 글자, 할 일]] }
 function coachSay() {
   const today = dateStr();
   const openPlan = () => { planFrom = null; show('plan'); setTimeout(() => { const i = $('#exam-date'); i.scrollIntoView({ block: 'center' }); i.focus(); }, 60); };
@@ -1636,7 +1636,7 @@ function coachSay() {
   const fresh = f.plan.fresh.length, mine = f.plan.mine.length, rv = f.rv.left.length, allDone = !f.learnLeft && f.rv.done;
   const moved = coachMoved ? '목표일이 지나서 일정을 다시 짰어요. ' : '';
   const replan = ['일정 다시 짜기', () => { planCoach(true); coachMoved = false; renderHome(); toast('남은 날에 맞춰 일정을 다시 짰어요'); }];
-  const talk = [aiCoachOnline() ? '코치와 이야기하기' : '일정 상의하기', talkCoach];
+  const talk = [aiCoachOnline() ? '에이전트와 이야기하기' : '일정 상의하기', talkCoach];
   const rest = restNow(), restTxt = rest.length ? ` ${restLabel(rest)}은 쉬어요.` : '';
   // 쉬는 날: 새 단어·총정리 몫 없이 복습일 된 단어만 (오늘 개수를 직접 정했으면 아래 그대로)
   if (isRestDay(today, rest) && !newTargetMine()) {
@@ -1661,7 +1661,7 @@ function coachSay() {
     return { mood: allDone ? 'happy' : 'normal', text: `${moved}${head}${sp[0].to ? `${fmtDay(sp[0].to)}까지` : '지금은'} 주 단어장이 '${name}'이라 단어책은 쉬어요.` + (back && p ? ` ${fmtDay(back.from)}부터 하루 ${p.perDay}개쯤 해서 ${by}에 새 단어를 다 보고, ${tail}.` : ''), acts: [talk] };
   }
   if (allDone) return { mood: 'happy', text: `${moved}오늘 몫 끝! ` + (last === today ? `새 단어를 다 봤어요. 내일부터 시험 전날까지는 총정리예요.` : `이대로면 ${by}에 새 단어를 다 보고, ${tail}.`), acts: last === today ? chat : [talk] };
-  // 밀렸는지는 코치 계산(남은 새 단어 ÷ 남은 날)으로 봄. 오늘 개수를 직접 늘린 건 밀린 게 아님
+  // 밀렸는지는 에이전트 계산(남은 새 단어 ÷ 남은 날)으로 봄. 오늘 개수를 직접 늘린 건 밀린 게 아님
   const target = todayNewTarget(), need = coachDaily(), base = settings.coachBase || 0;
   const fixed = settings.coachFix ? coachPlanNow() : null;
   if (fixed && fixed.fix && !fixed.fits && fresh && !newTargetMine()) {
@@ -1670,7 +1670,7 @@ function coachSay() {
   if (newTargetMine() && fresh && target !== need) {
     return {
       mood: target > need ? 'cheer' : 'normal',
-      text: `${moved}오늘은 직접 정한 대로 새 단어 ${target}개예요 (코치 계획은 하루 ${need}개). ` + (target > need ? '많이 해 두는 만큼 내일부터 하루 몫이 줄어요.' : '덜 한 만큼 내일부터 하루 몫이 조금 늘어요.'),
+      text: `${moved}오늘은 직접 정한 대로 새 단어 ${target}개예요 (에이전트 계획은 하루 ${need}개). ` + (target > need ? '많이 해 두는 만큼 내일부터 하루 몫이 줄어요.' : '덜 한 만큼 내일부터 하루 몫이 조금 늘어요.'),
       acts: [talk],
     };
   }
@@ -1683,8 +1683,8 @@ function coachSay() {
   return { mood: 'normal', text: `${moved}시험까지 ${D}일. ${by}까지 새 단어를 끝내고 ${tail}.${restTxt} 오늘은 ${todo || '할 게 없어요'}${todo ? '예요' : ''}.`, acts: last === today ? chat : [talk] };
 }
 
-// 일정 상의하기: 코치가 시험 전 총정리 날 수를 몇 가지 골라 주고(여유 있게 · 추천 · 길게 · 아주 길게), 고르면 그 날 수를 계속 따름
-// (목표일 = 시험일 − 복습 날 수, 하루 새 단어 수는 거기에 맞춰 매일 다시 계산). 추천을 고르면 다시 코치가 정함
+// 일정 상의하기: 에이전트가 시험 전 총정리 날 수를 몇 가지 골라 주고(여유 있게 · 추천 · 길게 · 아주 길게), 고르면 그 날 수를 계속 따름
+// (목표일 = 시험일 − 복습 날 수, 하루 새 단어 수는 거기에 맞춰 매일 다시 계산). 추천을 고르면 다시 에이전트가 정함
 function coachOptions() {
   const auto = coachPlanFor(0);
   if (!auto || auto.days < 2) return [];
@@ -1697,14 +1697,14 @@ function coachOptions() {
     if (r !== a && p.perDay > 80) return; // 너무 벅찬 건 권하지 않음
     opts.push({ r, name, p, rec: r === a });
   };
-  add(a, '코치 추천');
+  add(a, '에이전트 추천');
   add(Math.ceil(a / 2), '새 단어 여유 있게');
   add(Math.max(a + 2, a * 2), '복습 길게');
   add(Math.max(a + 4, a * 3), '복습 아주 길게');
   if (settings.coachReview) add(settings.coachReview, '지금 일정');
   return opts.sort((x, y) => x.r - y.r);
 }
-// 고른 선택지에 대한 코치의 말
+// 고른 선택지에 대한 에이전트의 말
 function optionSay({ r, p, rec }, a) {
   const end = addDays(p.goal, -1), by = end === dateStr() ? '오늘' : fmtDay(end);
   const plan = `${by}까지 새 단어를 하루 ${p.perDay}개씩 보고, 마지막 ${r === 1 ? '하루' : `${r}일`}는 하루 ${p.finalPerDay}단어쯤 단어·예문 두 문제씩 총정리해요.`.replace('일는', '일은');
@@ -1713,7 +1713,7 @@ function optionSay({ r, p, rec }, a) {
   if (r > a) return ['cheer', `${plan} 시험 전에 천천히 여러 날 훑을 수 있어요.`];
   return ['normal', `${plan} 새 단어는 여유 있지만 복습 날이 바빠요.`];
 }
-// AI를 못 부른 까닭을 코치 말로
+// AI를 못 부른 까닭을 에이전트 말로
 function coachErrorText() {
   const e = aiCoachError();
   return e === '429' ? 'AI가 지금 바쁘거나 무료 한도를 다 썼어요. 1분쯤 뒤에 다시 보내 주세요.'
@@ -1721,13 +1721,13 @@ function coachErrorText() {
     : e === 'timeout' ? 'AI 답이 너무 늦어요. 다시 보내 볼까요?'
       : e === 'offline' || e === 'network' ? '인터넷이 안 돼서 AI와 이야기할 수 없어요. 연결을 확인하고 다시 보내 주세요.'
         : e === '401' || e === '403' ? 'AI 키가 맞지 않아요. 설정 > AI에서 다시 연결해 주세요.'
-          : e === '404' ? `${aiCoachName()} 모델을 찾을 수 없어요. 설정 > AI에서 코치 AI를 끊고 다시 연결해 주세요.`
+          : e === '404' ? `${aiCoachName()} 모델을 찾을 수 없어요. 설정 > AI에서 에이전트 AI를 끊고 다시 연결해 주세요.`
             : e === 'cut' ? 'AI 답이 중간에 끊겼어요. 다시 보내 볼까요?'
               : /^5\d\d$/.test(e) ? `AI 쪽에 사람이 몰려서 지금 답을 못 받았어요(${e}). 조금 뒤에 다시 보내 주세요.`
                 : /^\d+$/.test(e) ? `AI가 오류(${e})를 냈어요. 조금 뒤에 다시 보내 주세요.`
                   : 'AI 답을 제대로 못 받았어요. 다시 보내 볼까요?';
 }
-// 코치와 이야기하기 / 일정 상의하기: AI가 되면 대화 화면, 아니면 선택지 창
+// 에이전트와 이야기하기 / 일정 상의하기: AI가 되면 대화 화면, 아니면 선택지 창
 function talkCoach() { return aiCoachOnline() ? openCoach() : pickSchedule(); }
 const canPlanNow = () => coachActive() && !!leftNew() && dateStr() < settings.coachGoal;
 
@@ -1773,7 +1773,7 @@ function pickSchedule() {
       close();
       modalDone(() => {
         if (ok && cur) {
-          Object.assign(settings, { coachReview: cur.rec ? 0 : cur.r, coachFix: 0, coachTail: '' }); // 추천이면 코치에게 맡김 (범위·진도가 바뀌면 추천도 따라 바뀌게)
+          Object.assign(settings, { coachReview: cur.rec ? 0 : cur.r, coachFix: 0, coachTail: '' }); // 추천이면 에이전트에게 맡김 (범위·진도가 바뀌면 추천도 따라 바뀌게)
           planCoach(true);
           coachMoved = false;
           toast(`시험 전 ${cur.r}일은 총정리`, 3000);
@@ -1791,13 +1791,13 @@ function pickSchedule() {
   });
 }
 
-// ---------- 코치와 이야기하기 (AI) ----------
-// 메신저처럼 주고받는 화면. 이야기와 코치가 기억해 둔 것은 날이 바뀌어도 이어지고, 동기화를 켜면 기기끼리도 맞춤(voca-coach.json).
+// ---------- 에이전트와 이야기하기 (AI) ----------
+// 메신저처럼 주고받는 화면. 이야기와 에이전트가 기억해 둔 것은 날이 바뀌어도 이어지고, 동기화를 켜면 기기끼리도 맞춤(voca-coach.json).
 // 일정 얘기면 AI는 학생이 원하는 값만 뽑고(js/ai.js aiCoachChat), 계산과 숫자는 앱이 카드로 보여 줌(coachProposal).
 // 실제로 바뀌는 건 카드의 '이렇게 할게요'를 눌렀을 때
-// 코치는 예문·단어 모드가 하나: 이야기와 기억도 같이 씀. 예전 단어 모드 기록(voca.word.coach.chat.v1)은 처음 열 때 합침
+// 에이전트는 예문·단어 모드가 하나: 이야기와 기억도 같이 씀. 예전 단어 모드 기록(voca.word.coach.chat.v1)은 처음 열 때 합침
 const CHAT_KEY = 'voca.coach.chat.v1'; // { items: [{ who: 'me'|'coach'|'app'|'note', text, t, mood?, err? }], notes: [{ text, t }] }
-const OFFER_KEY = P + 'coach.offer.v1'; // 학습이 끝나고 코치가 먼저 낼 제안 { t, ids: 틀린 단어, label } (모드마다, 이 기기만)
+const OFFER_KEY = P + 'coach.offer.v1'; // 학습이 끝나고 에이전트가 먼저 낼 제안 { t, ids: 틀린 단어, label } (모드마다, 이 기기만)
 const OLD_WORD_CHAT = 'voca.word.coach.chat.v1';
 const CHAT_KEEP = 200, NOTE_KEEP = 30;
 const MODE_NAME = WORD ? '단어 모드' : '예문 모드';
@@ -1827,13 +1827,13 @@ const whenSeen = () => new Promise(done => {
   const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); done(); } };
   document.addEventListener('visibilitychange', f);
 });
-// 코치가 답하는 중엔 탭을 옮겨도 앱을 나가도 이어서 받음 (docs/기능기록서.md '코치와 이야기 이어 가기')
+// 에이전트가 답하는 중엔 탭을 옮겨도 앱을 나가도 이어서 받음 (docs/기능기록서.md '에이전트와 이야기 이어 가기')
 let coachTalking = false; // 답을 받는 중 (그동안은 새 버전이 와도 새로고침을 미룸)
-let coachBack = null; // 답하는 중에 코치 탭으로 돌아오면 그 이야기 화면을 그대로 다시 엶 (새로 만들면 받던 답이 안 보였음)
+let coachBack = null; // 답하는 중에 에이전트 탭으로 돌아오면 그 이야기 화면을 그대로 다시 엶 (새로 만들면 받던 답이 안 보였음)
 const PENDING_KEY = 'voca.coach.pending.v1'; // 이 기기에서 보내고 아직 답을 못 받은 말 { t, text } (앱이 꺼져도 다시 열면 이어 받음)
 const PENDING_MS = 30 * 60e3;
 
-// ---------- 코치가 아는 학습 기록 (두 모드가 같이 씀, 동기화를 켜면 기기끼리도) ----------
+// ---------- 에이전트가 아는 학습 기록 (두 모드가 같이 씀, 동기화를 켜면 기기끼리도) ----------
 // 문제를 풀 때마다·학습을 시작하고 끝낼 때·정답 화면에서 AI에게 물을 때 한 줄씩 (core.js cleanLog: 최근 14일, 800줄까지)
 const LOG_KEY = 'voca.coach.log.v1';
 function logAct(e) {
@@ -1843,14 +1843,14 @@ function logAct(e) {
 }
 const sessId = s => s.sid || (s.sid = Date.now());
 const logStart = s => logAct({ ev: 'start', sid: sessId(s), label: s.label, total: s.total });
-// 코치에게 넘기는 최근 학습 기록 (since: 학생이 코치에게 마지막으로 말한 시각)
+// 에이전트에게 넘기는 최근 학습 기록 (since: 학생이 에이전트에게 마지막으로 말한 시각)
 function recentText(since = 0) {
   const live = session && current === 'quiz' ? { m: WORD ? 'w' : 'e', sid: session.sid, pos: session.pos, total: session.total } : null;
   return activityDigest(cleanLog(load(LOG_KEY, [])), { word: id => byId.get(id) || null, mode: m => (m === 'w' ? '단어 모드' : '예문 모드'), since, live });
 }
 
-// 약한 단어: 틀린 적이 있는 단어를 많이 틀린 순으로 (지금 0단계면 앞으로). 코치가 짚어 주려고
-// 코치는 두 모드가 하나라 예문·단어 기록을 합쳐서 봄 (틀린·맞힌 횟수는 더하고, 마지막에 틀렸는지는 더 최근에 푼 쪽)
+// 약한 단어: 틀린 적이 있는 단어를 많이 틀린 순으로 (지금 0단계면 앞으로). 에이전트가 짚어 주려고
+// 에이전트는 두 모드가 하나라 예문·단어 기록을 합쳐서 봄 (틀린·맞힌 횟수는 더하고, 마지막에 틀렸는지는 더 최근에 푼 쪽)
 function weakWords(n = 12) {
   const os = load(OTHER_P + 'stats.v1', {});
   const live = x => (x && !x.del ? x : null);
@@ -1874,7 +1874,7 @@ function weakText() {
   if (late.length) lines.push(`${MODE_NAME}에서 복습일이 지났는데 아직 안 본 단어: ${late.map(w => `${w.word}(${daysBetween(stats[w.id].due, today)}일 지남)`).join(', ')}`);
   return lines.join('\n');
 }
-// 그날 처음 열면 코치가 먼저 건네는 말 (앱이 씀. AI를 부르지 않음)
+// 그날 처음 열면 에이전트가 먼저 건네는 말 (앱이 씀. AI를 부르지 않음)
 function coachGreeting() {
   const hello = {
     cat: '왔어요? 딱히 기다린 건 아니에요.',
@@ -1891,7 +1891,7 @@ function coachGreeting() {
  * 반환 { title, lines: [글자], choices?: [{ label, sub, pick }], ok?: 적용할 값, alt?: [버튼 글자, 다시 계산할 값] }
  */
 function coachProposal(ch) {
-  if (!coachActive()) return { title: '지금은 계산할 일정이 없어요', lines: [settings.exam ? '단어 코치가 꺼져 있어요. 설정에서 켜면 같이 짤 수 있어요.' : '시험일을 먼저 정해 주세요. 학습 계획 화면에서 정할 수 있어요.'] };
+  if (!coachActive()) return { title: '지금은 계산할 일정이 없어요', lines: [settings.exam ? '단어 에이전트가 꺼져 있어요. 설정에서 켜면 같이 짤 수 있어요.' : '시험일을 먼저 정해 주세요. 학습 계획 화면에서 정할 수 있어요.'] };
   const today = dateStr(), cur = coachPlanNow();
   const rest = ch.rest ? cleanRest(ch.rest) : restNow();
   const restTxt = rest.length ? `${restLabel(rest)} 쉼` : '쉬는 날 없이 매일';
@@ -1910,7 +1910,7 @@ function coachProposal(ch) {
   const curLine = cur ? `지금 일정: 하루 ${cur.perDay}개, 총정리 ${cur.reviewDays}일${restNow().length ? `, ${restLabel(restNow())} 쉼` : ''}` : '';
   const todayN = ch.today != null ? Math.max(ch.today, newToday()) : null;
   const todayLine = todayN != null ? `오늘 새 단어: ${todayN}개 (오늘만)` : '';
-  // 코치의 한마디 (앱이 씀)
+  // 에이전트의 한마디 (앱이 씀)
   const verdict = p => (!p.reviewDays ? '복습할 날이 하나도 안 남아서 권하고 싶진 않아요.'
     : p.load === 'heavy' ? '솔직히 이건 너무 많아요. 범위를 줄이는 쪽을 권해요.'
       : p.load === 'busy' ? '조금 빡빡하지만 할 수 있어요.'
@@ -2005,9 +2005,9 @@ function planNowText() {
   return `바뀐 일정: ${p.perDay ? `새 단어는 ${fmtDay(addDays(p.goal, -1))}까지 하루 ${p.perDay}개` + (p.fix && p.fits && p.studyN > 1 && p.lastDay !== p.fix ? `(마지막 날만 ${p.lastDay}개)` : '') + ', ' : ''}총정리는 ${p.reviewDays}일${rest.length ? `, ${restLabel(rest)} 쉼` : ''}`;
 }
 
-// 코치가 부를 이름 (코치 탭에서 처음 만날 때 물어봄. 회원가입 이름과 따로: 사용자가 정함)
+// 에이전트가 부를 이름 (에이전트 탭에서 처음 만날 때 물어봄. 회원가입 이름과 따로: 사용자가 정함)
 const coachName = () => { const w = load(CHAT_KEY, null); return (w && w.who && w.who.name) || ''; };
-// ---------- 코치 에이전트: 일정 안 비교 카드 (docs/기능기록서.md '코치 에이전트') ----------
+// ---------- 에이전트: 일정 안 비교 카드 (docs/기능기록서.md '에이전트') ----------
 // AI가 학생 사정에 맞춰 안을 1~3개 내면(ai.js cleanOption) 앱이 안마다 날짜별 양을 계산해(core.js dayForecast) 카드로 보여 줌.
 // 학생은 안을 탭으로 바꿔 보고, 날짜 칸을 눌러 쉬기·가볍게·보통·몰아서로 고치고, '이렇게 할게요'를 눌러야 바뀜. 바꾼 건 되돌릴 수 있음
 const LOAD_OF = { rest: LOADS.rest, light: LOADS.light, normal: LOADS.normal, heavy: LOADS.heavy };
@@ -2043,7 +2043,7 @@ function optionIntoSettings(o, extra = {}) {
   for (const d of o.days || []) loads[d.date] = dayLoad(d);
   for (const [d, w] of Object.entries(extra)) loads[d] = w;
   settings.loads = cleanLoads(loads);
-  // 총정리 1바퀴 · 2바퀴 나누기 (2026-12-03 사용자 신고: 코치가 말로는 못 정했음). 시험일·총정리 첫날·끝·공부량을 다 넣은 다음에 셈
+  // 총정리 1바퀴 · 2바퀴 나누기 (2026-12-03 사용자 신고: 에이전트가 말로는 못 정했음). 시험일·총정리 첫날·끝·공부량을 다 넣은 다음에 셈
   if ((o.lap1 || o.lap2) && ex) {
     if (coach) { const p = coachPlanNow(); if (p) settings.coachGoal = p.goal; }
     const g = sweepGoal();
@@ -2134,7 +2134,7 @@ function calendarText() {
   return lines.join('\n');
 }
 const anyChange = o => !!((o.days || []).length || o.exam || o.goal || o.sweepEnd || o.lap1 || o.lap2 || o.rest || o.perDay || o.review || o.today != null || o.mainPlan || o.restX);
-// 코치 안의 주 단어장 이름 → 단어장 id와 기간(mainPlan: { id, from, until }). 정확히 같은 이름 → 이름이 들어 있는 것. 못 찾았거나 지금과 달라지는 게 없으면 뺌.
+// 에이전트 안의 주 단어장 이름 → 단어장 id와 기간(mainPlan: { id, from, until }). 정확히 같은 이름 → 이름이 들어 있는 것. 못 찾았거나 지금과 달라지는 게 없으면 뺌.
 // 다른 단어장 복습 간격(restX)도 지금과 같거나 내 단어장이 없으면 뺌. 바꾸는 게 하나도 없게 된 안은 버림
 function resolveBookOpts(opts) {
   const has = myBookList().length > 0;
@@ -2257,7 +2257,7 @@ function kindOn(day, fc) {
   if (x && (x.kind === 'learn' || x.kind === 'sweep' || x.kind === 'lap2' || x.kind === 'keep')) return x.kind;
   return fc.goal && day >= fc.goal ? 'sweep' : 'learn';
 }
-// 하루 공부량 고르기: 쉬기·가볍게·보통·몰아서, 또는 개수를 딱 정하기 (코치 카드의 '조금 바꿀래요'와 '내 일정표'가 같이 씀)
+// 하루 공부량 고르기: 쉬기·가볍게·보통·몰아서, 또는 개수를 딱 정하기 (에이전트 카드의 '조금 바꿀래요'와 '내 일정표'가 같이 씀)
 // cur: 지금 값(무게 또는 { n }), shown: 지금 그날 개수(화면 단위), onPick(값, 또는 clear면 null = 정한 것 지우기)
 function dayEditor(day, kind, cur, shown, onPick, { clear = false } = {}) {
   const box = el('div', 'day-edit');
@@ -2316,7 +2316,7 @@ function optionsCard(item, live, onApply) {
     box.innerHTML = '';
     const o = opts[pick];
     const head = el('div', 'opt-head');
-    head.append(el('b', 'cp-title', opts.length > 1 ? '코치가 짠 안' : o.label || '코치 안'), el('span', 'opt-note', '숫자는 앱이 계산'));
+    head.append(el('b', 'cp-title', opts.length > 1 ? '에이전트가 짠 안' : o.label || '에이전트 안'), el('span', 'opt-note', '숫자는 앱이 계산'));
     box.appendChild(head);
     if (opts.length > 1) {
       const tabs = el('div', 'opt-tabs');
@@ -2391,9 +2391,9 @@ function quizWords(q) {
   const sc = w => { const s = normalizeStat(stats[w.id]); return s ? (s.st || 0) * 10 - (s.w || 0) * 3 + (s.c || 0) : 999; };
   return rangeWords().filter(w => { const s = normalizeStat(stats[w.id]); return s && !s.g && (s.st || 0) < WEAK_STAGE; }).sort((a, b) => sc(a) - sc(b)).slice(0, q.n);
 }
-// ---------- 코치가 바꿀 수 있는 설정 (설정·학습 계획 화면에 가지 않고 말로) ----------
+// ---------- 에이전트가 바꿀 수 있는 설정 (설정·학습 계획 화면에 가지 않고 말로) ----------
 // 화면의 그 버튼·스위치를 대신 눌러서 바꿈 → 화면에서 바꿀 때와 똑같이 저장·동기화·다시 그리기. 고를 값의 이름도 화면 글자 그대로.
-// 새 설정이 생기면 여기에 한 줄 더하면 코치도 바로 다룸 (docs/기능기록서.md '코치가 바꾸는 설정·바로 가기')
+// 새 설정이 생기면 여기에 한 줄 더하면 에이전트도 바로 다룸 (docs/기능기록서.md '에이전트가 바꾸는 설정·바로 가기')
 const segVals = sel => [...document.querySelectorAll(`${sel} button[data-v]`)].map(b => [b.dataset.v, b.textContent.trim() || b.getAttribute('aria-label') || b.dataset.v]);
 const pressSeg = (sel, v) => { const b = [...document.querySelectorAll(`${sel} button[data-v]`)].find(x => x.dataset.v === v); if (b) b.click(); };
 const flipSwitch = (sel, on) => { const e = $(sel); if (!e) return; e.checked = on; e.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -2411,7 +2411,7 @@ const CTRL = [
   segCtl('kind', '#seg-kind', '문제 방식', () => settings.kind),
   swCtl('reviewMix', '#opt-review-mix', '복습은 외운 단어만 4지선다', () => settings.reviewMix, { note: '직접 입력일 때' }),
   segCtl('showKo', '#seg-ko', '예문 해석', () => (settings.showKo ? 'show' : 'hide')),
-  // 단어 코치(settings.coach)는 안 넣음: 끄면 코치 탭이 사라져서 코치 화면에서 쫓겨남
+  // 단어 에이전트(settings.coach)는 안 넣음: 끄면 에이전트 탭이 사라져서 에이전트 화면에서 쫓겨남
   segCtl('newPerDay', '#seg-new', '하루 새 단어', () => String(settings.newPerDay), { when: () => ctrlShown('#seg-new') && !coachActive() }),
   segCtl('myPer', '#seg-my-per', '하루 새 내 단어', () => String(cfg().per), { when: () => ctrlShown('#seg-my-per') && myWords.length > 0 }),
   { k: 'extraN', name: '추가 학습·복습 개수', kind: 'num', min: 5, max: 100, step: 5, get: () => String(settings.extraN), set: v => { settings.extraN = +v; saveSettings(); renderPlan(); } },
@@ -2451,7 +2451,7 @@ const CTRL = [
   ...LOOK.HIDE.map(homePart),
 ];
 const CTRL_BY = Object.fromEntries(CTRL.map(c => [c.k, c]));
-// 지금 이 기기에서 코치가 바꿀 수 있는 설정과 지금 값 (ai.js pickSets · controlsText)
+// 지금 이 기기에서 에이전트가 바꿀 수 있는 설정과 지금 값 (ai.js pickSets · controlsText)
 function ctrlTable() {
   const val = x => (typeof x === 'function' ? x() : x);
   return CTRL.filter(c => !c.when || c.when()).map(c => ({ k: c.k, name: c.name, kind: c.kind, note: c.note || '', now: String(c.get()),
@@ -2494,10 +2494,10 @@ function undoSets(done) {
   for (const s of [...done].reverse()) { const c = CTRL_BY[s.k]; if (c && String(c.get()) !== s.from) c.set(s.from); }
 }
 
-// ---------- 코치의 단어장 일: 형광펜 칠하기·지우기, 내 단어장에 넣기 ----------
+// ---------- 에이전트의 단어장 일: 형광펜 칠하기·지우기, 내 단어장에 넣기 ----------
 // 단어 이름 → 단어책 단어들(같은 단어가 여러 DAY면 다), 없으면 내 단어
 const wordsNamed = w => { const k = myKey(w); const b = words.filter(x => myKey(x.word) === k); return b.length ? b : myWords.filter(x => myKey(x.word) === k); };
-// 코치가 낸 형광펜(mark)을 단어장에서 찾음 → { marks: [{ w, on, ids, day }], miss: [못 찾은 단어] }. 이미 그 상태면 뺌
+// 에이전트가 낸 형광펜(mark)을 단어장에서 찾음 → { marks: [{ w, on, ids, day }], miss: [못 찾은 단어] }. 이미 그 상태면 뺌
 function pickMarks(mark) {
   const marks = [], miss = [];
   for (const [list, on] of [[(mark && mark.on) || [], true], [(mark && mark.off) || [], false]]) {
@@ -2526,9 +2526,9 @@ function undoMarks(done) {
   for (const x of done) marks[x.id] = { on: x.from ? 1 : 0, t: now };
   if (done.length) { save(KEY.marks, marks); sync.soon(); }
 }
-// 코치가 낸 내 단어(add) → { adds: [{ row }] 새로 넣을 것, info: ['ubiquitous: 단어책 DAY 27에 있어요', …] }
+// 에이전트가 낸 내 단어(add) → { adds: [{ row }] 새로 넣을 것, info: ['ubiquitous: 단어책 DAY 27에 있어요', …] }
 // 단어책 단어·이미 있는 내 단어는 넣지 않음 (넣으면 그 카드가 처음부터 다시가 됨. 단어책 단어는 형광펜으로)
-const coachRow = x => ({ line: 0, word: x.w, meaning: x.m, date: dateStr(), form: '', pos: '', ex: x.ex || '', exko: x.exko || '', ex2: '', ex2ko: '', src: '코치' });
+const coachRow = x => ({ line: 0, word: x.w, meaning: x.m, date: dateStr(), form: '', pos: '', ex: x.ex || '', exko: x.exko || '', ex2: '', ex2ko: '', src: '에이전트' });
 function pickAdds(add) {
   const rows = (add || []).map(coachRow);
   const adds = [], info = [];
@@ -2571,7 +2571,7 @@ function bookLines({ k = [], a = null } = {}) {
   return [on.length ? `형광펜 칠함: ${on.join(', ')}` : '', off.length ? `형광펜 지움: ${off.join(', ')}` : '', a && a.words.length ? `'${bookName(a.book)}'에 넣음: ${a.words.join(', ')}` : ''].filter(Boolean);
 }
 
-// ---------- 코치의 바로 가기 (지금 할 것 · 열 화면) ----------
+// ---------- 에이전트의 바로 가기 (지금 할 것 · 열 화면) ----------
 const BOOK_FILTER = { all: '전체', wrong: '오답', new: '미학습', done: '암기 완료', unknown: '형광펜' };
 const goNum = g => { const n = parseInt(g.arg, 10); return Number.isFinite(n) && n > 0 ? n : 0; };
 // [이름, 버튼 글자] · 못 하는 것이면 null
@@ -2599,7 +2599,7 @@ function goInfo(g) {
   return null;
 }
 // 많이 틀린 단어 정리: 단어책·내 단어 전부(학습 범위 밖 포함)에서 두 모드 기록을 합쳐 많이 틀린 순 (core.js rankWrong)
-// 최근에 쓴 오답은 코치가 아는 학습 기록(최근 14일)에서 단어마다 세 개까지
+// 최근에 쓴 오답은 에이전트가 아는 학습 기록(최근 14일)에서 단어마다 세 개까지
 function wrongRows(n = 0) {
   const os = load(OTHER_P + 'stats.v1', {}), live = x => (x && !x.del ? x : null);
   const given = new Map();
@@ -2671,7 +2671,7 @@ function goCard(g) {
 function quizCard(q) {
   const box = el('div', 'chat-plan quiz-card');
   const list = q.what === 'due' ? null : quizWords(q);
-  const title = q.what === 'due' ? '오늘의 복습' : q.what === 'wrong' ? '다시 볼 단어' : q.what === 'words' ? '코치가 고른 단어' : '약한 단어';
+  const title = q.what === 'due' ? '오늘의 복습' : q.what === 'wrong' ? '다시 볼 단어' : q.what === 'words' ? '에이전트가 고른 단어' : '약한 단어';
   const text = el('div', 'qc-text');
   text.append(el('b', null, list ? `${title} ${list.length}개` : title), el('span', null, list && list.length ? list.slice(0, 4).map(w => w.word).join(', ') + (list.length > 4 ? ' …' : '') : list ? '지금 풀 단어가 없어요' : `${MODE_NAME} 문제로 풀어요`));
   const go = el('button', 'btn small cp-ok', '시작');
@@ -2679,7 +2679,7 @@ function quizCard(q) {
   go.disabled = !!list && !list.length;
   go.addEventListener('click', () => {
     if (q.what === 'due') startSession('review');
-    else startSession('mine', list, { label: `코치와 · ${title}` });
+    else startSession('mine', list, { label: `에이전트와 · ${title}` });
   });
   box.append(text, go);
   return box;
@@ -2690,12 +2690,12 @@ function openCoachChat() {
   const chat = loadChat();
   const today = dateStr(), opened = Date.now();
   let busy = false, card = null, mood = 'normal', open = true;
-  // 받는 중인 코치 말: 받은 글(target)을 한 번에 붙이지 않고 몇 글자씩 늘려 보여 줌 (조각이 몰려 와도 고르게)
+  // 받는 중인 에이전트 말: 받은 글(target)을 한 번에 붙이지 않고 몇 글자씩 늘려 보여 줌 (조각이 몰려 와도 고르게)
   const live = { target: '', n: 0, raf: 0, el: null, done: null };
   const last = chat.items[chat.items.length - 1];
   // 그날 첫 인사 (g: 날짜, 기기마다 하나씩 생겨도 동기화로 합칠 때 하루에 하나만 남김)
   if (!last || dateStr(last.t) !== today) chat.items.push({ who: 'coach', text: coachGreeting(), t: Date.now(), mood: 'cheer', g: today });
-  // 총정리 상의: 느낌표가 떠 있으면 코치가 먼저 꺼내고(그 총정리에 한 번만 말함) 카드를 이야기 맨 아래에
+  // 총정리 상의: 느낌표가 떠 있으면 에이전트가 먼저 꺼내고(그 총정리에 한 번만 말함) 카드를 이야기 맨 아래에
   let sweepEl = null, mainEl = null;
   // 주 단어장 묻기: 그 일에 한 번만 말하고 카드를 이야기 맨 아래에
   const openMainAsk = () => {
@@ -2705,14 +2705,14 @@ function openCoachChat() {
     mainEl = mainAskCard(a, (id, same) => {
       mainEl = null;
       chat.items.push({ who: 'note', text: mainAskSaid(id, same), t: Date.now() });
-      chat.items.push({ who: 'app', text: `학생이 코치 화면의 주 단어장 카드에서 고름: ${mainAskSaid(id, same)}`, t: Date.now(), hide: true });
+      chat.items.push({ who: 'app', text: `학생이 에이전트 화면의 주 단어장 카드에서 고름: ${mainAskSaid(id, same)}`, t: Date.now(), hide: true });
       saveChat(chat);
       mood = 'happy';
       draw();
     });
     saveChat(chat);
   };
-  // 코치가 먼저 제안: 학습이 끝난 뒤 처음 코치 화면을 열면 '방금 틀린 단어에 형광펜 칠해 둘까요?' 카드 (AI를 부르지 않음, 한 번만, 6시간 안)
+  // 에이전트가 먼저 제안: 학습이 끝난 뒤 처음 에이전트 화면을 열면 '방금 틀린 단어에 형광펜 칠해 둘까요?' 카드 (AI를 부르지 않음, 한 번만, 6시간 안)
   const offerMarks = () => {
     const offer = load(OFFER_KEY, null);
     if (!offer) return;
@@ -2724,7 +2724,7 @@ function openCoachChat() {
     const t = Date.now();
     chat.items.push({ who: 'coach', text: `방금 '${offer.label}'에서 틀린 ${ws.length}개(${names})에 형광펜 칠해 둘까요? 나중에 단어장의 형광펜이나 형광펜 테스트로 모아 볼 수 있어요.`, t, mood: 'normal' });
     const m = { who: 'app', kind: 'set', sets: [], marks: ws.map(w => ({ w: w.word, on: true, ids: [w.id], day: w.day || 0 })), adds: [], t: t + 1 };
-    m.text = `[앱] 코치가 먼저 낸 바꾸기 카드: ${setItemLines(m).join(' · ')}`;
+    m.text = `[앱] 에이전트가 먼저 낸 바꾸기 카드: ${setItemLines(m).join(' · ')}`;
     chat.items.push(m);
     saveChat(chat);
   };
@@ -2734,7 +2734,7 @@ function openCoachChat() {
     sweepEl = sweepTalkCard(said => {
       sweepEl = null;
       chat.items.push({ who: 'note', text: `총정리 일정을 정했어요(두 모드 같이): ${said}`, t: Date.now() });
-      chat.items.push({ who: 'app', text: `학생이 코치 화면의 총정리 일정 카드에서 '이렇게 할게요'를 누름: ${said}`, t: Date.now(), hide: true });
+      chat.items.push({ who: 'app', text: `학생이 에이전트 화면의 총정리 일정 카드에서 '이렇게 할게요'를 누름: ${said}`, t: Date.now(), hide: true });
       saveChat(chat);
       mood = 'happy';
       draw();
@@ -2745,7 +2745,7 @@ function openCoachChat() {
   if (sweepTalkPending()) openSweepTalk();
   else openMainAsk();
   offerMarks();
-  $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 코치`;
+  $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 에이전트`;
   $('#cc-sub').textContent = `${aiCoachName()} · 예문·단어 같이 · ${sync.enabled ? '기기끼리 맞춤' : '이 기기에만 저장'}`;
   $('#cc-menu').hidden = false;
   $('#cc-ask').hidden = false;
@@ -2804,7 +2804,7 @@ function openCoachChat() {
   };
   const draw = () => {
     $('#cc-char').innerHTML = coachSvg(mood);
-    renderSched(); // 코치 말로 일정을 바꾸거나 되돌리면 열린 일정표도 같이
+    renderSched(); // 에이전트 말로 일정을 바꾸거나 되돌리면 열린 일정표도 같이
     log.innerHTML = '';
     let day = '';
     for (const m of chat.items.slice(-80)) {
@@ -2813,7 +2813,7 @@ function openCoachChat() {
       if (dl !== day) { day = dl; log.appendChild(el('div', 'chat-day', dl)); }
       if (m.who === 'note') {
         const n = el('div', 'chat-note', m.text);
-        // 코치 안을 적용한 줄: 되돌리기 (한 번만)
+        // 에이전트 안을 적용한 줄: 되돌리기 (한 번만)
         if ((m.undo || m.undoSet) && !m.undone) {
           const u = el('button', 'note-undo', '되돌리기');
           u.type = 'button';
@@ -2827,7 +2827,7 @@ function openCoachChat() {
               undoAdds(d.a);
               const said = [...(d.s || []).map(x => `${CTRL_BY[x.k] ? CTRL_BY[x.k].name : x.k} ${ctrlValName(x.k, x.from)}`), ...((d.k || []).length ? ['형광펜'] : []), ...(d.a && d.a.words.length ? [`내 단어 ${d.a.words.join(', ')} 뺌`] : [])].join(' · ');
               chat.items.push({ who: 'note', text: `원래대로 돌렸어요: ${said}`, t: Date.now() });
-              chat.items.push({ who: 'app', text: `학생이 방금 코치가 한 것을 되돌림: ${said}`, t: Date.now(), hide: true });
+              chat.items.push({ who: 'app', text: `학생이 방금 에이전트가 한 것을 되돌림: ${said}`, t: Date.now(), hide: true });
               saveChat(chat);
               draw();
               toast('원래대로 돌렸어요', 2500);
@@ -2849,7 +2849,7 @@ function openCoachChat() {
       if (m.who === 'app' && m.kind === 'quiz') { log.appendChild(quizCard(m.quiz)); continue; }
       if (m.who === 'app' && m.kind === 'go') { log.appendChild(goCard(m.go)); continue; }
       if (m.who === 'app' && m.kind === 'set') { log.appendChild(setCard(m, m === lastSet() && !m.done && dateStr(m.t) === today)); continue; }
-      if (m.who === 'app') { log.appendChild(card && card.item === m ? cardBox(card.data, true) : cardBox(m.card || { title: '코치 계산', lines: m.text.split('\n') }, false)); continue; }
+      if (m.who === 'app') { log.appendChild(card && card.item === m ? cardBox(card.data, true) : cardBox(m.card || { title: '에이전트 계산', lines: m.text.split('\n') }, false)); continue; }
       const b = el('div', `chat-msg ${m.who === 'me' ? 'me' : 'bot'}` + (m.err ? ' err' : ''), m.text);
       if (m.err && m.retry) {
         const r = el('button', 'chat-retry');
@@ -2867,7 +2867,7 @@ function openCoachChat() {
     if (!chat.who) log.appendChild(nameCard()); // 처음 만남: 뭐라고 부를지
     live.el = null;
     if (busy && live.target) { live.el = el('div', 'chat-msg bot live', live.target.slice(0, live.n)); log.appendChild(live.el); }
-    else if (busy) { const t = el('div', 'chat-msg bot typing'); t.setAttribute('aria-label', '코치가 생각하고 있어요'); t.append(el('i'), el('i'), el('i')); log.appendChild(t); }
+    else if (busy) { const t = el('div', 'chat-msg bot typing'); t.setAttribute('aria-label', '에이전트가 생각하고 있어요'); t.append(el('i'), el('i'), el('i')); log.appendChild(t); }
     log.scrollTop = log.scrollHeight;
     send.disabled = busy || !inp.value.trim();
   };
@@ -2908,7 +2908,7 @@ function openCoachChat() {
     const row = el('div', 'nc-row');
     const inp = el('input', 'type-input');
     Object.assign(inp, { type: 'text', maxLength: 12, placeholder: '이름이나 별명', autocomplete: 'off', enterKeyHint: 'done' });
-    inp.setAttribute('aria-label', '코치가 부를 이름');
+    inp.setAttribute('aria-label', '에이전트가 부를 이름');
     const ok = el('button', 'btn small cp-ok', '좋아요');
     ok.type = 'button';
     const done = name => {
@@ -2928,9 +2928,9 @@ function openCoachChat() {
     box.append(row, skip);
     return box;
   };
-  // 코치 안 비교 카드: 가장 최근 것만 누를 수 있음
+  // 에이전트 안 비교 카드: 가장 최근 것만 누를 수 있음
   const lastOpts = () => [...chat.items].reverse().find(m => m.who === 'app' && m.kind === 'opts');
-  // auto: 학생이 분명히 시켜서 코치가 바로 적용한 것 (누르지 않아도 바뀌고, 아래 줄에서 되돌리기)
+  // auto: 학생이 분명히 시켜서 에이전트가 바로 적용한 것 (누르지 않아도 바뀌고, 아래 줄에서 되돌리기)
   const applyOpts = (m, o, extra, auto = false) => {
     if (busy) return;
     const rows = optionChanges(o, extra);
@@ -2939,13 +2939,13 @@ function openCoachChat() {
     Object.assign(m, { done: auto ? '말한 대로 바꿨어요' : `'${o.label}'(으)로 했어요`, extra, pick: m.opts.indexOf(o), changes: rows });
     const sh = shortText(forecastWith().days);
     chat.items.push({ who: 'note', text: `일정을 바꿨어요: ${changes}${sh ? ` · 정한 개수대로면 시험 전까지 ${sh}가 남아요` : ''}`, t: Date.now(), undo: before });
-    chat.items.push({ who: 'app', text: `${auto ? `학생이 시킨 대로 코치가 바로 바꿈` : `학생이 안 '${o.label}'을 골라 '이렇게 할게요'를 누름`} (${changes}). 바뀐 달력:\n${calendarText()}`, t: Date.now(), hide: true });
+    chat.items.push({ who: 'app', text: `${auto ? `학생이 시킨 대로 에이전트가 바로 바꿈` : `학생이 안 '${o.label}'을 골라 '이렇게 할게요'를 누름`} (${changes}). 바뀐 달력:\n${calendarText()}`, t: Date.now(), hide: true });
     saveChat(chat);
     mood = 'happy';
     draw();
     toast('일정을 바꿨어요', 2500);
   };
-  // 설정 바꾸기 카드 (코치가 권하거나 학생이 분명히 고르지 않았을 때). 가장 최근 것만 누를 수 있음
+  // 설정 바꾸기 카드 (에이전트가 권하거나 학생이 분명히 고르지 않았을 때). 가장 최근 것만 누를 수 있음
   const lastSet = () => [...chat.items].reverse().find(m => m.who === 'app' && m.kind === 'set');
   const setCard = (m, liveCard) => {
     const box = el('div', 'chat-plan');
@@ -2961,7 +2961,7 @@ function openCoachChat() {
     }
     return box;
   };
-  // auto: 학생이 분명히 시켜서 코치가 바로 바꾼 것 (아래 줄에서 되돌리기)
+  // auto: 학생이 분명히 시켜서 에이전트가 바로 바꾼 것 (아래 줄에서 되돌리기)
   const applySetItem = (m, auto = false) => {
     if (busy && !auto) return;
     const done = { s: applySets(m.sets || []), k: applyMarks(m.marks || []), a: applyAdds(m.adds || []) };
@@ -2973,7 +2973,7 @@ function openCoachChat() {
       const said = [...done.s.map(setLine), ...bookLines(done)].join(' · ');
       const what = !done.s.length ? '' : done.k.length || done.a ? '바꿨어요' : done.s.every(x => x.k === 'sweepDone') ? '진도를 맞췄어요' : '설정을 바꿨어요'; // 단어장 일만이면 '형광펜 칠함: …' 그대로
       chat.items.push({ who: 'note', text: what ? `${what}: ${said}` : said, t: Date.now(), undoSet: done });
-      chat.items.push({ who: 'app', text: `${auto ? '학생이 시킨 대로 코치가 바로 함' : "학생이 카드에서 '이렇게 할게요'를 누름"}: ${said}`, t: Date.now(), hide: true });
+      chat.items.push({ who: 'app', text: `${auto ? '학생이 시킨 대로 에이전트가 바로 함' : "학생이 카드에서 '이렇게 할게요'를 누름"}: ${said}`, t: Date.now(), hide: true });
       mood = 'happy';
       toast(done.s.length ? '설정을 바꿨어요' : '단어장에 했어요', 2500);
     }
@@ -3029,7 +3029,7 @@ function openCoachChat() {
     const before = chat.items.filter(m => m !== mine && (m.t || 0) <= mine.t);
     const history = forAi(before);
     await catchUp(history);
-    // 학생 말과 바로 앞 코치 말에 나온 단어를 찾아 그 자료를 같이 (퀴즈를 내고 학생이 답할 때도 그 단어를 알게)
+    // 학생 말과 바로 앞 에이전트 말에 나온 단어를 찾아 그 자료를 같이 (퀴즈를 내고 학생이 답할 때도 그 단어를 알게)
     const prevCoach = [...history].reverse().find(h => h.who === 'coach');
     const prevMe = [...before].reverse().find(m => m.who === 'me');
     const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', controls: controlsText(ctrlTable()), data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: liveSet }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
@@ -3076,12 +3076,12 @@ function openCoachChat() {
         chat.items.push(m);
         if (res.setNow) applySetItem(m, true);
       }
-      // 코치가 바꾸자고 낸 게 다 걸러졌으면(지금은 없는 설정·이미 그 값) 바뀐 게 없다고 (코치가 '바꿨어요'라고 했어도)
+      // 에이전트가 바꾸자고 낸 게 다 걸러졌으면(지금은 없는 설정·이미 그 값) 바뀐 게 없다고 (에이전트가 '바꿨어요'라고 했어도)
       if (!sets.length && !mk.length && !adds.length && (res.set || []).length && !res.options.length) notes.push('바뀐 건 없어요 (지금은 바꿀 수 없거나 이미 그렇게 되어 있어요)');
       if (notes.length) chat.items.push({ who: 'note', text: notes.join('\n'), t: Date.now() });
       const gi = res.go && goInfo(res.go);
       if (gi) chat.items.push({ who: 'app', kind: 'go', go: res.go, text: `[앱] 바로 가기 카드: ${gi[0]} [${gi[1]}]${res.goNow && res.go.what !== 'wrongFile' ? ' (학생이 분명히 시켜서 바로 감)' : ''}`, t: Date.now() });
-      // "시작하자", "오답 단어장 열어 줘"처럼 분명히 시켰으면 버튼 없이 바로 (코치 말을 읽을 틈을 잠깐 두고). 카드는 이야기에 남아서 다시 누를 수 있음
+      // "시작하자", "오답 단어장 열어 줘"처럼 분명히 시켰으면 버튼 없이 바로 (에이전트 말을 읽을 틈을 잠깐 두고). 카드는 이야기에 남아서 다시 누를 수 있음
       // 파일 내보내기는 늘 버튼으로 (눌러서 받아야 폰 브라우저가 막지 않음)
       if (gi && res.goNow && res.go.what !== 'wrongFile') setTimeout(() => { if (current === 'coach') runGo(res.go); }, 900);
     }
@@ -3126,11 +3126,11 @@ function openCoachChat() {
     b.addEventListener('click', () => pickSchedule());
     chips.appendChild(b);
   }
-  // 기억: 코치가 기억해 둔 것 보기·지우기
+  // 기억: 에이전트가 기억해 둔 것 보기·지우기
   const drawMem = () => {
     const list = $('#cc-mem-list');
     list.innerHTML = '';
-    if (!chat.notes.length) list.appendChild(el('p', 'muted', '아직 기억해 둔 게 없어요. 이야기하다가 알아 두면 좋은 사정(예: 수요일은 학원)이 나오면 코치가 적어 둬요.'));
+    if (!chat.notes.length) list.appendChild(el('p', 'muted', '아직 기억해 둔 게 없어요. 이야기하다가 알아 두면 좋은 사정(예: 수요일은 학원)이 나오면 에이전트가 적어 둬요.'));
     chat.notes.forEach((n, i) => {
       const row = el('div', 'mem-row');
       row.appendChild(el('span', null, n.text));
@@ -3202,7 +3202,7 @@ function openCoachChat() {
   grow();
   // 동기화로 다른 기기의 이야기가 오면 합쳐서 다시 그림 (받는 중이면 그리기만 미룸)
   liveChat = () => { saveChat(chat); if (open && !busy) draw(); };
-  // '내 일정표'에서 바꾸면 코치도 알게 이야기에 숨은 줄로 (다음 말에 같이 넘어감)
+  // '내 일정표'에서 바꾸면 에이전트도 알게 이야기에 숨은 줄로 (다음 말에 같이 넘어감)
   schedHook = text => { chat.items.push({ who: 'app', text, t: Date.now(), hide: true }); saveChat(chat); if (open && !busy) draw(); };
   sync.now();
   if (DESK) setTimeout(() => inp.focus(), 50); // 폰은 키보드가 바로 올라오지 않게
@@ -3220,7 +3220,7 @@ function openCoachChat() {
     if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
   };
   coachLeave = leave;
-  // 답하는 중에 코치 탭으로 돌아오면 이 화면을 그대로 다시 엶: 받던 말이 이어서 보이고 끝나면 이야기에 들어감
+  // 답하는 중에 에이전트 탭으로 돌아오면 이 화면을 그대로 다시 엶: 받던 말이 이어서 보이고 끝나면 이야기에 들어감
   coachBack = () => {
     if (!busy) return false;
     open = true;
@@ -3236,12 +3236,12 @@ function openCoachChat() {
   resumePending();
 }
 
-// ---------- 코치 + AI ----------
-// AI가 켜져 있으면(설정 > AI) 코치의 말을 AI가 캐릭터 말투로 지음. 일정·개수는 앱이 계산한 걸 사실(facts)로 넘기고,
+// ---------- 에이전트 + AI ----------
+// AI가 켜져 있으면(설정 > AI) 에이전트의 말을 AI가 캐릭터 말투로 지음. 일정·개수는 앱이 계산한 걸 사실(facts)로 넘기고,
 // AI가 사실에 없는 숫자를 말하면 버림(js/ai.js numbersOk). 안 되면 위의 기본 말 그대로
 const WEEKDAY = '일월화수목금토';
 const weekday = d => WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()];
-// 코치에게 넘기는 '지금': 앱의 오늘 + 시계 시각. 자정~새벽 4시면 시계 날짜가 앱의 오늘과 달라서 같이 적음
+// 에이전트에게 넘기는 '지금': 앱의 오늘 + 시계 시각. 자정~새벽 4시면 시계 날짜가 앱의 오늘과 달라서 같이 적음
 function nowLabel(today = dateStr(), t = new Date()) {
   const h = t.getHours(), m = String(t.getMinutes()).padStart(2, '0');
   const clock = `${h < 12 ? (h < 6 ? '새벽' : '오전') : '오후'} ${h % 12 || 12}:${m}`;
@@ -3253,14 +3253,14 @@ function coachFacts(both = false) {
   const from = Math.min(settings.from, settings.to), to = Math.max(settings.from, settings.to);
   const lines = [`오늘: ${fmtDay(today)} ${weekday(today)}요일 (앱의 하루는 새벽 ${DAY_START_HOUR}시에 바뀜)`];
   const nm = coachName();
-  if (nm) lines.push(`학생 이름: ${nm} (코치가 처음 만났을 때 물어서 학생이 알려 준 이름이에요. 가끔 '${nm}'라고 불러 줘요. 너무 자주는 말고)`);
+  if (nm) lines.push(`학생 이름: ${nm} (에이전트가 처음 만났을 때 물어서 학생이 알려 준 이름이에요. 가끔 '${nm}'라고 불러 줘요. 너무 자주는 말고)`);
   if (both) {
-    lines.push(`지금 보는 화면: ${WORD ? '단어 모드(영단어를 보고 뜻 맞히기)' : '예문 모드(두 예문의 빈칸에 들어갈 영단어 맞히기)'}. 코치는 예문·단어 모드가 하나예요.`);
+    lines.push(`지금 보는 화면: ${WORD ? '단어 모드(영단어를 보고 뜻 맞히기)' : '예문 모드(두 예문의 빈칸에 들어갈 영단어 맞히기)'}. 에이전트는 예문·단어 모드가 하나예요.`);
     lines.push(`두 모드는 진도·학습 범위·하루 새 단어 일정이 따로이고, 시험일·쉬는 요일은 같이 써요. 아래 진도와 일정은 ${MODE_NAME} 것이고, ${OTHER_NAME} 것은 맨 아래에 따로 있어요. 일정 카드로 바꾸는 하루 개수·복습 날 수는 지금 보는 ${MODE_NAME}에만, 쉬는 요일은 두 모드에 같이 적용돼요.`);
   }
   const learned = rw.filter(w => stats[w.id]).length;
   lines.push(`학습 범위: DAY ${from}~${to}, ${rw.length}단어 (배운 단어 ${learned}개, 아직 안 배운 새 단어 ${rw.length - learned}개)`);
-  // 단어장 (책 · 내 단어장)과 주 단어장: 코치가 주 단어장·복습 간격을 안으로 낼 때 이 이름을 그대로 씀
+  // 단어장 (책 · 내 단어장)과 주 단어장: 에이전트가 주 단어장·복습 간격을 안으로 낼 때 이 이름을 그대로 씀
   {
     const mb = myBookList();
     const od = otherDue();
@@ -3269,7 +3269,7 @@ function coachFacts(both = false) {
     if (mb.length && spanTxt) lines.push(`주 단어장 기간(학생이 정함): ${spanTxt}. 주 단어장이 내 단어장인 날엔 단어책 새 단어를 쉬어요(<calendar>에 '단어책 새 단어 쉼'). 기간을 바꾸려면 안의 main·mainFrom·mainUntil로`);
     if (mb.length) lines.push(`주 단어장: '${bookName(mainBook())}'. 오늘의 학습·복습은 주 단어장 것만 나와요. ${mainIsCsv() ? '내 단어장에 올린 단어는 올린 날 바로 배워요' : `책 새 단어는 쉬고, 내 단어장에 올린 단어는 올린 날 바로 배워요`}. 다른 단어장 복습은 '더\u00a0하기'에서 골라서 하고, 간격을 ${restX()}배로 늘려 덜 나와요` + (od.length ? ` (오늘 복습일 된 것: ${od.map(x => `${bookName(x.id)} ${x.words.length}개`).join(', ')})` : ''));
   }
-  if (!ex) lines.push('시험일: 아직 안 정함 (그래서 목표일도 없음. 학습 계획 화면에서 시험일을 정하면 코치가 목표일과 하루 새 단어 수를 정함)');
+  if (!ex) lines.push('시험일: 아직 안 정함 (그래서 목표일도 없음. 학습 계획 화면에서 시험일을 정하면 에이전트가 목표일과 하루 새 단어 수를 정함)');
   else if (ex === today) lines.push('오늘이 시험 날');
   else if (ex < today) lines.push('시험이 끝남');
   else {
@@ -3297,8 +3297,8 @@ function coachFacts(both = false) {
       const rd = daysBetween(g, ex), base = settings.coachBase || 0, need = coachDaily(), target = todayNewTarget();
       lines.push(`목표일(새 단어를 다 배우는 마지막 날, 시험일과 다름): ${fmtDay(last)} ${weekday(last)}요일, ` + (dg > 0 ? `목표일까지 ${dg}일` : '오늘이 목표일'));
       lines.push(`홈 위쪽 표시: ${dg > 0 ? `'목표 D-${dg}'` : "'목표 D-day'"} (목표일이 지나면 '시험 D-n'으로 바뀜)`);
-      lines.push(`일정: ${fmtDay(last)}까지 새 단어, ${fmtDay(g)}부터 시험 전날까지 ${rd}일 총정리 (${settings.coachFix ? `학생이 하루 새 단어를 ${settings.coachFix}개로 고정함` : settings.coachReview ? '복습 날 수는 학생이 정함' : '코치가 추천한 일정'})`);
-      lines.push(`처음 계획은 하루 새 단어 ${base}개, 코치 계산으로 오늘 필요한 건 ${need}개` + (base && need > base * 1.25 + 2 ? ' (밀려서 늘어남)' : base && need < base ? ' (앞서 있어서 줄어듦)' : ' (계획대로)'));
+      lines.push(`일정: ${fmtDay(last)}까지 새 단어, ${fmtDay(g)}부터 시험 전날까지 ${rd}일 총정리 (${settings.coachFix ? `학생이 하루 새 단어를 ${settings.coachFix}개로 고정함` : settings.coachReview ? '복습 날 수는 학생이 정함' : '에이전트가 추천한 일정'})`);
+      lines.push(`처음 계획은 하루 새 단어 ${base}개, 에이전트 계산으로 오늘 필요한 건 ${need}개` + (base && need > base * 1.25 + 2 ? ' (밀려서 늘어남)' : base && need < base ? ' (앞서 있어서 줄어듦)' : ' (계획대로)'));
       if (newTargetMine() && target !== need) lines.push(`학생이 오늘만 새 단어 목표를 ${target}개로 직접 정함 (${target > need ? '계획보다 많이 하려는 것, 밀린 게 아님' : '오늘은 덜 하려는 것'})`);
     }
     const fresh = f.plan.fresh.length, rv = f.rv.left.length, mine = f.plan.mine.length;
@@ -3348,8 +3348,8 @@ function otherFacts() {
   return out;
   function ex() { return settings.exam && settings.exam > today; }
 }
-// 코치와 이야기할 때 넘기는 자세한 자료: 앱이 아는 진도·기록·설정을 코치도 다 알게 (홈 말풍선엔 안 넘김. 길어서)
-// 모양: '- 이름: 값' 줄들. 숫자는 앱이 센 그대로라 코치가 그대로 써도 됨
+// 에이전트와 이야기할 때 넘기는 자세한 자료: 앱이 아는 진도·기록·설정을 에이전트도 다 알게 (홈 말풍선엔 안 넘김. 길어서)
+// 모양: '- 이름: 값' 줄들. 숫자는 앱이 센 그대로라 에이전트가 그대로 써도 됨
 const md = d => { const [, m, dd] = String(d || '').split('-'); return m ? `${+m}/${+dd}` : ''; };
 function wordState(s) {
   if (!s) return '안 배움';
@@ -3404,11 +3404,11 @@ function coachData() {
   // 설정
   const ag = cleanAgain(settings.again), agName = sameAgain(ag, AGAIN_REC) ? '추천' : sameAgain(ag, AGAIN_OLD) ? '가볍게' : sameAgain(ag, AGAIN_FULL) ? '꼼꼼하게' : '직접 고름';
   lines.push(`- 설정: 문제 방식 ${settings.kind === 'type' ? '직접 입력' : '4지선다'}${settings.reviewMix ? '(복습은 외운 단어만 4지선다)' : ''}` +
-    `, 하루 새 단어 수 ${coachActive() ? '코치가 정함' : `${settings.newPerDay}개`}, 오늘의 복습은 복습일이 된 단어 전부` +
+    `, 하루 새 단어 수 ${coachActive() ? '에이전트가 정함' : `${settings.newPerDay}개`}, 오늘의 복습은 복습일이 된 단어 전부` +
     `, 복습 주기 ${PRESET_LABEL[settings.srsPreset] || '보통'}(${(PRESETS[settings.srsPreset] || PRESETS.m).join('·')}일 간격)` +
     (!coachActive() && sweepOn() ? `, 학생이 정한 목표일 ${fmtDay(addDays(goalDate(), -1))}(그다음 날부터 시험 전날까지 총정리)` : '') +
     `, 틀린 단어 다시 나오기 ${agName}` + (WORD ? `, 직접 입력 채점 ${{ easy: '너그럽게', mid: '보통', hard: '엄격하게' }[settings.strict] || '보통'}` : `, 예문 해석 ${settings.showKo ? '보이기' : '가리기'}`) +
-    `, 발음 ${settings.accent === 'en-GB' ? '영국식' : '미국식'}${settings.autoSpeak ? '(자동 읽기)' : ''}, 동기화 ${sync.enabled ? '켜짐' : '꺼짐'}, 코치에 쓰는 AI ${aiCoachName()}`);
+    `, 발음 ${settings.accent === 'en-GB' ? '영국식' : '미국식'}${settings.autoSpeak ? '(자동 읽기)' : ''}, 동기화 ${sync.enabled ? '켜짐' : '꺼짐'}, 에이전트에 쓰는 AI ${aiCoachName()}`);
   // 일정 선택지 (앱 계산). 학생이 '어떤 일정이 좋아?'라고 물으면 이걸로 비교
   if (canPlanNow()) {
     const opts = coachOptions();
@@ -3419,7 +3419,7 @@ function coachData() {
   if (ow.length) lines.push(`- [${OTHER_NAME}] 다시 볼 단어: ${ow.map(x => x.word).join(', ')}`);
   return lines.join('\n');
 }
-// 학생 말(과 바로 앞 코치 말)에 나온 단어·DAY의 자세한 자료: 단어장에 있는 뜻·유의어·반의어·파생어·예문과 두 모드의 기록
+// 학생 말(과 바로 앞 에이전트 말)에 나온 단어·DAY의 자세한 자료: 단어장에 있는 뜻·유의어·반의어·파생어·예문과 두 모드의 기록
 function coachLookup(texts) {
   const { words: hit, days: dl } = findMentioned(words, texts);
   if (!hit.length && !dl.length) return '';
@@ -3461,12 +3461,12 @@ function aiSayFor(say) {
   return null;
 }
 
-// 코치: 홈 대신 아래 '코치' 탭에서 말함. 탭이 보일지(코치를 켰는지)와, 코치 탭을 보고 있으면 오늘 말을 새로
+// 에이전트: 홈 대신 아래 '에이전트' 탭에서 말함. 탭이 보일지(에이전트를 켰는지)와, 에이전트 탭을 보고 있으면 오늘 말을 새로
 function renderCoach() {
   renderTabs();
   if (current === 'coach' && !aiCoachOnline()) drawCoachPlain();
 }
-// 코치 탭 열기: AI를 켰으면 주고받는 채팅, 아니면 오늘 코치 말 + 할 일 버튼 (같은 채팅 모양)
+// 에이전트 탭 열기: AI를 켰으면 주고받는 채팅, 아니면 오늘 에이전트 말 + 할 일 버튼 (같은 채팅 모양)
 function openCoach() {
   if (coachLeave) { const f = coachLeave; coachLeave = null; f(); }
   show('coach');
@@ -3474,9 +3474,9 @@ function openCoach() {
   if (aiCoachOnline()) { if (!(coachBack && coachBack())) openCoachChat(); } else drawCoachPlain();
   syncSchedBtns();
 }
-// ---------- 내 일정표 (홈 위 달력 단추 · 코치 화면 위 단추, docs/기능기록서.md '내 일정표') ----------
+// ---------- 내 일정표 (홈 위 달력 단추 · 에이전트 화면 위 단추, docs/기능기록서.md '내 일정표') ----------
 // 시험까지 날마다 할 양을 달력으로. 새 단어 · 총정리 · 시험 주간(감 유지)을 색으로 나누고, 날을 누르면 공부량(쉬기·가볍게·보통·몰아서)이나
-// 개수를 바로 바꿈. 코치에게 말로 바꾼 것도 여기 그대로 보이고, 코치 화면이 열려 있으면 여기서 바꾼 것도 코치가 앎(schedHook으로 이야기에 숨은 줄)
+// 개수를 바로 바꿈. 에이전트에게 말로 바꾼 것도 여기 그대로 보이고, 에이전트 화면이 열려 있으면 여기서 바꾼 것도 에이전트가 앎(schedHook으로 이야기에 숨은 줄)
 let schedEdit = null, schedHook = null, schedOpen = false;
 const schedReady = () => !!(settings.exam && settings.exam > dateStr() && words.length);
 function syncSchedBtns() { const ok = schedReady(); $('#btn-sched').hidden = !ok; $('#cc-sched-btn').hidden = !ok; }
@@ -3559,11 +3559,11 @@ function renderSched() {
   const x = schedEdit && days.find(y => y.day === schedEdit);
   if (x && x.kind === 'pause') {
     // 단어책을 쉬는 날은 공부량을 고쳐도 소용없으니, 주 단어장 기간을 바꾸는 곳을 알려 줌
-    body.appendChild(el('p', 'sched-note sched-pause', `${fmtDay(x.day)}은 주 단어장이 '${bookName(mainAt(x.day))}'이라 단어책 새 단어는 쉬어요. 학습 계획의 '주 단어장'에서 기간을 바꾸거나, 코치에게 "○일부터 책으로"처럼 말해요.`));
+    body.appendChild(el('p', 'sched-note sched-pause', `${fmtDay(x.day)}은 주 단어장이 '${bookName(mainAt(x.day))}'이라 단어책 새 단어는 쉬어요. 학습 계획의 '주 단어장'에서 기간을 바꾸거나, 에이전트에게 "○일부터 책으로"처럼 말해요.`));
   } else if (x && x.kind !== 'exam') {
     const cur = L[x.day] ?? dayWeight(x.day, restNow());
     body.appendChild(dayEditor(x.day, kindOn(x.day, fc), cur, x.kind === 'learn' ? x.words : x.problems, v => setSchedDay(x.day, v), { clear: L[x.day] != null }));
-  } else body.appendChild(el('p', 'sched-note', '숫자는 그날 할 새 단어나 문제 수예요(복습일 된 단어는 따로 더해져요). 날을 눌러 바꿔요. 개수를 정한 날(테두리)은 그 개수만 하고, 나머지 날이 남은 양을 나눠 맡아요. 코치에게 말로 해도 돼요.'));
+  } else body.appendChild(el('p', 'sched-note', '숫자는 그날 할 새 단어나 문제 수예요(복습일 된 단어는 따로 더해져요). 날을 눌러 바꿔요. 개수를 정한 날(테두리)은 그 개수만 하고, 나머지 날이 남은 양을 나눠 맡아요. 에이전트에게 말로 해도 돼요.'));
 }
 function setSchedDay(day, v) {
   const fc = forecastWith(), kind = kindOn(day, fc);
@@ -3580,7 +3580,7 @@ function drawCoachPlain() {
   coachBack = null; // 이야기 화면을 지웠으니 답하는 중이던 화면은 다시 열지 않음 (답은 저장됨)
   const say = coachSay();
   $('#cc-char').innerHTML = coachSvg(say.mood);
-  $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 코치`;
+  $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 에이전트`;
   $('#cc-sub').textContent = '';
   $('#cc-menu').hidden = true;
   $('#cc-mem').hidden = true;
@@ -3686,7 +3686,7 @@ function renderPlan() {
   dd.hidden = left == null || left < 0 || stage === 'day';
   if (!dd.hidden) { dd.textContent = left === 0 ? (toGoal ? '목표 D-day' : 'D-day') : `${toGoal ? '목표' : '시험'} D-${left}`; dd.className = 'tag' + (left <= 3 ? ' dday' : ''); }
   if (sw) dd.hidden = true; // 총정리는 카드 안에 크게
-  // 코치와 정한 오늘 공부량 (보통이 아닐 때만): 오늘 몫이 그만큼 줄거나 늘어 있음
+  // 에이전트와 정한 오늘 공부량 (보통이 아닐 때만): 오늘 몫이 그만큼 줄거나 늘어 있음
   const lw = (loadsNow()[dateStr()]);
   const lt = $('#load-tag');
   lt.hidden = lw == null || lw === LOADS.normal || stage === 'day';
@@ -3764,12 +3764,12 @@ function renderPlan() {
   // 시작할 게 있으면 카드 전체가 시작 버튼 (인디고로 칠함). 다 했거나 '더 하기'면 흰 카드
   const go = { day: true, learn: !!learnLeft, review: !!(rv.both ? rv.sweepLeft : rv.left).length, due: !!rv.dueLeft.length, extra: false }[stage];
   $('#card-today').classList.toggle('go', go);
-  // 코치가 켜져 있으면 하루 새 단어 수는 코치가 정함 (버튼은 흐리게)
+  // 에이전트가 켜져 있으면 하루 새 단어 수는 에이전트가 정함 (버튼은 흐리게)
   const ca = coachActive(), vac = !mainIsCsv();
   $('#seg-new').classList.toggle('dim', ca || vac);
   $('#coach-new-note').hidden = !ca && !vac;
   if (vac) { const to = mainSpansNow()[0].to; $('#coach-new-note').textContent = `주 단어장이 '${bookName(mainBook())}'이라 ${to ? `${shortDay(to)}까지 ` : ''}단어책은 쉬어요`; }
-  else if (ca) $('#coach-new-note').textContent = `코치가 남은 날에 맞춰 정해요 · 오늘 ${todayNewTarget()}개`;
+  else if (ca) $('#coach-new-note').textContent = `에이전트가 남은 날에 맞춰 정해요 · 오늘 ${todayNewTarget()}개`;
   renderMainBook();
   $('#opt-coach-plan').checked = !!settings.coach;
   renderCoachPlan();
@@ -3966,9 +3966,9 @@ function setSweepEnd(u) {
   setSweep(u && u < ex ? { end: addDays(u, -1), endExam: ex } : { end: '', endExam: '' });
 }
 
-// ---------- 코치가 주 단어장을 먼저 묻기 ----------
+// ---------- 에이전트가 주 단어장을 먼저 묻기 ----------
 // 때: 내 단어장이 처음 생겼을 때(first) · 앱 시험일 다음 날부터 사흘(examEnd, 주 단어장이 책일 때) · 총정리 사흘 전부터(preSweep, 주 단어장이 책이 아닐 때).
-// 코치 탭에 빨간 느낌표, 코치 화면에 묻는 말과 단어장 카드. 하나를 눌러야 바뀌고(지금 것을 누르면 그대로), 그 일로는 다시 안 물음(ui.mainAsked)
+// 에이전트 탭에 빨간 느낌표, 에이전트 화면에 묻는 말과 단어장 카드. 하나를 눌러야 바뀌고(지금 것을 누르면 그대로), 그 일로는 다시 안 물음(ui.mainAsked)
 function coachAskMain() {
   ui.booksNotice = true; save(UI_KEY, ui);
   renderTabs();
@@ -3985,7 +3985,7 @@ function mainAskNow() {
   if (!mainIsCsv() && g && ex && today < g && daysBetween(today, g) <= 3 && asked.preSweep !== g) return { kind: 'preSweep', key: g, rec: BOOK_CSV, say: `${fmtDay(g)}부터 ${csvBookName()} 총정리예요. 시험 전까지 주 단어장을 ${csvBookName()}(으)로 바꿀까요?` };
   return null;
 }
-// 묻는 카드: 단어장마다 한 줄 (추천에 '코치 추천'). 누르면 바로 주 단어장이 되고 onDone(고른 단어장 id)
+// 묻는 카드: 단어장마다 한 줄 (추천에 '에이전트 추천'). 누르면 바로 주 단어장이 되고 onDone(고른 단어장 id)
 function mainAskCard(a, onDone) {
   const box = el('div', 'chat-plan main-ask');
   for (const id of [BOOK_CSV, ...myBookList().map(b => b.id)]) {
@@ -3993,7 +3993,7 @@ function mainAskCard(a, onDone) {
     const b = el('button', 'cp-choice' + (id === a.rec ? ' on' : ''));
     b.type = 'button';
     // 지금 주 단어장은 다른 곳(단어장 고르기·학습 계획)과 같은 ★ 표
-    const nm = el('b', null, bookName(id) + (id === a.rec ? ' · 코치 추천' : ''));
+    const nm = el('b', null, bookName(id) + (id === a.rec ? ' · 에이전트 추천' : ''));
     if (now) nm.appendChild(el('span', 'main-badge', '★ 주 단어장'));
     b.append(nm, el('span', null, id === BOOK_CSV ? '책 · 하루 정한 개수씩 DAY 순서로' : '내 단어장 · 올린 날 다 배우기'));
     b.addEventListener('click', () => {
@@ -4010,8 +4010,8 @@ function mainAskCard(a, onDone) {
 }
 const mainAskSaid = (id, same) => (same ? `주 단어장은 '${bookName(id)}' 그대로 둬요` : `주 단어장을 '${bookName(id)}'(으)로 바꿨어요`);
 
-// ---------- 코치와 총정리 일정 상의 ----------
-// 총정리 전날부터 상의를 마칠 때까지(talked = 그 총정리 첫날) 코치 탭에 느낌표. 코치 화면에 '총정리 일정을 상의합시다'와 카드:
+// ---------- 에이전트와 총정리 일정 상의 ----------
+// 총정리 전날부터 상의를 마칠 때까지(talked = 그 총정리 첫날) 에이전트 탭에 느낌표. 에이전트 화면에 '총정리 일정을 상의합시다'와 카드:
 // 총정리 첫날(시작 전에만) · 1바퀴/2바퀴 날 나누기 · 문제 방식과 먼저 풀 문제. '이렇게 할게요'를 누르면 바뀌고 느낌표가 꺼짐
 function sweepTalkPending() {
   const g = sweepGoal(), ex = settings.exam, today = dateStr();
@@ -4019,7 +4019,7 @@ function sweepTalkPending() {
   return cleanSweepKind(settings.sweepKind).talked !== g;
 }
 const canTalkSweep = () => { const g = sweepGoal(), ex = settings.exam; return !!(g && ex && dateStr() < ex && dateStr() >= addDays(g, -7)); };
-// 총정리 첫날 옮기기: 이 모드 목표일(코치면 총정리 날 수)을 맞추고, 두 모드·기기가 같이 쓰는 첫날(start)로 적어 둠
+// 총정리 첫날 옮기기: 이 모드 목표일(에이전트면 총정리 날 수)을 맞추고, 두 모드·기기가 같이 쓰는 첫날(start)로 적어 둠
 function pinSweepStart() {
   const g = sweepGoal(), ex = settings.exam, sk = cleanSweepKind(settings.sweepKind);
   if (g && ex && g <= dateStr() && (sk.start !== g || sk.startExam !== ex)) setSweep({ start: g, startExam: ex }, { quiet: true });
@@ -4036,8 +4036,8 @@ function moveSweepStart(d) {
     saveSettings();
   }
 }
-// 코치 추천: 시작일 · 1바퀴 날 수 · 문제 방식과 그 까닭 (카드의 '코치 추천' 줄과 '추천대로 고르기')
-const HEAVY_NEW = 40;      // 새 단어가 하루 이만큼 넘으면 벅참 (코치 일정의 'busy'와 같은 기준)
+// 에이전트 추천: 시작일 · 1바퀴 날 수 · 문제 방식과 그 까닭 (카드의 '에이전트 추천' 줄과 '추천대로 고르기')
+const HEAVY_NEW = 40;      // 새 단어가 하루 이만큼 넘으면 벅참 (에이전트 일정의 'busy'와 같은 기준)
 const HEAVY_SWEEP = 300;   // 1바퀴 하루 문제가 이만큼 넘으면 벅참
 // keep: 시작일은 g0 그대로 두고 그날에 맞춘 1바퀴·문제 추천만 (카드에서 시작일을 고른 뒤)
 function sweepRec(g0 = sweepGoal(), keep = false, until = sweepUntil()) {
@@ -4084,7 +4084,7 @@ function sweepTalkCard(onDone) {
   let until = sweepUntil();
   const fitUntil = () => { if (until <= addDays(g, 1) || until > ex) until = ex; };
   const rec0 = sweepRec(g0);
-  const recLine = t => { const p = el('div', 'st-rec'); p.append(el('b', null, '코치 추천'), el('span', null, t)); return p; };
+  const recLine = t => { const p = el('div', 'st-rec'); p.append(el('b', null, '에이전트 추천'), el('span', null, t)); return p; };
   const box = el('div', 'chat-plan sweep-talk');
   const opt = (label, sub, on, fn, extra = '') => {
     const b = el('button', 'cp-choice' + (on ? ' on' : '') + extra);
@@ -4174,7 +4174,7 @@ function sweepTalkCard(onDone) {
     ok.addEventListener('click', () => {
       fitUntil();
       setSweep({ ...kinds, lap1: lap, talked: g, ...(g !== g0 ? { start: g, startExam: ex } : {}), ...(until < ex ? { end: addDays(until, -1), endExam: ex } : { end: '', endExam: '' }) }, { quiet: true });
-      if (g !== g0) moveSweepStart(g); // 총정리 끝을 먼저 적어 둬야 코치 일정의 총정리 날 수가 끝에 맞음
+      if (g !== g0) moveSweepStart(g); // 총정리 끝을 먼저 적어 둬야 에이전트 일정의 총정리 날 수가 끝에 맞음
       const L1 = lapOneDays(Math.max(1, studyDays(g, until, rest)), lap), Dn = Math.max(1, studyDays(g, until, rest));
       const kn = k => (k === 'type' ? '직접 입력' : '4지선다');
       const said = `${fmtDay(g)}부터 ${until < ex ? `${fmtDay(addDays(until, -1))}까지 ` : ''}총정리 · ` + (L1 === Dn ? `${Dn}일 동안 전체 한 바퀴` : `전체 ${L1}일 + 약한 단어 ${Dn - L1}일`)
@@ -4253,7 +4253,7 @@ function askNumber({ title, value, hint = '', extra = null, min = 1, max = 300 }
 // 맨 위 카드의 숫자를 눌러 '오늘' 남은 새 단어·복습 개수를 바꿈 (오늘만. 매일 개수는 문제 방식 카드의 버튼으로)
 async function editNewToday() {
   const left = todayPlan().fresh.length;
-  const n = await askNumber({ title: '오늘 더 배울 새 단어', value: left, min: 0, hint: coachActive() ? '오늘만 바뀌어요 · 내일부터는 코치가 남은 날에 맞춰 다시 나눠요' : '오늘만 바뀌어요 · 매일 개수는 학습 계획의 \'하루 새 단어 수\'' });
+  const n = await askNumber({ title: '오늘 더 배울 새 단어', value: left, min: 0, hint: coachActive() ? '오늘만 바뀌어요 · 내일부터는 에이전트가 남은 날에 맞춰 다시 나눠요' : '오늘만 바뀌어요 · 매일 개수는 학습 계획의 \'하루 새 단어 수\'' });
   if (n == null) return;
   const day = loadDay();
   day.newTarget = newToday() + n; // 오늘 이미 배운 수 + 더 배울 수
@@ -6043,7 +6043,7 @@ function openReport(ctx) {
 }
 
 // 정답 시트 'AI에게 묻기': 모든 문제에서 그 단어를 두고 물어봄. 누르고 보낼 때만 AI를 부름 (AI가 켜져 있고 인터넷이 될 때만 보임)
-// 이야기는 그 문제(q.ask)에만 남고 다음 문제로 넘어가면 사라짐. 코치용 키가 있으면 그 키로
+// 이야기는 그 문제(q.ask)에만 남고 다음 문제로 넘어가면 사라짐. 에이전트용 키가 있으면 그 키로
 const ASK_QUICK = ['외우는 요령', '비슷한 단어와 차이', '어원 알려 줘', '다른 예문 보여 줘'];
 function askProblemOf(cur) {
   const w = cur.w;
@@ -6055,7 +6055,7 @@ function askProblemOf(cur) {
 function askBox(cur) {
   const box = el('div', 'ask');
   cur.ask = cur.ask || [];
-  // 코치 탭처럼 위에서부터: 주고받은 이야기 → 빠른 질문 → 입력칸 (입력칸이 맨 아래)
+  // 에이전트 탭처럼 위에서부터: 주고받은 이야기 → 빠른 질문 → 입력칸 (입력칸이 맨 아래)
   const chips = el('div', 'chips ask-chips');
   const form = el('form', 'ask-form');
   const inp = el('input');
@@ -6069,7 +6069,7 @@ function askBox(cur) {
   const log = el('div', 'ask-log');
   box.append(log, chips, form);
   let busy = false;
-  // 받는 중인 답: 받은 글(target)을 한 번에 붙이지 않고 몇 글자씩 늘려 보여 줌 (코치 탭 liveTick과 같은 셈)
+  // 받는 중인 답: 받은 글(target)을 한 번에 붙이지 않고 몇 글자씩 늘려 보여 줌 (에이전트 탭 liveTick과 같은 셈)
   const live = { target: '', n: 0, raf: 0, el: null, done: null };
   // 아직 아무것도 안 물었으면 낮게, 이야기가 생기면 대화창처럼 높게 (style.css .ask.chatting)
   const setChat = () => {
@@ -6190,7 +6190,7 @@ function askBox(cur) {
   return box;
 }
 
-// 정답 시트 머리의 단어: 길면 한 줄에 들어갈 때까지 글자를 줄임(30px → 18px). 그래도 넘치면 머리의 코치 캐릭터를 빼고
+// 정답 시트 머리의 단어: 길면 한 줄에 들어갈 때까지 글자를 줄임(30px → 18px). 그래도 넘치면 머리의 에이전트 캐릭터를 빼고
 // 다시 맞춤. 그래도 넘치면(아주 긴 숙어) 줄바꿈
 function fitFbWord() {
   const w = $('#fb-word'), head = w.closest('.fb-word');
@@ -6399,7 +6399,7 @@ function drawAnswered(x) {
   } finally { quietFb = false; }
 }
 
-// 학습을 끝내면 AI 코치가 결과를 보고 한마디 (틀린 단어가 있으면 하나 골라 외우는 요령). AI가 꺼져 있으면 안 보임
+// 학습을 끝내면 AI 에이전트가 결과를 보고 한마디 (틀린 단어가 있으면 하나 골라 외우는 요령). AI가 꺼져 있으면 안 보임
 // 다 맞혔으면 짚어 줄 단어가 없어서 AI를 부르지 않고 캐릭터 말투의 칭찬을 앱이 씀 (토큰 아끼기)
 const ALL_RIGHT = {
   cat: '하나도 안 틀렸네요. …뭐, 이 정도는 해야죠. 잘했어요.',
@@ -6449,7 +6449,7 @@ function finishSession() {
   // 총정리는 문제('w:id'·'e:id')로 세고, 틀린 단어 목록은 단어로 (단어 문제·예문 문제를 둘 다 틀려도 한 번)
   const wrongKeys = [...new Set([...s.wrong, ...(s.hinted || [])])].filter(k => byId.has(itemOf(k).id));
   const wrong = [...new Set(wrongKeys.map(k => itemOf(k).id))];
-  // 코치가 먼저 제안: 다음에 코치 화면을 열면 '틀린 N개 형광펜 칠해 둘까요?' (유반의어·형광펜 테스트는 빼고, 두 개부터)
+  // 에이전트가 먼저 제안: 다음에 에이전트 화면을 열면 '틀린 N개 형광펜 칠해 둘까요?' (유반의어·형광펜 테스트는 빼고, 두 개부터)
   if (settings.coach && !['syn', 'unknown'].includes(s.mode) && wrong.filter(id => !isUnknown(id)).length >= 2) save(OFFER_KEY, { t: Date.now(), ids: wrong.slice(0, 30), label: s.label });
   $('#res-title').textContent = `${s.label} 끝`;
   $('#res-detail').textContent = '';
@@ -6536,7 +6536,8 @@ function markBtn(id, onChange) {
 }
 
 // book: 단어장에서 그릴 때 그 단어장(BOOK_CSV 또는 내 단어장 id), date: 내 단어장에서 이 줄의 날짜, dates: 그 단어장에 올린 날들
-function wordItem(w, view = bookView(), onMark, { book = '', date = '', dates = null } = {}) {
+//  unit: 권·주차·DAY 단어장에서 이 줄의 자리 ('1-2-3'). 짝 DAY(1·2) 안에서 어느 DAY인지 작게
+function wordItem(w, view = bookView(), onMark, { book = '', date = '', dates = null, unit = '' } = {}) {
   const s = view(w.id);
   const { syn, ant, rest } = synAnt(w.extras);
   const item = el('div', 'item' + (isUnknown(w.id) ? ' hl' : ''));
@@ -6552,7 +6553,7 @@ function wordItem(w, view = bookView(), onMark, { book = '', date = '', dates = 
   const again = inMine && date && dates && dates.length > 1
     ? (dates[0] < date ? `처음 ${shortDay(dates[0])}` : `${shortDay(dates.find(d => d > date))}에 또`) : '';
   const tags = inMine
-    ? [!w.my ? `DAY ${w.day}` : '', again, of ? `${of.word}의 파생어` : '']
+    ? [unit ? `DAY ${unitParts(unit).d}` : '', !w.my ? (unit ? `${csvBookName()} DAY ${w.day}` : `DAY ${w.day}`) : '', again, of ? `${of.word}의 파생어` : '']
     : w.my
       ? ['내 단어', n > 1 ? `독해 ×${n}` : '', of ? `${of.word}의 파생어` : '']
       : [n ? `${n > 1 ? `독해 ×${n}` : '독해'}${book && h.d ? ` · ${shortDay(h.d)}` : ''}` : '', pw ? `지난 바퀴 ${pw}번 틀림` : ''];
@@ -6703,23 +6704,56 @@ async function deleteDayRecords(d) {
 // 마지막으로 본 단어장은 기기마다 기억(ui.book). 같은 단어는 카드 하나라 여러 단어장에 보여도 진도는 하나
 const curBook = () => (ui.book && ui.book !== BOOK_CSV && myBookList().some(b => b.id === ui.book) ? ui.book : BOOK_CSV);
 const inMyBook = () => curBook() !== BOOK_CSV;
-function setBook(id, { keepQuery = false, dates = null } = {}) {
+function setBook(id, { keepQuery = false, dates = null, vols = null } = {}) {
   ui.book = id;
   if (dates && id !== BOOK_CSV) ui.bookSel = { ...(ui.bookSel || {}), [id]: dates };
+  if (vols && id !== BOOK_CSV) ui.bookVol = { ...(ui.bookVol || {}), [id]: vols };
   save(UI_KEY, ui);
   bookOnly = null;
   if (!keepQuery) { bookQuery = ''; $('#book-search').value = ''; }
   renderList(true);
 }
 // 내 단어장 안의 단어와 그 단어장에 올린 날들: 새로 만든 내 단어 + 또 적은 단어책 단어(독해. 카드는 단어책 카드 그대로)
+//  units: 권·주차·DAY로 나눠 보는 단어장이면 그 단어가 든 곳 ['1-2-3', …] (없으면 [])
 function myBookItems(id) {
   const out = [];
-  for (const w of myWords) { const ds = (w.books || {})[id]; if (ds && ds.length) out.push({ w, dates: ds }); }
+  for (const w of myWords) { const ds = (w.books || {})[id]; if (ds && ds.length) out.push({ w, dates: ds, units: (w.units || {})[id] || [] }); }
   for (const [bid, h] of Object.entries(myStore.hit || {})) {
     const ds = bookDates(h)[id], w = byId.get(bid);
-    if (ds && ds.length && w && !w.my) out.push({ w, dates: ds });
+    if (ds && ds.length && w && !w.my) out.push({ w, dates: ds, units: bookUnits(h)[id] || [] });
   }
   return out;
+}
+// ---------- 권 · 주차 · DAY로 보는 내 단어장 (단어책 페이지를 올린 단어장. 예: 이명학 수능루틴) ----------
+// 권·주차·DAY가 든 단어가 하나라도 있으면 날짜 대신 권 칩으로 고르고, 목록은 주차마다 얇은 선 · DAY 1·2처럼 둘씩 묶어 보여 줌
+// 권 없이(날짜로) 올린 단어는 '그 밖'(0)에
+const isUnitBook = (id = curBook()) => !!id && id !== BOOK_CSV && myBookItems(id).some(x => x.units.length);
+const volOf = u => (u ? unitParts(u).v : 0);
+const itemVols = x => (x.units.length ? [...new Set(x.units.map(volOf))] : [0]);
+const myBookVols = id => [...new Set(myBookItems(id).flatMap(itemVols))].sort((a, b) => (a || 999) - (b || 999));
+const volLabel = v => (v ? `${v}권` : '그 밖');
+function bookVolSel(id = curBook()) {
+  const all = myBookVols(id), saved = ui.bookVol && ui.bookVol[id];
+  return new Set(Array.isArray(saved) ? saved.filter(v => all.includes(v)) : all);
+}
+function setBookVols(set) {
+  const id = curBook(), all = myBookVols(id);
+  ui.bookVol = { ...(ui.bookVol || {}), [id]: set.size === all.length ? null : all.filter(v => set.has(v)) };
+  save(UI_KEY, ui);
+  renderList();
+}
+function bookVolLabel(sel, all) {
+  const list = all.filter(v => sel.has(v));
+  if (!list.length) return '권 고르기';
+  if (list.length === all.length && all.length > 1) return '전체 권';
+  return list.length === 1 ? volLabel(list[0]) : `${list.length}권 골라 봄`;
+}
+// 이 단어장에 마지막으로 넣은 권·주차 (올리기 확인 화면의 처음 값): 이 기기에서 마지막으로 고른 것 → 단어장에서 가장 뒤의 자리
+function lastUnit(id) {
+  const saved = ui.unitLast && ui.unitLast[id];
+  if (saved && saved.v && saved.w) return { v: saved.v, w: saved.w, d: saved.d || 0 };
+  const all = myBookItems(id).flatMap(x => x.units).sort(unitCmp);
+  return all.length ? unitParts(all[all.length - 1]) : null;
 }
 const myBookDates = id => [...new Set(myBookItems(id).flatMap(x => x.dates))].sort().reverse(); // 새것부터
 // 내 단어장에서 볼 날짜 (여러 개 고르기, 기기마다). 고른 적이 없으면 전부 (새로 올린 날도 저절로 들어옴)
@@ -6737,7 +6771,9 @@ function setBookDates(set) {
 // 내 단어장 하나의 요약: 단어 수 · 올린 날 처음~마지막
 function myBookSum(id) {
   const items = myBookItems(id), ds = myBookDates(id);
-  const span = !ds.length ? '' : ds.length === 1 ? shortDay(ds[0]) : `${shortDay(ds[ds.length - 1])}~${shortDay(ds[0])}`;
+  const vols = isUnitBook(id) ? myBookVols(id).filter(Boolean) : [];
+  const span = vols.length ? (vols.length === 1 ? `${vols[0]}권` : `${vols[0]}~${vols[vols.length - 1]}권`)
+    : !ds.length ? '' : ds.length === 1 ? shortDay(ds[0]) : `${shortDay(ds[ds.length - 1])}~${shortDay(ds[0])}`;
   return { n: items.length, span };
 }
 
@@ -6751,6 +6787,10 @@ function bookDays() {
 }
 // 지금 단어장에서 보이는 단어 (고른 DAY·날짜 안). 형광펜 테스트도 이 안에서
 function bookWords() {
+  if (inMyBook() && isUnitBook()) {
+    const sel = bookVolSel(), seen = new Set();
+    return myBookItems(curBook()).filter(x => itemVols(x).some(v => sel.has(v)) && !seen.has(x.w.id) && seen.add(x.w.id)).map(x => x.w);
+  }
   if (inMyBook()) {
     const sel = bookDateSel(), seen = new Set();
     return myBookItems(curBook()).filter(x => x.dates.some(d => sel.has(d)) && !seen.has(x.w.id) && seen.add(x.w.id)).map(x => x.w);
@@ -6781,7 +6821,7 @@ function bookDateLabel(sel, all) {
 }
 function openBookDays() {
   const box = $('#book-days'), home = [box.parentNode, box.nextSibling];
-  openPickSheet(inMyBook() ? '볼 날짜' : '볼 DAY', '여러 개 고를 수 있어요', body => {
+  openPickSheet(inMyBook() ? (isUnitBook() ? '볼 권' : '볼 날짜') : '볼 DAY', '여러 개 고를 수 있어요', body => {
     body.appendChild(box);
     return () => home[0].insertBefore(box, home[1]);
   });
@@ -6790,7 +6830,8 @@ function renderBookDays(scrollToSel) {
   const box = $('#book-days');
   const keep = box.scrollLeft;
   box.innerHTML = '';
-  box.classList.toggle('dates', inMyBook());
+  const units = inMyBook() && isUnitBook();
+  box.classList.toggle('dates', inMyBook() && !units);
   // 같은 줄 누르기 규칙: 전부 켜져 있을 때 하나를 누르면 그것만 (하나만 보려고 나머지를 다 끌 필요 없게). 그 밖엔 켜고 끄기
   const chips = (all, sel, label, set, aria) => {
     const a = el('button', 'dp all' + (sel.size === all.length ? ' on' : ''), '전체');
@@ -6809,7 +6850,12 @@ function renderBookDays(scrollToSel) {
       box.appendChild(b);
     }
   };
-  if (inMyBook()) {
+  if (units) {
+    const all = myBookVols(curBook()), sel = bookVolSel();
+    $('#book-day-btn').textContent = bookVolLabel(sel, all);
+    $('#book-day-btn').hidden = box.hidden = false;
+    chips(all, sel, volLabel, setBookVols, v => (v ? `${v}권` : '권 없이 올린 단어'));
+  } else if (inMyBook()) {
     const all = myBookDates(curBook()), sel = bookDateSel();
     $('#book-day-btn').textContent = bookDateLabel(sel, all);
     $('#book-day-btn').hidden = box.hidden = !all.length;
@@ -6888,7 +6934,7 @@ async function askName({ title, value = '', ok = '만들기', desc = '' }) {
     });
   });
 }
-// 새 내 단어장 → 새 id (그만두면 ''). 처음 만들면 코치가 주 단어장을 물어봄
+// 새 내 단어장 → 새 id (그만두면 ''). 처음 만들면 에이전트가 주 단어장을 물어봄
 async function newMyBook(desc = '문제를 풀다 모른 단어를 모을 곳이에요. 이름은 나중에 바꿀 수 있어요.') {
   const name = await askName({ title: '새 단어장', desc });
   if (!name) return '';
@@ -6962,11 +7008,11 @@ const LIST_FIRST = 30, LIST_STEP = 60;
 const qyHit = (w, qy) => w.word.toLowerCase().includes(qy) || w.meaning.toLowerCase().includes(qy) || w.extras.some(([, v]) => String(v).toLowerCase().includes(qy))
   || [w.ex1, w.ex2].some(x => String(x || '').toLowerCase().includes(qy));
 function renderList(scrollToSel) {
-  const book = curBook(), myb = book !== BOOK_CSV;
+  const book = curBook(), myb = book !== BOOK_CSV, unitb = myb && isUnitBook(book);
   $('#book-name').textContent = bookName(book);
   $('#book-main').hidden = book !== mainBook();
   $('#btn-book-pick').setAttribute('aria-label', `단어장: ${bookName(book)} · 다른 단어장 고르기`);
-  $('#book-search').placeholder = `단어·뜻 검색 (${myb ? '이 단어장의 모든 날짜' : '전체 DAY'}에서)`;
+  $('#book-search').placeholder = `단어·뜻 검색 (${unitb ? '이 단어장 전체' : myb ? '이 단어장의 모든 날짜' : '전체 DAY'}에서)`;
   renderBookDays(scrollToSel);
   setSeg('#seg-filter', listFilter);
   const run = ++listRun; // 다시 그리기 시작하면 앞에서 이어 그리던 건 그만
@@ -6977,8 +7023,16 @@ function renderList(scrollToSel) {
   $('#book-days').classList.toggle('dim', !!qy);
   $('#book-day-btn').classList.toggle('dim', !!qy);
   // 보여 줄 줄: { w, d } (내 단어장은 올린 날마다 한 줄씩. 다른 날 또 올린 단어는 그날마다 보여요)
+  //  권·주차·DAY 단어장은 든 자리마다 한 줄 { w, u: '1-2-3' 또는 ''(권 없이 올림) }, 권 → 주차 → DAY 순 (같은 DAY 안은 올린 순서 = 책 순서)
   let rows;
-  if (myb) {
+  if (unitb) {
+    const items = myBookItems(book), sel = bookVolSel();
+    rows = qy
+      ? items.filter(x => qyHit(x.w, qy)).map(x => ({ w: x.w, u: x.units[0] || '', d: '', all: null }))
+      : items.flatMap(x => (x.units.length ? x.units : ['']).filter(u => sel.has(volOf(u))).map(u => ({ w: x.w, u, d: u ? '' : x.dates[x.dates.length - 1], all: null })));
+    const order = r => (r.w.my ? r.w.t || 0 : (hitOf(r.w.id) || {}).t || 0);
+    rows.sort((a, b) => (!a.u - !b.u) || (a.u && b.u ? unitCmp(a.u, b.u) : b.d.localeCompare(a.d)) || order(a) - order(b));
+  } else if (myb) {
     const items = myBookItems(book), sel = bookDateSel();
     rows = qy
       ? items.filter(x => qyHit(x.w, qy)).map(x => ({ w: x.w, d: x.dates[x.dates.length - 1], all: x.dates }))
@@ -7014,10 +7068,12 @@ function renderList(scrollToSel) {
   }
   other.hidden = !other.children.length;
   const noDates = myb && !myBookDates(book).length;
+  // 권·주차·DAY 단어장: 주차가 바뀔 때 얇은 선 (권을 여러 개 보고 있으면 '2권 · 1주차')
+  const manyVols = unitb && new Set(filtered.map(r => volOf(r.u))).size > 1;
   if (qy && !filtered.length) box.appendChild(el('div', 'card center muted', `'${bookQuery.trim()}'에 맞는 단어가 이 단어장에 없어요`));
   else if (qy) { /* 검색 결과 */ }
   else if (noDates) box.appendChild(el('div', 'card center muted', '문제를 풀다 모르는 단어를 위의 +로 올리면 여기 날짜별로 모여요'));
-  else if (!rows.length) box.appendChild(el('div', 'card center muted', myb ? '위에서 볼 날짜를 골라 주세요' : '위에서 볼 DAY를 골라 주세요'));
+  else if (!rows.length) box.appendChild(el('div', 'card center muted', unitb ? '위에서 볼 권을 골라 주세요' : myb ? '위에서 볼 날짜를 골라 주세요' : '위에서 볼 DAY를 골라 주세요'));
   else if (!filtered.length) box.appendChild(el('div', 'card center muted', listFilter === 'unknown' ? '단어 옆 형광펜을 누르면 여기 모여요'
     : listFilter === 'read' ? (myb ? `${csvBookName()}에도 있는 단어를 올리면 여기 모여요` : '문제를 풀다 모른 단어를 +로 올렸는데 이 책에 있는 단어면 여기 모여요')
       : listFilter === 'grad' ? '충분히 외운 단어는 졸업해서 여기 모여요 (복습에 더 안 나와요)' : '해당하는 단어가 없어요'));
@@ -7030,7 +7086,12 @@ function renderList(scrollToSel) {
   // 내 단어장: 고른 날짜의 단어 풀기 (연습이라 맞힌 건 일정에 영향 없고, 틀리면 다시 복습으로)
   const pool = myb && !qy ? bookWords() : [];
   batch.hidden = !pool.length;
-  if (pool.length) {
+  if (pool.length && unitb) {
+    const all = myBookVols(book), sel = all.filter(v => bookVolSel().has(v));
+    const label = sel.length === 1 ? `${volLabel(sel[0])} 단어 풀기` : sel.length === all.length ? '전체 한 바퀴' : '고른 권 단어 풀기';
+    batch.textContent = `${label} (${pool.length})`;
+    batch.onclick = () => startSession('batch', bookWords(), { label: `${bookName(book)} ${label.replace(' 단어 풀기', '')}` });
+  } else if (pool.length) {
     const sel = [...bookDateSel()];
     const label = sel.length === 1 ? `${shortDay(sel[0])} 단어 풀기` : sel.length === myBookDates(book).length ? '전체 한 바퀴' : `고른 날짜 단어 풀기`;
     batch.textContent = `${label} (${pool.length})`;
@@ -7046,16 +7107,26 @@ function renderList(scrollToSel) {
     b.closest('.sticky-bottom').hidden = b.hidden && acts.hidden && batch.hidden;
   };
   // 책: DAY마다 제목(단어 수). 기록이 있는 DAY에만 '기록 지우기' / 내 단어장: 올린 날마다 제목(단어 수)
-  const gkey = r => (myb ? r.d : r.w.day);
+  const gkey = r => (unitb ? (r.u ? (({ v, w, d }) => `${v}-${w}-${d % 2 ? d : d - 1}`)(unitParts(r.u)) : `0|${r.d}`) : myb ? r.d : r.w.day);
   const count = {};
   for (const r of filtered) count[gkey(r)] = (count[gkey(r)] || 0) + 1;
   const hasRec = myb ? null : new Set(words.filter(w => view(w.id).seen).map(w => w.day));
-  let lastKey = null, group = null;
+  let lastKey = null, group = null, lastWeek = null;
   const add = r => {
     const k = gkey(r);
+    if (unitb && !qy) {
+      const p = r.u ? unitParts(r.u) : null, wk = p ? `${p.v}-${p.w}` : '0';
+      if (wk !== lastWeek) {
+        const line = el('div', 'week-head');
+        line.appendChild(el('span', null, p ? (manyVols ? `${p.v}권 · ${p.w}주차` : `${p.w}주차`) : '권 없이 올린 단어'));
+        box.appendChild(line);
+        lastWeek = wk;
+      }
+    }
     if (k !== lastKey && !(myb && qy)) {
       const h = el('div', 'day-head');
-      if (myb) h.append(el('b', null, fmtDay(k) || '날짜 없음'), el('span', null, `${count[k]}단어`));
+      if (unitb) h.append(el('b', null, r.u ? dayPairLabel(unitParts(r.u).d) : fmtDay(r.d) || '날짜 없음'), el('span', null, `${count[k]}단어`));
+      else if (myb) h.append(el('b', null, fmtDay(k) || '날짜 없음'), el('span', null, `${count[k]}단어`));
       else {
         h.append(el('b', null, `DAY ${k}`), el('span', null, `${count[k]}단어`));
         if (hasRec.has(k)) {
@@ -7068,7 +7139,7 @@ function renderList(scrollToSel) {
       box.append(h, group);
       lastKey = k;
     } else if (!group) { group = el('div', 'day-group'); box.appendChild(group); }
-    group.appendChild(wordItem(r.w, view, updateTest, { book, date: myb && !qy ? r.d : '', dates: r.all || null }));
+    group.appendChild(wordItem(r.w, view, updateTest, { book, date: myb && !qy && !unitb ? r.d : '', dates: r.all || null, unit: unitb ? r.u : '' }));
   };
   let i = 0;
   const step = n => {
@@ -7194,7 +7265,7 @@ function openAccount(mode, extra = {}) {
   ok.textContent = T[1];
   ok.classList.toggle('danger', mode === 'delete');
   const sub = {
-    signup: '친구에게 받은 초대 코드가 있어야 가입돼요. 이름은 코치와 친구들이 보는 이름이에요.',
+    signup: '친구에게 받은 초대 코드가 있어야 가입돼요. 이름은 에이전트와 친구들이 보는 이름이에요.',
     recover: '비밀번호를 잊었으면 관리자에게 초기화 코드를 받아서 새 비밀번호를 만들어요.',
     password: '바꾸면 다른 기기는 로그아웃돼요.',
     delete: '이 계정과 서버에 저장된 진도를 모두 지워요. 이 기기의 진도는 남아요. 되돌릴 수 없어요.',
@@ -7360,7 +7431,7 @@ function renderSyncStatus() {
 }
 
 // 목표일 칸 (학습 계획 화면, 시험일 위): 새 단어를 보는 마지막 날을 고름. 저장은 그다음 날(총정리를 시작하는 날)로.
-// 코치가 켜져 있으면 코치 일정의 목표일을 보여 주고, 바꾸면 그날에 맞춰 총정리 날 수를 정해 다시 짬(하루 개수 고정은 풀림). 비우면 코치가 다시 정함
+// 에이전트가 켜져 있으면 에이전트 일정의 목표일을 보여 주고, 바꾸면 그날에 맞춰 총정리 날 수를 정해 다시 짬(하루 개수 고정은 풀림). 비우면 에이전트가 다시 정함
 const goalShown = () => { const g = goalDate(); return g ? addDays(g, -1) : ''; };
 function fillGoalInput(input) {
   input.value = goalShown();
@@ -7368,7 +7439,7 @@ function fillGoalInput(input) {
   input.max = settings.exam && settings.exam > dateStr() ? addDays(settings.exam, -2) : '';
 }
 function goalNote() {
-  if (coachActive()) return settings.coachFix ? `하루 ${settings.coachFix}개 고정으로` : settings.coachReview ? '직접 정함' : '코치가 정함 · 바꿔도 돼요';
+  if (coachActive()) return settings.coachFix ? `하루 ${settings.coachFix}개 고정으로` : settings.coachReview ? '직접 정함' : '에이전트가 정함 · 바꿔도 돼요';
   const g = settings.goal, ex = settings.exam;
   if (!g) return '새 단어를 다 배울 날';
   if (!ex || ex <= dateStr()) return '시험일도 정해야 총정리';
@@ -7377,7 +7448,7 @@ function goalNote() {
 }
 function setGoal(input) {
   const v = input.value, ex = settings.exam;
-  if (cleanSweepKind(settings.sweepKind).start) setSweep({ start: '', startExam: '' }, { quiet: true }); // 목표일을 직접 바꾸면 코치와 정한 총정리 첫날은 버림
+  if (cleanSweepKind(settings.sweepKind).start) setSweep({ start: '', startExam: '' }, { quiet: true }); // 목표일을 직접 바꾸면 에이전트와 정한 총정리 첫날은 버림
   const bad = v && v < dateStr() ? '지난 날짜는 목표일로 정할 수 없어요'
     : v && ex && ex > dateStr() && addDays(v, 1) >= ex ? '목표일은 시험 전전날까지예요 (시험 전에 총정리할 날이 하루는 있어야 해요)' : '';
   if (bad) { toast(bad); fillGoalInput(input); return; }
@@ -7385,7 +7456,7 @@ function setGoal(input) {
     Object.assign(settings, { coachReview: v ? daysBetween(addDays(v, 1), ex) : 0, coachFix: 0, coachTail: '' });
     planCoach(true);
     coachMoved = false;
-    toast(v ? `${fmtDay(lastLearnDay())}까지 새 단어를 다 보게 다시 짰어요` : '목표일은 다시 코치가 정해요');
+    toast(v ? `${fmtDay(lastLearnDay())}까지 새 단어를 다 보게 다시 짰어요` : '목표일은 다시 에이전트가 정해요');
   } else {
     settings.goal = v ? addDays(v, 1) : '';
     settings.prefsAt = Date.now();
@@ -7396,7 +7467,7 @@ function setGoal(input) {
   renderHome();
 }
 
-// 학습 계획의 코치 부분: 지금 일정 한 줄 · 상의하기 · 다시 짜기 · 쉬는 요일 (예전엔 설정 > 복습에 똑같은 게 또 있었음)
+// 학습 계획의 에이전트 부분: 지금 일정 한 줄 · 상의하기 · 다시 짜기 · 쉬는 요일 (예전엔 설정 > 복습에 똑같은 게 또 있었음)
 function renderCoachPlan() {
   const g = settings.goal, ex = settings.exam;
   const coach = !!settings.coach;
@@ -7425,10 +7496,10 @@ function renderCoachPlan() {
     });
   }
   $('#btn-coach-talk').hidden = aiCoachOnline() ? !coach : !coachActive() || dateStr() >= settings.coachGoal || !leftNew();
-  $('#btn-coach-talk').textContent = aiCoachOnline() ? '코치와 이야기하기' : '일정 상의하기';
+  $('#btn-coach-talk').textContent = aiCoachOnline() ? '에이전트와 이야기하기' : '일정 상의하기';
   if (coach) {
     const today = dateStr();
-    if (!ex) cp.textContent = '시험일을 정하면 코치가 목표일과 하루 새 단어 수를 정해 줘요.';
+    if (!ex) cp.textContent = '시험일을 정하면 에이전트가 목표일과 하루 새 단어 수를 정해 줘요.';
     else if (ex <= today) cp.textContent = '시험일이 지났어요. 다음 시험일을 정하면 일정을 다시 짜요. 그때까지는 기본 방식으로 해요.';
     else {
       const gd = settings.coachGoal, rd = daysBetween(gd, ex);
@@ -7487,7 +7558,7 @@ function renderSrsGraph(iv) {
 }
 
 // ---------- 꾸미기 (js/look.js가 <head>에서 먼저 불러 둠) ----------
-const HOME_PART = { plan: '학습 계획 · 암기 진도', practice: '다시 볼 단어 · 범위 연습' }; // 코치·단어장·DAY별 진도는 아래 탭으로 옮김
+const HOME_PART = { plan: '학습 계획 · 암기 진도', practice: '다시 볼 단어 · 범위 연습' }; // 에이전트·단어장·DAY별 진도는 아래 탭으로 옮김
 // 짧은 소리 (파일 없이 Web Audio로): tone([[주파수, 길이초], …], 크기, 파형)
 // 소리 낼 때 처음 켜면 스피커·이어폰이 깨어나는 동안 늦게 들려서, 화면을 처음 누를 때 미리 켜 둠 (warmAudio)
 let audioCtx = null;
@@ -7636,15 +7707,15 @@ function renderAiStatus() {
   $('#ai-on').hidden = !key;
   if (key) $('#ai-info').textContent = navigator.onLine === false ? `${aiName()} 연결됨 · 지금은 오프라인이라 ${WORD ? '규칙대로 채점해요' : '기본 말풍선만 보여요'}`
     : `${aiName()} 연결됨 · ` + (WORD ? '규칙 채점에서 오답이 나오면 AI가 다시 확인해요' : '직접 입력에서 틀리면 AI가 왜 안 맞는지 말풍선으로 알려줘요');
-  // 코치 AI: 따로 키를 넣으면 코치 말만 그 AI가 지음 (채점은 위의 AI 그대로). 숨겨 둔 'AI 고급 설정'에서만 보임
+  // 에이전트 AI: 따로 키를 넣으면 에이전트 말만 그 AI가 지음 (채점은 위의 AI 그대로). 숨겨 둔 'AI 고급 설정'에서만 보임
   const ck = aiHasKey('coach');
   $('#ai-adv').hidden = !aiAdvOn();
-  if (key && ck) $('#ai-info').textContent += ` · 코치 말은 ${aiName('coach')}`;
+  if (key && ck) $('#ai-info').textContent += ` · 에이전트 말은 ${aiName('coach')}`;
   $('#ai-coach-off').hidden = ck;
   $('#btn-ai-coach-off').hidden = !ck;
-  $('#ai-coach-info').textContent = ck ? `${aiName('coach')} 연결됨 · 단어 코치의 말은 이 AI가 지어요 (채점은 ${key ? aiName() : '규칙대로'})`
-    : key ? `지금은 채점과 같은 AI(${aiName()})가 코치 말도 지어요. 다른 키를 넣으면 코치 말만 그 AI가 지어요.`
-      : '키를 넣으면 단어 코치의 말을 AI가 지어요. 일정 계산은 언제나 앱이 해요.';
+  $('#ai-coach-info').textContent = ck ? `${aiName('coach')} 연결됨 · 단어 에이전트의 말은 이 AI가 지어요 (채점은 ${key ? aiName() : '규칙대로'})`
+    : key ? `지금은 채점과 같은 AI(${aiName()})가 에이전트 말도 지어요. 다른 키를 넣으면 에이전트 말만 그 AI가 지어요.`
+      : '키를 넣으면 단어 에이전트의 말을 AI가 지어요. 일정 계산은 언제나 앱이 해요.';
 }
 
 // 백업 파일 하나에 예문·단어 두 모드의 진도·학습 설정과 형광펜을 모두 담음 (예전 파일은 한 모드만 들어 있음)
@@ -7902,6 +7973,7 @@ function renderMyPreview() {
   bk.append(el('span', 'muted', '넣을 단어장'), el('b', null, myDraft.book ? bookName(myDraft.book) : '고르기'), el('i', 'chev', '›'));
   bk.addEventListener('click', pickDraftBook);
   box.appendChild(bk);
+  unitPickCard(box);
   if (myDraft.note) { const n = el('div', 'card muted my-bad'); n.textContent = `AI: ${myDraft.note}`; box.appendChild(n); }
   // 카드로 만들 것 / 노트에만 둘 것 (새 내 단어와 이미 있는 내 단어만 고름. 단어책 단어는 이미 카드라 그대로)
   const pickable = entries.filter(canNote);
@@ -7968,6 +8040,55 @@ function renderMyPreview() {
   $('#btn-my-save').disabled = !todo;
   $('#btn-my-save').textContent = todo ? `${todo}개 저장` : '바뀌는 게 없어요';
 }
+// 단어책 페이지를 올릴 때: 어느 권 · 주차 · DAY에 넣을지 (사진에서 읽은 DAY가 있거나, 넣을 단어장이 이미 권으로 보는 단어장일 때만 보임)
+//  권·주차는 페이지에 없는 일이 많아서 학생이 고름(처음 값은 이 단어장에 마지막으로 넣은 곳). DAY는 AI가 페이지 머리에서 읽은 것, 틀리면 여기서 바꿈
+//  myDraft.unit = { on, v, w, map: { 읽은 DAY(없으면 0): 넣을 DAY } }
+const UNIT_MAX = { v: 12, w: 10, d: 12 };
+function draftDays() { return [...new Set(myDraft.entries.filter(e => e.act !== 'skip').map(e => e.row.day || 0))].sort((a, b) => (a || 99) - (b || 99)); }
+function unitPickCard(box) {
+  const read = draftDays(), hasDay = read.some(Boolean);
+  if (!hasDay && !isUnitBook(myDraft.book)) { myDraft.unit = null; return; }
+  if (!myDraft.unit || myDraft.unit.book !== myDraft.book) {
+    const last = lastUnit(myDraft.book);
+    const map = {};
+    // DAY를 못 읽은 줄: 읽은 DAY가 있으면 그 첫 DAY, 없으면 마지막으로 넣은 DAY 다음
+    for (const d of read) map[d] = d || (hasDay ? read.find(Boolean) : last ? Math.min(UNIT_MAX.d, (last.d || 0) + 1) : 1);
+    myDraft.unit = { book: myDraft.book, on: true, v: last ? last.v : 1, w: last ? last.w : 1, map };
+  }
+  for (const d of read) if (myDraft.unit.map[d] == null) myDraft.unit.map[d] = d || 1;
+  const u = myDraft.unit;
+  const c = el('div', 'card my-unit');
+  const head = el('label', 'switch-row');
+  const sw = el('input', 'switch');
+  sw.type = 'checkbox'; sw.setAttribute('role', 'switch'); sw.checked = u.on;
+  sw.addEventListener('change', () => { u.on = sw.checked; renderMyPreview(); });
+  head.append(el('span', null, '권 · 주차 · DAY로 넣기'), sw);
+  c.appendChild(head);
+  if (!u.on) {
+    c.appendChild(el('div', 'muted', '끄면 다른 내 단어처럼 오늘 날짜로 들어가요.'));
+    box.appendChild(c);
+    return;
+  }
+  const sel = (n, val, onPick, label, aria) => {
+    const s = el('select', 'my-unit-sel');
+    s.setAttribute('aria-label', aria);
+    for (let i = 1; i <= n; i++) { const o = el('option', null, label(i)); o.value = i; if (i === val) o.selected = true; s.appendChild(o); }
+    s.addEventListener('change', () => { onPick(+s.value); renderMyPreview(); });
+    return s;
+  };
+  const row = el('div', 'my-unit-row');
+  row.append(sel(UNIT_MAX.v, u.v, v => { u.v = v; }, i => `${i}권`, '권'), sel(UNIT_MAX.w, u.w, w => { u.w = w; }, i => `${i}주차`, '주차'));
+  c.appendChild(row);
+  const n = d => myDraft.entries.filter(e => e.act !== 'skip' && (e.row.day || 0) === d).length;
+  for (const d of read) {
+    const r = el('div', 'my-unit-row');
+    r.appendChild(el('span', 'muted', d ? `사진의 DAY ${d} · ${n(d)}개` : `DAY를 못 읽은 단어 ${n(d)}개`));
+    r.appendChild(sel(UNIT_MAX.d, u.map[d], x => { u.map[d] = x; }, i => `DAY ${i}`, d ? `사진의 DAY ${d}를 넣을 DAY` : 'DAY를 못 읽은 단어를 넣을 DAY'));
+    c.appendChild(r);
+  }
+  c.appendChild(el('div', 'muted', '단어장에선 권을 골라 보고, 주차마다 선을 긋고 DAY 1·2처럼 둘씩 묶어 보여 줘요.'));
+  box.appendChild(c);
+}
 // 확인 화면에서 넣을 단어장 고르기: 내 단어장들 + 새 단어장 만들기
 function pickDraftBook() {
   if (!myDraft) return;
@@ -7999,8 +8120,13 @@ function saveMyDraft() {
   if (!myDraft.book || !myBookList().some(b => b.id === myDraft.book)) { pickDraftBook(); return; }
   const book = myDraft.book;
   const dates = [...new Set(myDraft.entries.map(e => e.row.date).filter(Boolean))].sort().reverse();
+  // 권·주차·DAY로 넣기: 줄마다 자리('1-2-3')를 정함
+  const u = myDraft.unit && myDraft.unit.book === book && myDraft.unit.on ? myDraft.unit : null;
+  for (const en of myDraft.entries) en.unit = u ? unitCode(u.v, u.w, u.map[en.row.day || 0] || 1) : '';
   const { store, newMy, hitMy, hitBook } = applyImport(myStore, myDraft.entries, { book });
-  ui.addBook = book; save(UI_KEY, ui);
+  ui.addBook = book;
+  if (u) ui.unitLast = { ...(ui.unitLast || {}), [book]: { v: u.v, w: u.w, d: Math.max(...Object.values(u.map)) } };
+  save(UI_KEY, ui);
   saveMy(store);
   const again = restartCards([...hitMy, ...hitBook]), first = hitMy.length + hitBook.length - again;
   sync.now();
@@ -8016,7 +8142,7 @@ function saveMyDraft() {
   // 올린 단어장의 그 날짜로 (단어장 화면)
   listFilter = 'all';
   show('list', false); // 올리기 화면 자리에 (뒤로 가면 올리기 전 화면)
-  setBook(book, { dates });
+  setBook(book, u ? { vols: [u.v] } : { dates });
 }
 function exportMy() {
   const blob = new Blob(['\ufeff' + exportMyCSV(myStore)], { type: 'text/csv' });
@@ -8327,11 +8453,11 @@ function bind() {
     renderAiStatus();
   };
   $('#btn-ai-connect').addEventListener('click', () => connectKey('main', $('#ai-key'), $('#btn-ai-connect'), $('#ai-key-err'), '연결', () => toast(`${aiName()}에 연결했어요`)));
-  // 코치용 키: 연결하면 홈 말을 새 AI로 다시 짓게 저장해 둔 말을 지움
+  // 에이전트용 키: 연결하면 홈 말을 새 AI로 다시 짓게 저장해 둔 말을 지움
   const forgetCoachSay = () => { localStorage.removeItem('voca.coachsay.v1'); localStorage.removeItem('voca.word.coachsay.v1'); };
-  $('#btn-ai-coach-connect').addEventListener('click', () => connectKey('coach', $('#ai-coach-key'), $('#btn-ai-coach-connect'), $('#ai-coach-err'), '코치 AI 연결', () => { forgetCoachSay(); toast(`코치 말은 이제 ${aiName('coach')}가 지어요`); }));
+  $('#btn-ai-coach-connect').addEventListener('click', () => connectKey('coach', $('#ai-coach-key'), $('#btn-ai-coach-connect'), $('#ai-coach-err'), '에이전트 AI 연결', () => { forgetCoachSay(); toast(`에이전트 말은 이제 ${aiName('coach')}가 지어요`); }));
   $('#btn-ai-coach-off').addEventListener('click', async () => {
-    if (!(await ask({ title: '코치 AI 연결을 끊을까요?', body: '이 기기에서 코치용 키를 지워요. 코치 말은 채점과 같은 AI가 지어요.', ok: '연결 끊기' }))) return;
+    if (!(await ask({ title: '에이전트 AI 연결을 끊을까요?', body: '이 기기에서 에이전트용 키를 지워요. 에이전트 말은 채점과 같은 AI가 지어요.', ok: '연결 끊기' }))) return;
     aiDisconnect('coach');
     forgetCoachSay();
     renderAiStatus();
@@ -8339,7 +8465,7 @@ function bind() {
   $('#btn-ai-adv-hide').addEventListener('click', () => {
     setAiAdv(false);
     renderAiStatus();
-    toast(aiHasKey('coach') ? `숨겼어요. 코치 말은 계속 ${aiName('coach')}가 지어요` : '숨겼어요', 2500);
+    toast(aiHasKey('coach') ? `숨겼어요. 에이전트 말은 계속 ${aiName('coach')}가 지어요` : '숨겼어요', 2500);
   });
   $('#btn-ai-off').addEventListener('click', async () => {
     if (!(await ask({ title: 'AI 재확인 연결을 끊을까요?', body: '이 기기에서 API 키를 지우고 규칙대로 채점해요.', ok: '연결 끊기' }))) return;
@@ -8413,13 +8539,13 @@ function bind() {
   // 복습: 목표일·시험일
   $('#plan-goal-date').addEventListener('change', e => setGoal(e.target));
   $('#btn-goal-clear').addEventListener('click', () => { const i = $('#plan-goal-date'); i.value = ''; setGoal(i); });
-  // 단어 코치: 설정과 학습 계획 화면의 스위치, 일정 다시 짜기, 캐릭터를 누르면 폴짝
+  // 단어 에이전트: 설정과 학습 계획 화면의 스위치, 일정 다시 짜기, 캐릭터를 누르면 폴짝
   $('#opt-coach-plan').addEventListener('change', e => toggleCoach(e.target.checked));
   $('#btn-main-book').addEventListener('click', openMainPicker);
   onSeg('#seg-rest-x', v => setRestX(+v));
   $('#btn-coach-talk').addEventListener('click', () => talkCoach());
   $('#btn-coach-replan').addEventListener('click', () => { if (planCoach(true)) { coachMoved = false; renderHome(); toast('남은 날에 맞춰 일정을 다시 짰어요'); } });
-  // 코치 얼굴을 누르면 한 번 폴짝 뛰고 코치 바꾸기, 이름을 눌러도 바꾸기
+  // 에이전트 얼굴을 누르면 한 번 폴짝 뛰고 에이전트 바꾸기, 이름을 눌러도 바꾸기
   $('#cc-char').addEventListener('click', e => { const c = e.currentTarget; c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop'); setTimeout(changeCoach, 280); });
   $('#cc-who').addEventListener('click', changeCoach);
   // '새 버전 확인'을 빠르게(1.5초 안에 이어서) 7번 누르면 AI 고급 설정이 열림. 4번째부터 몇 번 남았는지 알려 줌
@@ -8719,7 +8845,7 @@ async function checkUpdate() {
       // 같은 새 버전으로는 한 번만 자동 새로고침 (혹시 옛 파일이 계속 오면 무한 새로고침 방지)
       try { if (sessionStorage.getItem('voca.reloadFor') === v) return; sessionStorage.setItem('voca.reloadFor', v); } catch {}
       updateReady = true;
-      if (current !== 'quiz' && !coachTalking) location.reload(); // 퀴즈 중·코치가 답하는 중이면 끝나고(홈으로 갈 때) 새로고침
+      if (current !== 'quiz' && !coachTalking) location.reload(); // 퀴즈 중·에이전트가 답하는 중이면 끝나고(홈으로 갈 때) 새로고침
     }
   } catch {}
 }

@@ -406,3 +406,63 @@ test('주 단어장 기간: 그날의 주 단어장 · 기간 정하기 · 지�
   assert.deepEqual(myCfg(d).mains, [{ d: '2026-12-19', b: '' }]);
   assert.equal(myCfg(d).main, '');
 });
+
+// 2026-12-15 사용자 요청: 단어책 페이지(이명학 수능루틴) 사진을 올리면 책 정보(뜻 전부·관련어·예문)를 다 담고, 단어장은 권 › 주차 › DAY로
+const PAGE = `${MY_HEADER}
+${MY_COLS.join(',')}
+2026-12-15,demand,demands,"v. 요구하다, 필요로 하다 / n. 요구, 수요",동,The job demands patience.,그 일은 인내심을 필요로 한다.,There is a demand for water.,물에 대한 수요가 있다.,수능루틴 DAY 1,DAY 1,require 필요로 하다,supply 공급,demanding 형 힘든,in demand 수요가 많은
+2026-12-15,multiple,,"a. 많은, 다수의",형,,,He has multiple jobs.,그는 여러 직업이 있다.,수능루틴 DAY 2,2,numerous 다수의,single 단 하나의,-,
+2026-12-15,study,,"v. 공부하다, 연구하다",동,I study at night.,나는 밤에 공부한다.,,,수능루틴 DAY 2,2,,,,
+`;
+
+test('단어책 페이지: DAY · 유의어·반의어·파생어·표현숙어 칸을 읽고 정답 화면 칸(extras)으로', async () => {
+  const { bookUnits, unitCode, XT_COLS, PHOTO_RULES } = await import('../js/mywords.js');
+  assert.match(PHOTO_RULES, /단어책 페이지 사진이면/);
+  assert.match(PHOTO_RULES, /DAILY TEST/);
+  assert.ok(CLAUDE_PROMPT.includes(XT_COLS.join(',')));
+  const { rows, bad } = parseMyText(PAGE, { today: '2026-12-15' });
+  assert.equal(bad.length, 0);
+  assert.deepEqual(rows.map(r => r.day), [1, 2, 2]);
+  assert.deepEqual(rows[0].xt, [['유의어', 'require 필요로 하다'], ['반의어', 'supply 공급'], ['파생어', 'demanding 형 힘든'], ['표현숙어', 'in demand 수요가 많은']]);
+  assert.deepEqual(rows[1].xt, [['유의어', 'numerous 다수의'], ['반의어', 'single 단 하나의']]); // '-'·빈 칸은 뺌
+  assert.equal(rows[1].meaning, 'a. 많은, 다수의');
+  // 예전 형식(출처까지만)도 그대로 읽음
+  assert.equal(parseMyText(FILE, { today: '2026-12-30' }).rows[0].day, 0);
+  // 1권 1주차에 넣기 (DAY는 줄마다)
+  const ents = matchRows(rows, BOOK).map(en => ({ ...en, unit: unitCode(1, 1, en.row.day) }));
+  const st = applyImport({ ...emptyMy(), books: { r: { n: '수능루틴', t: 1, u: 1 } } }, ents, { now: 1000, book: 'r' }).store;
+  assert.deepEqual(bookUnits(st.my.demand), { r: ['1-1-1'] });
+  assert.deepEqual(bookUnits(st.my.multiple), { r: ['1-1-2'] });
+  assert.deepEqual(bookUnits(st.hit['31|study']), { r: ['1-1-2'] }); // 단어책(능률보카)에 있는 단어도 그 자리에
+  const w = myWordObjects(st).find(x => x.word === 'demand');
+  assert.deepEqual(w.extras.map(([k]) => k), ['유의어', '반의어', '파생어', '표현숙어']);
+  assert.deepEqual(w.units, { r: ['1-1-1'] });
+  // 다음 주차에 또 나오면 두 자리 다 (같은 카드)
+  const again = matchRows(rows.slice(0, 1).map(r => ({ ...r, ex: 'Parents demand a lot.' })), BOOK, st).map(en => ({ ...en, unit: unitCode(1, 2, 1) }));
+  const st2 = applyImport(st, again, { now: 2000, book: 'r' }).store;
+  assert.deepEqual(bookUnits(st2.my.demand), { r: ['1-1-1', '1-2-1'] });
+  // 내보내면 DAY·관련어 칸도 같이, 다시 읽으면 그대로
+  const back = parseMyText(exportMyCSV(st), { today: '2026-12-15' }).rows.find(r => r.word === 'demand');
+  assert.equal(back.day, 1);
+  assert.deepEqual(back.xt, rows[0].xt);
+});
+
+test('권·주차·DAY: 두 기기 합치기는 소속(bk)과 같은 쪽 · 단어장에서 빼면 자리도 빠짐', async () => {
+  const { bookUnits, unitCode, removeFromBook, unitCmp, dayPairLabel } = await import('../js/mywords.js');
+  assert.deepEqual(['2-1-1', '1-2-3', '1-10-1', '1-2-1'].sort(unitCmp), ['1-2-1', '1-2-3', '1-10-1', '2-1-1']);
+  assert.equal(dayPairLabel(1), 'DAY 1·2');
+  assert.equal(dayPairLabel(4), 'DAY 3·4');
+  const { rows } = parseMyText(PAGE, { today: '2026-12-15' });
+  const base = { ...emptyMy(), books: { r: { n: '수능루틴', t: 1, u: 1 } } };
+  const put = (store, unit, now) => applyImport(store, matchRows(rows.slice(0, 1), BOOK, store).map(en => ({ ...en, unit })), { now, book: 'r' }).store;
+  const a = put(base, unitCode(1, 1, 1), 1000);
+  // 다른 기기가 나중에 다른 자리로 넣음 → 나중 것
+  const b = applyImport(base, matchRows(rows.slice(0, 1).map(r => ({ ...r, ex: 'Other sentence here.' })), BOOK, base).map(en => ({ ...en, unit: unitCode(3, 1, 1) })), { now: 2000, book: 'r' }).store;
+  assert.deepEqual(bookUnits(mergeMy(a, b).my.demand), { r: ['3-1-1'] });
+  assert.deepEqual(bookUnits(mergeMy(b, a).my.demand), { r: ['3-1-1'] });
+  // 단어장 두 곳에 있는 단어를 하나에서 빼면 그 단어장의 자리만 빠짐
+  const two = applyImport({ ...a, books: { ...a.books, s: { n: '다른 것', t: 2, u: 2 } } }, matchRows(rows.slice(0, 1).map(r => ({ ...r, ex: 'Third one is here.' })), BOOK, a).map(en => ({ ...en, unit: unitCode(1, 1, 5) })), { now: 3000, book: 's' }).store;
+  assert.deepEqual(bookUnits(two.my.demand), { r: ['1-1-1'], s: ['1-1-5'] });
+  const out = removeFromBook(two, { key: 'demand' }, 'r', 4000).store;
+  assert.deepEqual(bookUnits(out.my.demand), { s: ['1-1-5'] });
+});

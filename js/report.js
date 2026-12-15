@@ -12,7 +12,7 @@ export function reportRepo(loc = {}) {
 
 // 상황마다 고를 수 있는 이유 (여러 개 고를 수 있음)
 export function reportReasons(ctx) {
-  if (!ctx) return ['화면·버튼이 이상해요', '진도·동기화', '코치·AI', '느리거나 멈춰요', '기타'];
+  if (!ctx) return ['화면·버튼이 이상해요', '진도·동기화', '에이전트·AI', '느리거나 멈춰요', '기타'];
   const r = [];
   if (ctx.mode === 'syn') r.push('정답이 이상해요');
   else if (ctx.mode === 'word') r.push('채점이 이상해요');
