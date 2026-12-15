@@ -2433,92 +2433,190 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .my-usage.warn { color: var(--warn); }
 
 /* ========== 글라스 테마(리퀴드 글라스, iOS 26 느낌): <html data-skin="glass"> (설정 > 화면 > 테마, js/look.js). 밝게·어둡게 둘 다 ==========
-   생각: 콘텐츠(카드 · 예문 · 보기 · 단어장)는 iOS 기본 앱처럼 깔끔한 단색 그대로 두고, 그 위에 '떠 있는 컨트롤'만 진짜 유리로.
-   떠 있는 컨트롤 = 아래 탭(화면 아래에서 떨어진 캡슐) · 버튼(캡슐) · 토글 · 세그먼트 · 둥근 아이콘 버튼 · 알림 · 창 · 정답 시트.
-   유리 = 뒤가 거의 그대로 비치는 옅은 흐림 + 가장자리에 맺히는 얇은 빛(왼쪽 위가 밝고 오른쪽 아래에 한 번 더) + 아주 옅은 그림자.
-   예문 모드 = 파랑(#007aff), 단어 모드 = 주황. 사용자 요청(2026-12-15)으로 이 테마만 탭 바·버튼이 캡슐 모양 (화면 구성·순서는 같음) */
+   생각: iOS 26 홈 화면처럼, 큰 곡선 띠가 겹친 배경화면(화면에 고정) 위에 모든 카드와 컨트롤이 맑은 유리로 떠 있음.
+   유리 = 뒤 배경화면이 그대로 비쳐 보이는 옅은 틴트 + 가장자리에 맺히는 얇은 빛(왼쪽 위가 밝고 오른쪽 아래에 한 번 더)
+        + 가장자리 안쪽이 살짝 밝아지는 두께감 + 아주 옅은 그림자. 유리 위 글자는 효과 없이 또렷하게.
+   카드는 뒤가 고정된 배경화면뿐이라 흐림 없이 틴트만 (단어장처럼 줄이 많아도 가볍게, 카드 안의 fixed 요소도 안 깨지게).
+   뒤로 글이 지나가는 것(아래 탭 · 설정 탭 · 아래 버튼 줄 · 알림 · 창 · 정답 시트)만 흐리게 비춤.
+   예문 모드 = 보라·남색 배경화면 + 파랑, 단어 모드 = 노을빛(장미·주황) 배경화면 + 주황.
+   사용자 요청(2026-12-15)으로 이 테마만 탭 바·버튼·세그먼트가 캡슐 모양 (화면 구성·순서는 같음) */
 
 :root[data-skin="glass"][data-theme] {
-  --bg: #f2f2f7;
-  --card: #ffffff;
-  --text: #111114;
-  --text2: #3c3c43;
-  --muted: #8a8a8f;
-  --line: #e3e3e8;
-  --fill: rgba(118, 118, 128, .12);
-  --primary: #007aff;
-  --primary-soft: rgba(0, 122, 255, .11);
+  --bg: #c9c6ee;                               /* 배경화면 평균 색 (html 바탕 · 상태 표시줄) */
+  --text: #17123a;
+  --text2: #352f60;
+  --muted: #5f5a86;
+  --line: rgba(40, 30, 110, .12);
+  --fill: rgba(60, 50, 140, .09);
+  --primary: #0a6cff;
+  --primary-soft: rgba(10, 108, 255, .14);
   --on-primary: #ffffff;
-  --blank: rgba(0, 122, 255, .12);
-  --thumb: #ffffff;
-  --glow-0: var(--bg); --glow-1: var(--bg);
-  --shadow: none; --shadow-soft: none;
-  --shadow-pop: 0 24px 60px -12px rgba(0, 0, 0, .25);
-  --scrim: rgba(0, 0, 0, .2);
-  --r-xl: 24px; --r-2xl: 32px;
-  /* 맑은 유리 (탭 바 · 둥근 버튼 · 토글 손잡이): 뒤가 거의 그대로 비침 */
-  --gl-bg: rgba(255, 255, 255, .44);
-  --gl-fx: blur(10px) saturate(190%) brightness(1.04);
-  --gl-edge:
-    inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .95), inset -1px -1px 0 -.5px rgba(255, 255, 255, .7),
-    inset 0 0 10px rgba(255, 255, 255, .35), 0 0 0 .5px rgba(0, 0, 0, .07), 0 8px 24px -8px rgba(0, 0, 0, .18);
-  /* 가장자리 빛(::after 테두리 그라데이션) */
-  --gl-rim: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, .25) 30%, rgba(255, 255, 255, .08) 55%, rgba(255, 255, 255, .7) 100%);
-  /* 짙은 유리 (알림 · 창 · 정답 시트): 글을 읽어야 해서 조금 더 흐리고 진함 */
-  --gl-thick: rgba(250, 250, 252, .78);
-  --gl-thick-fx: blur(28px) saturate(180%);
-  /* 고른 칸(탭 · 세그먼트) 뒤의 렌즈 */
-  --gl-lens: rgba(118, 118, 128, .14);
-  --seg-on: #ffffff;
+  --blank: rgba(10, 108, 255, .14);
+  --ok-soft: rgba(18, 184, 134, .18); --bad-soft: rgba(250, 82, 82, .16); --danger-soft: rgba(224, 49, 49, .14);
+  --spell-soft: rgba(255, 214, 0, .22); --solo-soft: rgba(247, 103, 7, .14);
+  --glow-0: transparent; --glow-1: transparent;
+  --r-xl: 26px; --r-2xl: 34px; --r-lg: 18px;
+  /* 유리 카드 */
+  --card: rgba(255, 255, 255, .36);
+  --key-bg: rgba(255, 255, 255, .42); --key-fn: rgba(255, 255, 255, .22);
+  --shadow:
+    inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .95), inset -1.5px -1.5px 0 -.5px rgba(255, 255, 255, .55),
+    inset 0 0 0 .5px rgba(255, 255, 255, .45),
+    inset 10px 10px 22px -18px rgba(255, 255, 255, .95), inset -10px -10px 22px -18px rgba(255, 255, 255, .6),
+    0 12px 30px -14px rgba(40, 25, 110, .35);
+  --shadow-soft: var(--shadow);
+  --shadow-pop: 0 30px 70px -12px rgba(30, 20, 90, .4);
+  --scrim: rgba(20, 15, 60, .25);
+  --thumb: rgba(255, 255, 255, .7);
+  /* 맑은 유리 컨트롤 (탭 바 · 둥근 버튼): 뒤로 글이 지나가니 조금 흐리게 */
+  --gl-bg: rgba(255, 255, 255, .34);
+  --gl-fx: blur(10px) saturate(190%) brightness(1.05);
+  --gl-edge: var(--shadow);
+  --gl-rim: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, .25) 30%, rgba(255, 255, 255, .08) 55%, rgba(255, 255, 255, .75) 100%);
+  /* 짙은 유리 (알림 · 창 · 정답 시트): 글을 읽어야 해서 더 흐리고 진함 */
+  --gl-thick: rgba(244, 242, 255, .72);
+  --gl-thick-fx: blur(30px) saturate(180%);
+  --gl-lens: rgba(255, 255, 255, .5);
+  --seg-on: rgba(255, 255, 255, .85);
   --sw-on: #34c759;
+  /* 배경화면: 큰 원의 가장자리가 겹친 곡선 띠 (iOS 26 기본 배경화면 느낌). 띠 가장자리엔 얇은 빛 */
+  --wall:
+    radial-gradient(circle at 118% 108%, rgba(255, 255, 255, 0) 48vmax, rgba(255, 255, 255, .45) 69.6vmax, rgba(255, 255, 255, .85) 70vmax, transparent calc(70vmax + 1.5px)),
+    radial-gradient(circle at 118% 108%, #a9b6f2 0, #b9c2f4 70vmax, transparent calc(70vmax + 1px)),
+    radial-gradient(circle at -30% 125%, rgba(255, 255, 255, 0) 40vmax, rgba(255, 255, 255, .4) 75.6vmax, rgba(255, 255, 255, .8) 76vmax, transparent calc(76vmax + 1.5px)),
+    radial-gradient(circle at -30% 125%, #e2cdf6 0, #d7c6f5 76vmax, transparent calc(76vmax + 1px)),
+    radial-gradient(circle at 70% -40%, rgba(255, 255, 255, 0) 30vmax, rgba(255, 255, 255, .35) 54.6vmax, rgba(255, 255, 255, .7) 55vmax, transparent calc(55vmax + 1.5px)),
+    radial-gradient(circle at 70% -40%, #c4bff0 0, #bdb8ee 55vmax, transparent calc(55vmax + 1px)),
+    linear-gradient(160deg, #b7b0ea 0%, #a9a3e3 45%, #9ea8e6 100%);
 }
 :root[data-skin="glass"][data-theme="dark"] {
-  --bg: #000000;
-  --card: #1c1c1e;
-  --text: #f5f5f7;
-  --text2: #d1d1d6;
-  --muted: #8d8d93;
-  --line: #2c2c2e;
-  --fill: rgba(118, 118, 128, .24);
-  --primary: #0a84ff;
-  --primary-soft: rgba(10, 132, 255, .2);
-  --blank: rgba(10, 132, 255, .22);
-  --thumb: #636366;
-  --key-bg: #1c1c1e; --key-fn: #2c2c2e;
-  --shadow-pop: 0 24px 70px -10px rgba(0, 0, 0, .8);
-  --scrim: rgba(0, 0, 0, .45);
-  --gl-bg: rgba(255, 255, 255, .07);
-  --gl-fx: blur(10px) saturate(170%) brightness(1.1);
-  --gl-edge:
-    inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .42), inset -1px -1px 0 -.5px rgba(255, 255, 255, .2),
-    inset 0 0 12px rgba(255, 255, 255, .05), 0 0 0 .5px rgba(255, 255, 255, .06), 0 10px 28px -8px rgba(0, 0, 0, .7);
-  --gl-rim: linear-gradient(135deg, rgba(255, 255, 255, .6) 0%, rgba(255, 255, 255, .12) 30%, rgba(255, 255, 255, .04) 55%, rgba(255, 255, 255, .35) 100%);
-  --gl-thick: rgba(36, 36, 40, .74);
-  --gl-lens: rgba(255, 255, 255, .13);
-  --seg-on: #636366;
+  --bg: #2c2470;
+  --text: #ffffff;
+  --text2: #e4e0f7;
+  --muted: #c0badf;
+  --line: rgba(255, 255, 255, .13);
+  --fill: rgba(255, 255, 255, .1);
+  --primary: #3d8bff;
+  --primary-soft: rgba(80, 150, 255, .22);
+  --blank: rgba(80, 150, 255, .22);
+  --ok-soft: rgba(56, 217, 169, .18); --bad-soft: rgba(255, 107, 107, .18); --danger-soft: rgba(239, 68, 68, .18);
+  --spell-soft: rgba(217, 180, 64, .2); --solo-soft: rgba(255, 159, 67, .18);
+  --card: rgba(16, 10, 48, .3);                /* 어둡게: iOS 어두운 위젯처럼 연기 낀 유리 (밝은 띠 위에서도 글자가 읽히게) */
+  --key-bg: rgba(16, 10, 48, .3); --key-fn: rgba(255, 255, 255, .12);
+  --shadow:
+    inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .5), inset -1.5px -1.5px 0 -.5px rgba(255, 255, 255, .25),
+    inset 0 0 0 .5px rgba(255, 255, 255, .14),
+    inset 10px 10px 22px -18px rgba(255, 255, 255, .5), inset -10px -10px 22px -18px rgba(255, 255, 255, .28),
+    0 14px 34px -14px rgba(5, 0, 30, .6);
+  --shadow-pop: 0 30px 80px -10px rgba(0, 0, 0, .7);
+  --scrim: rgba(5, 0, 25, .45);
+  --thumb: rgba(255, 255, 255, .22);
+  --gl-bg: rgba(255, 255, 255, .1);
+  --gl-fx: blur(10px) saturate(140%) brightness(1.05);
+  --gl-rim: linear-gradient(135deg, rgba(255, 255, 255, .65) 0%, rgba(255, 255, 255, .12) 30%, rgba(255, 255, 255, .04) 55%, rgba(255, 255, 255, .4) 100%);
+  --gl-thick: rgba(42, 34, 92, .72);
+  --gl-lens: rgba(255, 255, 255, .2);
+  --seg-on: rgba(255, 255, 255, .26);
+  --tab-on: #9cc8ff;                           /* 고른 탭: 파란 배경화면 위에서도 보이게 밝은 파랑 */
   --sw-on: #30d158;
+  --wall:
+    radial-gradient(circle at 118% 108%, rgba(170, 185, 255, 0) 65vmax, rgba(170, 185, 255, .18) 69.5vmax, rgba(210, 215, 255, .55) 70vmax, transparent calc(70vmax + 1.5px)),
+    radial-gradient(circle at 118% 108%, #33409c 0, #3f4db0 70vmax, transparent calc(70vmax + 1px)),
+    radial-gradient(circle at -30% 125%, rgba(220, 170, 255, 0) 71vmax, rgba(220, 170, 255, .16) 75.5vmax, rgba(235, 210, 255, .5) 76vmax, transparent calc(76vmax + 1.5px)),
+    radial-gradient(circle at -30% 125%, #4c3590 0, #553c9c 76vmax, transparent calc(76vmax + 1px)),
+    radial-gradient(circle at 70% -40%, rgba(200, 180, 255, 0) 46vmax, rgba(200, 180, 255, .16) 54.5vmax, rgba(220, 205, 255, .45) 55vmax, transparent calc(55vmax + 1.5px)),
+    radial-gradient(circle at 70% -40%, #33276f 0, #3a2c7e 55vmax, transparent calc(55vmax + 1px)),
+    linear-gradient(160deg, #1f1650 0%, #271d63 45%, #1e225f 100%);
 }
-/* 단어 모드: 주황 */
-:root[data-skin="glass"][data-mode="word"] { --primary: #f27a00; --primary-soft: rgba(242, 122, 0, .12); --on-primary: #ffffff; --blank: rgba(242, 122, 0, .13); }
-:root[data-skin="glass"][data-mode="word"][data-theme="dark"] { --primary: #ff8f1f; --primary-soft: rgba(255, 143, 31, .2); --on-primary: #1c0d00; --blank: rgba(255, 143, 31, .2); }
+/* 단어 모드: 노을빛 배경화면 + 주황 */
+:root[data-skin="glass"][data-mode="word"] {
+  --bg: #f2c9c0;
+  --text: #3a1412; --text2: #5e2e28; --muted: #8a5a52;
+  --line: rgba(110, 30, 20, .12); --fill: rgba(140, 50, 30, .09);
+  --primary: #f06a00; --primary-soft: rgba(240, 106, 0, .14); --on-primary: #ffffff; --blank: rgba(240, 106, 0, .15);
+  --wall:
+    radial-gradient(circle at 118% 108%, rgba(255, 255, 255, 0) 48vmax, rgba(255, 255, 255, .45) 69.6vmax, rgba(255, 255, 255, .85) 70vmax, transparent calc(70vmax + 1.5px)),
+    radial-gradient(circle at 118% 108%, #f6b7a4 0, #f8c4b2 70vmax, transparent calc(70vmax + 1px)),
+    radial-gradient(circle at -30% 125%, rgba(255, 255, 255, 0) 40vmax, rgba(255, 255, 255, .4) 75.6vmax, rgba(255, 255, 255, .8) 76vmax, transparent calc(76vmax + 1.5px)),
+    radial-gradient(circle at -30% 125%, #fbd9c4 0, #f9cfbd 76vmax, transparent calc(76vmax + 1px)),
+    radial-gradient(circle at 70% -40%, rgba(255, 255, 255, 0) 30vmax, rgba(255, 255, 255, .35) 54.6vmax, rgba(255, 255, 255, .7) 55vmax, transparent calc(55vmax + 1.5px)),
+    radial-gradient(circle at 70% -40%, #f3b6bf 0, #f0aebb 55vmax, transparent calc(55vmax + 1px)),
+    linear-gradient(160deg, #eba0ac 0%, #ee9f98 45%, #f0b190 100%);
+}
+:root[data-skin="glass"][data-mode="word"][data-theme="dark"] {
+  --bg: #5a1f33;
+  --text: #ffffff; --text2: #f7e4e0; --muted: #e0bcb6;
+  --line: rgba(255, 255, 255, .13); --fill: rgba(255, 255, 255, .1);
+  --primary: #ff8a1f; --primary-soft: rgba(255, 138, 31, .22); --on-primary: #ffffff; --blank: rgba(255, 138, 31, .22);
+  --gl-thick: rgba(80, 30, 46, .72);
+  --tab-on: #ffc08a;
+  --card: rgba(45, 8, 22, .3); --key-bg: rgba(45, 8, 22, .3);
+  --wall:
+    radial-gradient(circle at 118% 108%, rgba(255, 190, 150, 0) 65vmax, rgba(255, 190, 150, .18) 69.5vmax, rgba(255, 215, 190, .55) 70vmax, transparent calc(70vmax + 1.5px)),
+    radial-gradient(circle at 118% 108%, #8e3424 0, #a03f2c 70vmax, transparent calc(70vmax + 1px)),
+    radial-gradient(circle at -30% 125%, rgba(255, 170, 200, 0) 71vmax, rgba(255, 170, 200, .16) 75.5vmax, rgba(255, 210, 225, .5) 76vmax, transparent calc(76vmax + 1.5px)),
+    radial-gradient(circle at -30% 125%, #6e2242 0, #7b284b 76vmax, transparent calc(76vmax + 1px)),
+    radial-gradient(circle at 70% -40%, rgba(255, 180, 160, 0) 46vmax, rgba(255, 180, 160, .16) 54.5vmax, rgba(255, 205, 190, .45) 55vmax, transparent calc(55vmax + 1.5px)),
+    radial-gradient(circle at 70% -40%, #4e182b 0, #591c31 55vmax, transparent calc(55vmax + 1px)),
+    linear-gradient(160deg, #320c21 0%, #46152a 45%, #3d1524 100%);
+}
+
+/* ---------- 배경화면: body::before(position: fixed)에 깔아서 스크롤해도 그대로, 아이패드 사파리에서도 안 밀림 ---------- */
 :root[data-skin="glass"] { background: var(--bg); }
+:root[data-skin="glass"] body:not([data-tint])::before { background: var(--wall); opacity: 1; }
+:root[data-skin="glass"] body[data-tint]::before { opacity: 1; }
+
+/* ---------- 유리 카드: 틴트(--card) + 가장자리 빛·두께(--shadow). 오늘 카드 · DAY · 예문 · 보기 · 단어장 · 설정 · 에이전트 ---------- */
+:root[data-skin="glass"] .day { border-color: transparent; }
+:root[data-skin="glass"] .day.solo { border-color: transparent; background: color-mix(in srgb, var(--solo) 22%, transparent); box-shadow: var(--shadow), inset 0 0 0 2px var(--solo); }
+:root[data-skin="glass"] .days.heat .day::before { opacity: calc(.04 + var(--p, 0) * .8); }
+:root[data-skin="glass"] :is(.chat-msg:not(.me), .chat-plan, .res-say, .q-meaning) { box-shadow: var(--shadow); }
+:root[data-skin="glass"] .chat-msg:not(.me) { background: var(--card); }
+:root[data-skin="glass"] .res-say { background: var(--card); }
+:root[data-skin="glass"] .choice.correct, :root[data-skin="glass"] .choice.wrong, :root[data-skin="glass"] .choice.picked:not(:disabled) { box-shadow: var(--shadow), inset 0 0 0 1.5px color-mix(in srgb, currentColor 55%, transparent); }
+:root[data-skin="glass"] #q-sentences.answered.ok .sent { box-shadow: var(--shadow), inset 0 0 0 2px var(--ok); }
+:root[data-skin="glass"] #q-sentences.answered.bad .sent { box-shadow: var(--shadow), inset 0 0 0 2px var(--bad); }
+/* 오늘 카드: 색 유리 (배경화면이 색 너머로 비침). 총정리 때 불 색 그라데이션은 그대로 + 광택 */
+:root[data-skin="glass"] #card-today.go:not(.sweep-mode) { background: linear-gradient(165deg, rgba(255, 255, 255, .28) 0%, rgba(255, 255, 255, 0) 45%), color-mix(in srgb, var(--go-bg) 76%, transparent); }
+:root[data-skin="glass"] #card-today.go.sweep-mode { background: linear-gradient(165deg, rgba(255, 255, 255, .25) 0%, rgba(255, 255, 255, 0) 45%), var(--go-bg); }
+:root[data-skin="glass"] #card-today.go {
+  box-shadow:
+    inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .85), inset -1.5px -1.5px 0 -.5px rgba(255, 255, 255, .45),
+    inset 12px 12px 26px -20px rgba(255, 255, 255, .9), inset -12px -12px 26px -20px rgba(255, 255, 255, .5),
+    0 16px 36px -16px color-mix(in srgb, var(--heat, var(--primary)) 80%, transparent);
+}
+:root[data-skin="glass"] #card-today:not(.go) { background: var(--card); }
+:root[data-skin="glass"] .today.go .stretch { box-shadow: none; background: transparent; } /* 오늘 카드 밑에 깔린 시작 버튼: 유리 그림자가 네모로 비치지 않게 */
+:root[data-skin="glass"] .today .stretch:disabled { background: var(--fill); }
+/* 설정 > 연결의 '처음부터 다시' 줄: 버튼이지만 목록 줄 모양이라 유리 테두리 없이 */
+:root[data-skin="glass"] #settings .reset-card .reset-row { box-shadow: none; }
+/* 직접 입력 오답 풀이 말풍선(철자 · 비슷 · 다름 · 생각 중): 짙은 유리 + 상태 색 테두리 */
+:root[data-skin="glass"] .coach { background: var(--gl-thick); -webkit-backdrop-filter: var(--gl-thick-fx); backdrop-filter: var(--gl-thick-fx); box-shadow: var(--gl-edge); }
+:root[data-skin="glass"] .coach.spell { box-shadow: var(--gl-edge), inset 0 0 0 1.5px var(--spell); }
+:root[data-skin="glass"] .coach.near { box-shadow: var(--gl-edge), inset 0 0 0 1.5px var(--ok); }
+:root[data-skin="glass"] .coach.off { box-shadow: var(--gl-edge), inset 0 0 0 1.5px var(--bad); }
+/* 카드 안 칸 · 막대 */
+:root[data-skin="glass"] .bar { background: var(--fill); }
+:root[data-skin="glass"] .bar-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 70%, #fff), var(--primary)); }
+:root[data-skin="glass"] .react-demo { background: var(--fill); }
+:root[data-skin="glass"] .chip:not(.on), :root[data-skin="glass"] .dp:not(.on) { box-shadow: inset 1px 1px 0 -.5px rgba(255, 255, 255, .7), inset 0 0 0 .5px rgba(255, 255, 255, .35); }
+:root[data-skin="glass"] .type-input { border-color: transparent; box-shadow: inset 1px 1px 0 -.5px rgba(255, 255, 255, .6), inset 0 0 0 .5px rgba(255, 255, 255, .3); }
+:root[data-skin="glass"] .type-input:focus { border-color: var(--primary); }
 
 /* ---------- 아래 탭: 화면 아래에서 떨어져 떠 있는 유리 캡슐. 고른 탭 뒤엔 렌즈 ---------- */
-:root[data-skin="glass"] .tabbar {
-  background: var(--gl-bg); -webkit-backdrop-filter: var(--gl-fx); backdrop-filter: var(--gl-fx);
-  box-shadow: var(--gl-edge);
-}
-:root[data-skin="glass"] .tabbar::after {
+:root[data-skin="glass"] .tabbar { background: var(--gl-bg); -webkit-backdrop-filter: var(--gl-fx); backdrop-filter: var(--gl-fx); box-shadow: var(--gl-edge); }
+:root[data-skin="glass"] .tabbar::after,
+:root[data-skin="glass"] #settings .set-tabs::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: var(--gl-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 :root[data-skin="glass"] .tabbar button { position: relative; isolation: isolate; color: var(--text); opacity: 1; }
-:root[data-skin="glass"] .tabbar button.on { color: var(--primary); }
+:root[data-skin="glass"] .tabbar button.on { color: var(--tab-on, var(--primary)); }
 :root[data-skin="glass"] .tabbar button.on::before {
   content: ''; position: absolute; z-index: -1; inset: 5px 2px; border-radius: var(--r-pill);
-  background: var(--gl-lens); box-shadow: inset 1px 1px 0 -.5px rgba(255, 255, 255, .5), inset -1px -1px 0 -.5px rgba(255, 255, 255, .25);
+  background: var(--gl-lens); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .8), inset -1px -1px 0 -.5px rgba(255, 255, 255, .4), 0 2px 8px -2px rgba(30, 20, 90, .2);
 }
 @media (max-width: 999.98px) {
   :root[data-skin="glass"] { --tab-gap: max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px)); --tab-h: calc(62px + var(--tab-gap) + 6px); }
@@ -2531,7 +2629,6 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   :root[data-skin="glass"] .tab-name { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: -.1px; }
   :root[data-skin="glass"] .tabbar button[data-tab="coach"].alert::after { top: 8px; }
 }
-/* 넓은 화면: 왼쪽 메뉴도 가장자리에서 떨어진 유리 판 */
 @media (min-width: 1000px) {
   :root[data-skin="glass"] .tabbar { top: 10px; left: 10px; bottom: 10px; width: calc(var(--rail-w) - 14px); padding: 14px 6px; border-radius: 30px; }
   :root[data-skin="glass"] .tabbar button { height: 62px; border-radius: 22px; }
@@ -2545,15 +2642,17 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :where(:root[data-skin="glass"]) .btn.primary,
 :root[data-skin="glass"] .chat-send:not(:disabled),
 :root[data-skin="glass"] .chat-plan .cp-ok:not(:disabled),
-:root[data-skin="glass"] .chat-msg.me {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%), var(--primary);
-  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .6), inset -1px -1px 0 -.5px rgba(255, 255, 255, .3), inset 0 0 8px rgba(255, 255, 255, .15), 0 6px 16px -8px color-mix(in srgb, var(--primary) 80%, transparent);
+:root[data-skin="glass"] .chat-msg.me,
+:root[data-skin="glass"] .sfix-pick.on {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 55%), color-mix(in srgb, var(--primary) 90%, transparent);
+  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .75), inset -1px -1px 0 -.5px rgba(255, 255, 255, .35), inset 0 0 10px rgba(255, 255, 255, .18), 0 8px 20px -10px color-mix(in srgb, var(--primary) 85%, transparent);
 }
-:root[data-skin="glass"] .today.go .stretch { box-shadow: none; background: transparent; } /* 오늘 카드 밑에 깔린 시작 버튼: 유리 그림자가 네모로 비치지 않게 */
-:where(:root[data-skin="glass"]) .btn.secondary { box-shadow: inset 1px 1px 0 -.5px rgba(255, 255, 255, .6), inset 0 0 0 .5px color-mix(in srgb, var(--primary) 18%, transparent); }
+:where(:root[data-skin="glass"]) .btn.secondary { background: var(--primary-soft); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .7), inset -1px -1px 0 -.5px rgba(255, 255, 255, .3), inset 0 0 0 .5px color-mix(in srgb, var(--primary) 20%, transparent); }
+:where(:root[data-skin="glass"]) .btn.danger { box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .6), inset 0 0 0 .5px color-mix(in srgb, var(--bad) 25%, transparent); }
 /* 둥근 아이콘 버튼 · 머리의 작은 버튼 · 예문↔단어 전환: 맑은 유리 */
-:root[data-skin="glass"] :is(.speak, .icon-btn.round, .acct-btn, .mode-switch, #btn-quit),
+:root[data-skin="glass"] :is(.speak, .icon-btn.round, .acct-btn, .mode-switch, #btn-quit, .seg.mini),
 :root[data-skin="glass"] .q-tools :is(#btn-hint, #btn-idk, #btn-qreport, #btn-qback),
+:root[data-skin="glass"] .pin-row .q-tools .btn, :root[data-skin="glass"] .more-btn,
 :root[data-skin="glass"] .kb-hint:not(.say),
 :root[data-skin="glass"] .mark-btn {
   background-color: var(--gl-bg); -webkit-backdrop-filter: var(--gl-fx); backdrop-filter: var(--gl-fx); box-shadow: var(--gl-edge);
@@ -2561,36 +2660,37 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-skin="glass"] #btn-quit { width: 40px; height: 40px; border-radius: 50%; }
 :root[data-skin="glass"] .speak { color: var(--primary); }
 :root[data-skin="glass"] .mode-switch { padding: 3px; }
-:root[data-skin="glass"] .mode-thumb { top: 3px; left: 3px; background: var(--gl-lens); box-shadow: inset 1px 1px 0 -.5px rgba(255, 255, 255, .55); }
-:root[data-skin="glass"] .mode-switch a.on { color: var(--primary); }
-/* 오늘 카드의 '시작 ›': 색 카드 위에 얹힌 맑은 유리 캡슐 */
+:root[data-skin="glass"] .mode-thumb { top: 3px; left: 3px; background: var(--gl-lens); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .8), 0 2px 6px -2px rgba(30, 20, 90, .25); }
+:root[data-skin="glass"] .mode-switch a.on { color: var(--tab-on, var(--primary)); }
+/* 오늘 카드의 '시작 ›': 색 유리 위에 얹힌 맑은 유리 캡슐 */
 :root[data-skin="glass"] .today.go .today-go {
   padding: 7px 10px 7px 16px; border-radius: var(--r-pill); color: var(--go-fg);
-  background: rgba(255, 255, 255, .2); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .75), inset -1px -1px 0 -.5px rgba(255, 255, 255, .35), inset 0 0 10px rgba(255, 255, 255, .18), 0 4px 12px -6px rgba(0, 0, 0, .3);
+  background: rgba(255, 255, 255, .2); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .85), inset -1px -1px 0 -.5px rgba(255, 255, 255, .4), inset 0 0 10px rgba(255, 255, 255, .2), 0 4px 12px -6px rgba(0, 0, 0, .3);
 }
 :root[data-skin="glass"] .today.go .today-go .chev { font-size: 20px; margin-top: -1px; }
 
-/* 단어장 아래 버튼: 띠 없이 버튼만 떠 있게 (뒤 콘텐츠가 버튼 둘레로 보임) */
-:root[data-skin="glass"] body:not([data-tint]) .sticky-bottom { background: none; -webkit-mask-image: none; mask-image: none; pointer-events: none; }
-:root[data-skin="glass"] .sticky-bottom > * { pointer-events: auto; }
-
-/* ---------- 세그먼트: 캡슐 바탕 + 고른 칸은 떠 있는 알약 ---------- */
-:root[data-skin="glass"] .seg, :root[data-skin="glass"] :is(#settings, #list) .seg { background: var(--fill); border-radius: var(--r-pill); padding: 3px; gap: 2px; }
+/* ---------- 세그먼트: 캡슐 바탕 + 고른 칸은 떠 있는 유리 알약 ---------- */
+:root[data-skin="glass"] .seg, :root[data-skin="glass"] :is(#settings, #list) .seg { background: var(--fill); border-radius: var(--r-pill); padding: 3px; gap: 2px; box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .2); }
+:root[data-skin="glass"] .seg.mini { padding: 3px; }
 :root[data-skin="glass"] .seg button { border-radius: var(--r-pill); }
-:root[data-skin="glass"] .seg button.on, :root[data-skin="glass"] :is(#settings, #list, #plan, #home) .seg button.on, :root[data-skin="glass"] :is(#settings, #plan, #home) .set-row .seg button.on {
-  background: var(--seg-on); color: var(--text); box-shadow: 0 3px 8px -2px rgba(0, 0, 0, .16), 0 0 0 .5px rgba(0, 0, 0, .04), inset 1px 1px 0 -.5px rgba(255, 255, 255, .6);
+:root[data-skin="glass"] .seg button.on, :root[data-skin="glass"] :is(#settings, #list, #plan, #home, #days) .seg button.on, :root[data-skin="glass"] :is(#settings, #plan, #home) .set-row .seg button.on {
+  background: var(--seg-on); color: var(--text);
+  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .9), inset -1px -1px 0 -.5px rgba(255, 255, 255, .4), 0 3px 8px -2px rgba(30, 20, 90, .2);
 }
-/* 설정 탭 줄은 밑줄 글자 그대로, 색만 */
-:root[data-skin="glass"] #settings .set-tabs { background: var(--bg); padding: 0 4px; border-radius: 0; gap: 20px; }
-:root[data-skin="glass"] #settings .set-tabs button { border-radius: 0; }
-:root[data-skin="glass"] #settings .set-tabs button.on { background: none; color: var(--text); box-shadow: inset 0 -2px 0 var(--text); }
-/* 단어장 위 거르기(전체 · 오답 …): 알약 버튼 줄이라 바탕 칸 없이 */
-:root[data-skin="glass"] #list .book-filters .seg { background: none; padding: 0; }
-:root[data-skin="glass"] #list .book-filters .seg button { background: var(--card); box-shadow: inset 0 0 0 .5px var(--line); }
+/* 설정 탭(공부 · 화면 · 연결): 위에 붙어 떠 있는 유리 캡슐 세그먼트 */
+:root[data-skin="glass"] #settings .set-tabs {
+  position: sticky; gap: 2px; padding: 4px; border-radius: var(--r-pill);
+  background: var(--gl-bg); -webkit-backdrop-filter: var(--gl-fx); backdrop-filter: var(--gl-fx); box-shadow: var(--gl-edge);
+}
+:root[data-skin="glass"] #settings .set-tabs button { flex: 1; padding: 8px 0; border-radius: var(--r-pill); font-size: 15px; color: var(--text2); }
+:root[data-skin="glass"] #settings .set-tabs button.on { color: var(--text); background: var(--gl-lens); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .85), inset -1px -1px 0 -.5px rgba(255, 255, 255, .4), 0 2px 8px -2px rgba(30, 20, 90, .2); }
+/* 단어장 위 거르기(전체 · 오답 …): 알약 버튼 줄이라 바탕 칸 없이, 칩마다 유리 */
+:root[data-skin="glass"] #list .book-filters .seg { background: none; padding: 0; box-shadow: none; }
+:root[data-skin="glass"] #list .book-filters .seg button { background: var(--card); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .8), inset 0 0 0 .5px rgba(255, 255, 255, .35); }
 :root[data-skin="glass"] #list .book-filters .seg button.on { background: var(--text); color: var(--bg); box-shadow: none; }
 
 /* ---------- 토글: iOS처럼 초록 캡슐 + 가로로 긴 흰 손잡이. 누르는 동안 손잡이가 유리 렌즈로 부풂 ---------- */
-:root[data-skin="glass"] .switch { background: var(--fill); box-shadow: none; }
+:root[data-skin="glass"] .switch { background: var(--fill); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .25); }
 :root[data-skin="glass"] .switch:checked { background: var(--sw-on); }
 :root[data-skin="glass"] .switch::before {
   top: 3px; left: 3px; width: 30px; height: 24px; border-radius: 12px; background: #fff;
@@ -2604,6 +2704,14 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 }
 :root[data-skin="glass"] .switch:checked:active::before { transform: translateX(14px) scale(1.22, 1.35); }
 
+/* ---------- 아래에 붙는 줄(보기 · 앱 키보드): 띠 대신 흐리게 비추는 유리, 위쪽은 서서히 ---------- */
+:root[data-skin="glass"] body:not([data-tint]) :is(.pin-choices .quiz-actions, .kb-mode .quiz-actions) {
+  background: none; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+/* 단어장 아래 버튼: 띠 없이 버튼만 떠 있게 */
+:root[data-skin="glass"] body:not([data-tint]) .sticky-bottom { background: none; -webkit-mask-image: none; mask-image: none; pointer-events: none; }
+:root[data-skin="glass"] .sticky-bottom > * { pointer-events: auto; }
+
 /* ---------- 알림: 아래 탭 위에 떠 있는 짙은 유리 (띠 대신 둥근 판) ---------- */
 :root[data-skin="glass"] .toast {
   background: var(--gl-thick); -webkit-backdrop-filter: var(--gl-thick-fx); backdrop-filter: var(--gl-thick-fx); box-shadow: var(--gl-edge);
@@ -2612,24 +2720,28 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-skin="glass"] .toast.edge { bottom: max(12px, env(safe-area-inset-bottom, 0px)); padding-bottom: 13px; }
 :root[data-skin="glass"] .toast.float { left: calc(var(--toast-l, 0px) + 16px); right: 16px; bottom: 16px; }
 
-/* ---------- 창 · 고르기 시트 · 사용법 카드 · 정답 시트: 짙은 유리 판 ---------- */
-:root[data-skin="glass"] :is(.dialog-card, .pick-card, .tour-card, .sheet-inner) {
+/* ---------- 창 · 고르기 시트 · 사용법 카드 · 정답 시트 · 에이전트 기억: 짙은 유리 판 ---------- */
+:root[data-skin="glass"] :is(.dialog-card, .pick-card, .tour-card, .sheet-inner, .chat-mem) {
   background: var(--gl-thick); -webkit-backdrop-filter: var(--gl-thick-fx); backdrop-filter: var(--gl-thick-fx);
 }
 :root[data-skin="glass"] :is(.dialog-card, .pick-card, .tour-card) { box-shadow: var(--gl-edge), var(--shadow-pop); }
 :root[data-skin="glass"] .dialog-card { border-radius: 34px; }
-:root[data-skin="glass"] .sheet-inner { border-radius: 34px 34px 0 0; box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .6), inset -1px 0 0 -.5px rgba(255, 255, 255, .3), 0 -10px 36px -10px rgba(0, 0, 0, .22); }
-:root[data-skin="glass"] .fb-card, :root[data-skin="glass"] .fb-pane .sent { background: var(--card); }
+:root[data-skin="glass"] .sheet-inner { border-radius: 34px 34px 0 0; box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .7), inset -1px 0 0 -.5px rgba(255, 255, 255, .35), 0 -10px 36px -10px rgba(20, 10, 70, .3); }
+:root[data-skin="glass"] #sfix .sfix-btns { background: var(--gl-thick); -webkit-backdrop-filter: var(--gl-thick-fx); backdrop-filter: var(--gl-thick-fx); box-shadow: 0 -1px 0 var(--line); }
+@media (min-width: 1000px) { :root[data-skin="glass"] #acct.dialog { background: var(--wall); } }
+:root[data-skin="glass"] .dialog { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+:root[data-skin="glass"] .fb-card, :root[data-skin="glass"] .fb-pane .sent { background: rgba(255, 255, 255, .4); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(255, 255, 255, .4); }
+:root[data-skin="glass"][data-theme="dark"] .fb-card, :root[data-skin="glass"][data-theme="dark"] .fb-pane .sent { background: rgba(255, 255, 255, .07); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .3), inset 0 0 0 .5px rgba(255, 255, 255, .1); }
 :root[data-skin="glass"] .fb-tabs button.on { color: var(--text); border-bottom-color: var(--text); }
-:root[data-skin="glass"] .grab { background: rgba(120, 120, 128, .35); }
+:root[data-skin="glass"] .grab { background: rgba(120, 110, 160, .45); }
+:root[data-skin="glass"] .ask-msg.me { color: var(--on-primary); }
 
-/* 미리보기 (설정 > 화면 > 테마): 깔끔한 카드 위에 떠 있는 유리 캡슐 */
-.skin-thumb.glass { background: #f2f2f7; overflow: hidden; }
-.skin-thumb.glass i { background: #fff; }
-.skin-thumb.glass i:first-child { background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%), #007aff; }
-.skin-thumb.glass::after {
-  content: ''; position: absolute; left: 14%; right: 14%; bottom: 7px; height: 15px; border-radius: 999px;
-  background: rgba(255, 255, 255, .45); -webkit-backdrop-filter: blur(3px) saturate(180%); backdrop-filter: blur(3px) saturate(180%);
-  box-shadow: inset 1px 1px 0 -.3px #fff, inset -1px -1px 0 -.3px rgba(255, 255, 255, .7), 0 0 0 .5px rgba(0, 0, 0, .08), 0 3px 8px -2px rgba(0, 0, 0, .25);
+/* 미리보기 (설정 > 화면 > 테마): 배경화면 위 유리 카드 */
+.skin-thumb.glass {
+  overflow: hidden;
+  background: radial-gradient(circle at 120% 110%, #8fa0f0 0 58%, rgba(255, 255, 255, .9) 58.5%, transparent 60%), radial-gradient(circle at -30% 125%, #c9b2f2 0 70%, rgba(255, 255, 255, .8) 70.5%, transparent 72%), linear-gradient(160deg, #a79ee6, #8f9ae0);
 }
-:root[data-mode="word"] .skin-thumb.glass i:first-child { background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%), #f27a00; }
+.skin-thumb.glass i { background: rgba(255, 255, 255, .32); box-shadow: inset 1px 1px 0 -.3px #fff, inset -1px -1px 0 -.3px rgba(255, 255, 255, .6), inset 4px 4px 8px -6px #fff, 0 3px 8px -4px rgba(40, 25, 110, .5); }
+.skin-thumb.glass i:first-child { background: linear-gradient(165deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 50%), rgba(10, 108, 255, .78); }
+:root[data-mode="word"] .skin-thumb.glass { background: radial-gradient(circle at 120% 110%, #f4a48e 0 58%, rgba(255, 255, 255, .9) 58.5%, transparent 60%), radial-gradient(circle at -30% 125%, #f8c3b0 0 70%, rgba(255, 255, 255, .8) 70.5%, transparent 72%), linear-gradient(160deg, #e891a0, #ee9f88); }
+:root[data-mode="word"] .skin-thumb.glass i:first-child { background: linear-gradient(165deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 50%), rgba(240, 106, 0, .8); }
