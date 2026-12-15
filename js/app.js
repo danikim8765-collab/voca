@@ -401,10 +401,30 @@ const putSession = s => { if (s) save(KEY.session, s); else localStorage.removeI
 const dropSession = () => putSession(null);
 const saveSession = () => (session ? session.noSave || putSession(session) : dropSession());
 
+// 알림 (토스 앱처럼): 짧은 말은 진한 회색 띠 한 줄, 설명이 붙은 긴 말은 흰 카드로 — 첫 마디는 굵은 제목, 나머지(' · '나 줄바꿈으로 나뉜 것)는 한 줄씩.
+// 긴 말은 읽을 시간을 더 줌(글자 수만큼, 7초까지). 누르면 바로 닫힘. docs/기능기록서.md '알림(토스트)'
+const TOAST_LONG = 34;
+function toastParts(msg) {
+  const s = String(msg || '').trim();
+  if (s.length <= TOAST_LONG && !s.includes('\n')) return null;
+  const segs = s.split(/\s·\s|\n+/).map(x => x.trim()).filter(Boolean);
+  if (segs.length > 1) return { title: segs[0], body: segs.slice(1) };
+  // 나눌 데가 없으면 첫 문장(…요. / …어요!)을 제목으로
+  const m = s.match(/^(.{6,}?[요다][.!?])\s+(.+)$/s);
+  return m ? { title: m[1], body: [m[2]] } : { title: '', body: [s] };
+}
 function toast(msg, ms = 2200) {
   const t = $('#toast');
-  t.textContent = msg;
+  const parts = toastParts(msg);
+  t.innerHTML = '';
+  t.classList.toggle('long', !!parts);
+  if (parts) {
+    if (parts.title) t.appendChild(el('b', 'toast-t', parts.title));
+    for (const line of parts.body) t.appendChild(el('span', 'toast-b', line));
+    ms = Math.min(7000, Math.max(ms, 2000 + String(msg).length * 45));
+  } else t.textContent = msg;
   t.hidden = false;
+  t.classList.remove('in'); void t.offsetWidth; t.classList.add('in'); // 새 알림마다 다시 올라오게
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => (t.hidden = true), ms);
 }
@@ -8330,6 +8350,7 @@ function bind() {
   $('#btn-my-file').addEventListener('click', () => $('#my-file').click());
   $('#my-file').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) checkMyText(await f.text()); });
   $('#btn-my-save').addEventListener('click', saveMyDraft);
+  $('#toast').addEventListener('click', () => { clearTimeout(toast.timer); $('#toast').hidden = true; }); // 알림은 누르면 닫힘
   $('#btn-my-export').addEventListener('click', () => { if (!myWords.length && !Object.keys(myStore.hit || {}).length) { toast('내보낼 내 단어가 없어요'); return; } exportMy(); });
   onSeg('#seg-my-per', v => setMyCfg({ per: v === 'all' ? 'all' : +v }));
   $('#btn-book-restart').addEventListener('click', restartBook);

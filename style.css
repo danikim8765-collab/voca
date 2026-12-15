@@ -546,12 +546,21 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none; } }
 input[type=range] { width: 100%; accent-color: var(--primary); margin-bottom: 8px; }
 
+/* 알림 (토스 앱처럼, app.js toast): 짧은 말 = 진한 회색 띠, 설명이 붙은 긴 말(.long) = 흰 카드에 굵은 제목 + 한 줄씩 */
 .toast {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%);
-  background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: var(--r-md); font-size: 14px; z-index: 30;
-  box-shadow: 0 6px 20px rgba(10, 20, 40, .18);
-  width: max-content; max-width: 90vw; text-align: center; white-space: pre-line;
+  position: fixed; left: 16px; right: 16px; margin: 0 auto; max-width: 440px; bottom: calc(env(safe-area-inset-bottom) + 88px);
+  background: rgba(51, 61, 75, .96); color: #fff; padding: 14px 20px; border-radius: 16px; z-index: 30;
+  font-size: 15px; font-weight: 600; line-height: 1.45; letter-spacing: -.01em; text-align: left; white-space: pre-line; word-break: keep-all;
+  box-shadow: 0 8px 28px rgba(10, 20, 40, .2); cursor: pointer;
 }
+.toast.in { animation: toast-in .26s cubic-bezier(.2, .9, .3, 1.12); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+.toast.long { background: var(--card); color: var(--text); padding: 18px 20px; border-radius: 20px; box-shadow: var(--shadow-pop); }
+.toast .toast-t { display: block; font-size: 16px; font-weight: 800; line-height: 1.4; }
+.toast .toast-b { display: block; margin-top: 6px; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--text2); }
+.toast .toast-t + .toast-b { margin-top: 8px; }
+.toast .toast-b + .toast-b { margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .toast.in { animation: none; } }
 /* 확인 창 (정말 지울까요?) */
 .dialog { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); animation: dlg-fade .18s ease-out; }
 .dialog-card { width: 100%; max-width: 320px; background: var(--card); color: var(--text); border-radius: var(--r-2xl); padding: 24px 18px 16px; text-align: center; box-shadow: var(--shadow-pop); animation: dlg-pop .24s cubic-bezier(.2, .9, .3, 1.15); }
