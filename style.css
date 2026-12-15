@@ -2174,7 +2174,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 }
 
 /* ---------- 설정 > 화면 > 테마 고르기: 두 테마의 작은 미리보기 (어느 테마에서 봐도 같은 그림) ---------- */
-.skin-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 0 10px; }
+.skin-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 14px 0 10px; }
 .skin-pick button {
   display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 8px 10px; border: 0; border-radius: var(--r-lg);
   background: none; color: var(--muted); font-size: 14px; font-weight: 700;
@@ -2431,3 +2431,212 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .od-tip { font-size: 12px; margin: 4px 0 0; }
 .my-usage { font-size: 13px; margin: 8px 2px 0; }
 .my-usage.warn { color: var(--warn); }
+
+/* ========== 글라스 테마(리퀴드 글라스): <html data-skin="glass"> (설정 > 화면 > 테마, js/look.js). 밝게·어둡게 둘 다 ==========
+   생각: 은은한 색 번짐 바탕 위에 맑은 유리판. 카드·보기는 반투명 유리(가장자리 위쪽에 빛 한 줄 + 옅은 광택),
+   화면 위에 떠서 뒤로 글이 지나가는 것(아래 탭 · 설정 탭 줄 · 정답 시트 · 창 · 알림 · 아래 고정 버튼)만 뒤를 흐리게 비춤.
+   카드는 뒤가 부드러운 번짐뿐이라 흐림(backdrop-filter) 없이 반투명만으로 같은 모습 (단어장처럼 줄이 많아도 가볍게).
+   예문 모드 = 파랑 유리(하늘·보라·민트 번짐) · 단어 모드 = 주황 유리(복숭아·장미·노랑 번짐).
+   모양은 오리지널과 같고(화면 구성·크기·위치) 색·유리만 바꿈. 색 토큰은 단어 모드·다크 블록보다 뒤에 있어서 이김 */
+
+:root[data-skin="glass"][data-theme] {
+  --bg: #eef1f8;
+  --card: rgba(255, 255, 255, .5);
+  --card-solid: rgba(248, 250, 255, .78);   /* 위에 뜨는 판(시트·창): 뒤를 흐리게 비추니 조금 더 진하게 */
+  --bar-glass: rgba(246, 248, 255, .55);    /* 아래 탭 · 고정 버튼 바탕 */
+  --text: #141826;
+  --text2: #424a5e;
+  --muted: #6f7790;
+  --line: rgba(30, 40, 90, .09);
+  --fill: rgba(110, 120, 170, .11);
+  --primary: #2f6bff;
+  --primary-soft: rgba(47, 107, 255, .13);
+  --on-primary: #ffffff;
+  --blank: rgba(47, 107, 255, .14);
+  --thumb: rgba(255, 255, 255, .9);
+  --key-bg: rgba(255, 255, 255, .62); --key-fn: rgba(255, 255, 255, .34);
+  --rim: rgba(255, 255, 255, .62);          /* 유리 가장자리 */
+  --rim-top: rgba(255, 255, 255, .95);      /* 위쪽 빛 한 줄 */
+  --sheen: linear-gradient(165deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .14) 36%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .16) 100%);
+  --shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px var(--rim), 0 10px 26px -14px rgba(40, 55, 130, .28);
+  --shadow-soft: var(--shadow);
+  --shadow-pop: 0 30px 70px -10px rgba(30, 40, 100, .32);
+  --scrim: rgba(25, 30, 60, .22);
+  --glass-blur: blur(26px) saturate(180%);
+  --gloss: rgba(255, 255, 255, .34);       /* 색 유리(오늘 카드 · 버튼) 위쪽 광택 */
+  --btn-hi: color-mix(in srgb, var(--primary) 78%, #fff);
+  --glass-bg:
+    radial-gradient(70vmax 55vmax at -5% -5%, rgba(100, 145, 255, .7), transparent 68%),
+    radial-gradient(60vmax 50vmax at 105% 18%, rgba(190, 130, 255, .55), transparent 68%),
+    radial-gradient(65vmax 55vmax at 0% 105%, rgba(70, 220, 200, .5), transparent 68%),
+    radial-gradient(55vmax 50vmax at 100% 100%, rgba(255, 150, 200, .5), transparent 68%),
+    #eef1f8;
+}
+:root[data-skin="glass"][data-theme="dark"] {
+  --bg: #0a0d18;
+  --card: rgba(255, 255, 255, .075);
+  --card-solid: rgba(24, 28, 44, .74);
+  --bar-glass: rgba(14, 17, 30, .55);
+  --text: #f1f3fa;
+  --text2: #c2c8da;
+  --muted: #8d94ab;
+  --line: rgba(255, 255, 255, .09);
+  --fill: rgba(255, 255, 255, .08);
+  --primary: #4274ff;
+  --primary-soft: rgba(92, 141, 255, .2);
+  --on-primary: #ffffff;
+  --blank: rgba(92, 141, 255, .2);
+  --thumb: rgba(255, 255, 255, .2);
+  --key-bg: rgba(255, 255, 255, .09); --key-fn: rgba(255, 255, 255, .16);
+  --rim: rgba(255, 255, 255, .1);
+  --rim-top: rgba(255, 255, 255, .2);
+  --sheen: linear-gradient(165deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, .03) 100%);
+  --shadow-pop: 0 30px 80px -10px rgba(0, 0, 0, .7);
+  --scrim: rgba(0, 0, 0, .4);
+  --gloss: rgba(255, 255, 255, .16);
+  --btn-hi: color-mix(in srgb, var(--primary) 86%, #fff);
+  --glass-bg:
+    radial-gradient(70vmax 55vmax at -5% -5%, rgba(60, 100, 255, .42), transparent 68%),
+    radial-gradient(60vmax 50vmax at 105% 18%, rgba(150, 70, 255, .34), transparent 68%),
+    radial-gradient(65vmax 55vmax at 0% 105%, rgba(0, 190, 170, .24), transparent 68%),
+    radial-gradient(55vmax 50vmax at 100% 100%, rgba(255, 80, 160, .22), transparent 68%),
+    #0a0d18;
+}
+/* 단어 모드: 주황 유리 (복숭아 · 장미 · 노랑 번짐) */
+:root[data-skin="glass"][data-mode="word"] {
+  --bg: #f8f1ec;
+  --primary: #e4572e;
+  --primary-soft: rgba(228, 87, 46, .13);
+  --on-primary: #ffffff;
+  --blank: rgba(228, 87, 46, .14);
+  --mark-bg: rgba(255, 196, 80, .55);
+  --glass-bg:
+    radial-gradient(70vmax 55vmax at -5% -5%, rgba(255, 170, 120, .55), transparent 68%),
+    radial-gradient(60vmax 50vmax at 105% 18%, rgba(255, 140, 180, .42), transparent 68%),
+    radial-gradient(65vmax 55vmax at 0% 105%, rgba(255, 215, 110, .42), transparent 68%),
+    radial-gradient(55vmax 50vmax at 100% 100%, rgba(190, 150, 255, .32), transparent 68%),
+    #f8f1ec;
+}
+:root[data-skin="glass"][data-mode="word"][data-theme="dark"] {
+  --bg: #140d0c;
+  --primary: #f0622f;
+  --primary-soft: rgba(255, 138, 92, .2);
+  --on-primary: #ffffff;
+  --blank: rgba(255, 138, 92, .2);
+  --mark-bg: rgba(255, 196, 80, .38);
+  --glass-bg:
+    radial-gradient(70vmax 55vmax at -5% -5%, rgba(255, 100, 50, .34), transparent 68%),
+    radial-gradient(60vmax 50vmax at 105% 18%, rgba(230, 50, 120, .3), transparent 68%),
+    radial-gradient(65vmax 55vmax at 0% 105%, rgba(245, 160, 0, .2), transparent 68%),
+    radial-gradient(55vmax 50vmax at 100% 100%, rgba(130, 70, 255, .22), transparent 68%),
+    #140d0c;
+}
+
+/* ---------- 바탕: 색 번짐을 화면에 고정 (body::before는 position: fixed라 아이패드 사파리에서도 안 밀림) ---------- */
+:root[data-skin="glass"] { background: var(--bg); }
+:root[data-skin="glass"] body:not([data-tint])::before { background: var(--glass-bg); opacity: 1; }
+/* DAY 박스를 밀어서 들어간 학습(유반의어 · DAY 학습)은 띠 색 빛을 그대로 */
+:root[data-skin="glass"] body[data-tint]::before { opacity: 1; }
+
+/* ---------- 유리 카드: 반투명(--card) + 가장자리 빛(--shadow) + 옅은 광택. 상태 색(정답·오답·단독 학습)이 있으면 그 색이 이김 ---------- */
+:where(:root[data-skin="glass"]) .card,
+:where(:root[data-skin="glass"]) .sent,
+:where(:root[data-skin="glass"]) .item,
+:where(:root[data-skin="glass"]) .day,
+:where(:root[data-skin="glass"]) .day-group,
+:where(:root[data-skin="glass"]) .choice,
+:where(:root[data-skin="glass"]) .chat-plan { background-image: var(--sheen); }
+:where(:root[data-skin="glass"]) .chat-msg { box-shadow: var(--shadow); }
+:root[data-skin="glass"] .item { box-shadow: var(--shadow); }
+:root[data-skin="glass"] .seg { background: var(--fill); }
+:root[data-skin="glass"] .seg button.on { box-shadow: var(--shadow); }
+:root[data-skin="glass"] :is(#settings, #list) .seg button.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent); }
+:root[data-skin="glass"] .mode-switch { background: var(--fill); box-shadow: inset 0 0 0 1px var(--rim); }
+:root[data-skin="glass"] .mode-thumb { box-shadow: inset 0 1px 0 var(--rim-top), 0 2px 8px rgba(30, 40, 90, .18); }
+:root[data-skin="glass"] .mode-switch a.on { color: var(--primary); }
+:root[data-skin="glass"] .chip:not(.on) { box-shadow: inset 0 0 0 1px var(--rim); }
+:root[data-skin="glass"] .bar { background: var(--fill); }
+:root[data-skin="glass"] .bar-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 70%, #fff), var(--primary)); }
+
+/* ---------- 오늘 카드 · 버튼: 색 유리 (위쪽 광택 + 가장자리 빛 + 색 그림자) ---------- */
+:root[data-skin="glass"] #card-today.go {
+  background: linear-gradient(170deg, var(--gloss) 0%, rgba(255, 255, 255, .05) 42%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .1) 100%), var(--go-bg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .2), 0 16px 36px -16px color-mix(in srgb, var(--heat, var(--primary)) 75%, transparent);
+}
+:root[data-skin="glass"] .today.go .stretch { box-shadow: none; } /* 카드 밑에 깔린 시작 버튼: 버튼 유리 그림자가 네모로 비쳤음 */
+:where(:root[data-skin="glass"]) .btn.primary,
+:root[data-skin="glass"] .chat-send:not(:disabled),
+:root[data-skin="glass"] .chat-plan .cp-ok:not(:disabled) {
+  background: linear-gradient(180deg, var(--btn-hi), var(--primary) 55%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .16), 0 8px 20px -10px color-mix(in srgb, var(--primary) 80%, transparent);
+}
+:root[data-skin="glass"] .chat-msg.me {
+  background: linear-gradient(180deg, var(--btn-hi), var(--primary) 60%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 16px -10px color-mix(in srgb, var(--primary) 80%, transparent);
+}
+:where(:root[data-skin="glass"]) .btn.secondary { box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent); }
+:root[data-skin="glass"] :is(.mark-btn, .icon-btn.round, .speak) { box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px var(--rim); }
+:root[data-skin="glass"] .switch { background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
+:root[data-skin="glass"] .switch:checked { background: var(--primary); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+:root[data-skin="glass"] .switch::before { background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .22), inset 0 -1px 0 rgba(0, 0, 0, .06); }
+/* 4지선다 보기: 고른(숫자) 보기는 파랑 유리 */
+:root[data-skin="glass"] .choice.correct, :root[data-skin="glass"] .choice.wrong, :root[data-skin="glass"] .choice.picked:not(:disabled) { box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); }
+
+/* ---------- 위에 떠서 뒤로 글이 지나가는 것: 흐리게 비추는 유리 ---------- */
+/* 아래 탭 · 왼쪽 메뉴 */
+:root[data-skin="glass"] .tabbar {
+  background: var(--bar-glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 var(--rim-top), 0 -1px 0 var(--line);
+}
+:root[data-skin="glass"] .tabbar button { position: relative; isolation: isolate; }
+:root[data-skin="glass"] .tabbar button.on { color: var(--primary); }
+/* 고른 탭: 아이콘 뒤에 작은 유리 알약 */
+:root[data-skin="glass"] .tabbar button.on::before {
+  content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 58px; height: 38px; margin: -19px 0 0 -29px;
+  border-radius: var(--r-pill); background: var(--primary-soft); box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+@media (min-width: 1000px) {
+  :root[data-skin="glass"] .tabbar { box-shadow: inset -1px 0 0 var(--rim), 1px 0 0 var(--line); }
+  :root[data-skin="glass"] .tabbar button.on { background: var(--primary-soft); box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent); }
+  :root[data-skin="glass"] .tabbar button.on::before { display: none; }
+}
+/* 설정 탭 줄(위에 붙는 줄): 뒤로 지나가는 카드를 흐리게 (바탕이 단색이 아니라 색 띠로 가리면 티가 남) */
+:root[data-skin="glass"] #settings .set-tabs { background: none; box-shadow: inset 0 -1px 0 var(--line); isolation: isolate; }
+:root[data-skin="glass"] #settings .set-tabs::before {
+  content: ''; position: absolute; z-index: -1; left: -16px; right: -16px; bottom: 0; top: calc(-1 * env(safe-area-inset-top, 0px) - 12px);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); /* 채도는 안 올림: 올리면 가만있을 때도 띠가 보임 */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 6px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 6px), transparent);
+}
+:root[data-skin="glass"] #settings .set-tabs button.on { color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); }
+/* 아래 고정 버튼 줄(보기 · 앱 키보드 · 단어장 아래 버튼) */
+:root[data-skin="glass"] body:not([data-tint]) :is(.pin-choices .quiz-actions, .kb-mode .quiz-actions, .sticky-bottom) {
+  background: var(--bar-glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+/* 정답 시트 · 창 · 고르기 시트 · 사용법 카드 · 에이전트 기억 */
+:root[data-skin="glass"] :is(.sheet-inner, .dialog-card, .pick-card, .tour-card) {
+  background: var(--sheen), var(--card-solid); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+:root[data-skin="glass"] .sheet-inner { box-shadow: inset 0 1px 0 var(--rim-top), 0 -12px 40px -8px rgba(20, 30, 80, .22); }
+:root[data-skin="glass"] :is(.dialog-card, .pick-card, .tour-card) { box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px var(--rim), var(--shadow-pop); }
+:root[data-skin="glass"] .chat-mem, :root[data-skin="glass"] #sfix .sfix-btns { background: var(--card-solid); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+:root[data-skin="glass"] .dialog { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+:root[data-skin="glass"] .fb-card, :root[data-skin="glass"] .fb-pane .sent { background: var(--card); box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px var(--rim); }
+:root[data-skin="glass"] .fb-tabs button.on { color: var(--primary); border-bottom-color: var(--primary); }
+:root[data-skin="glass"] .react-demo { background: var(--fill); }
+:root[data-skin="glass"] .ask-msg.me { color: var(--on-primary); }
+@media (min-width: 1000px) { :root[data-skin="glass"] #acct.dialog { background: var(--glass-bg); } }
+/* 알림: 유리 띠 */
+:root[data-skin="glass"] .toast { background: var(--card-solid); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: inset 0 1px 0 var(--rim-top), 0 -8px 24px -10px rgba(20, 30, 80, .2); }
+:root[data-skin="glass"] .toast.float { box-shadow: inset 0 1px 0 var(--rim-top), inset 0 0 0 1px var(--rim), 0 12px 30px -10px rgba(20, 30, 80, .3); }
+
+/* 미리보기 (설정 > 화면 > 테마): 번짐 바탕 위 유리 판 세 장 */
+.skin-thumb.glass {
+  overflow: hidden;
+  background: radial-gradient(90% 60% at 0% 0%, rgba(110, 155, 255, .75), transparent 70%), radial-gradient(80% 60% at 100% 30%, rgba(196, 140, 255, .6), transparent 70%), radial-gradient(90% 60% at 10% 100%, rgba(90, 225, 205, .55), transparent 70%), radial-gradient(70% 55% at 100% 100%, rgba(255, 160, 205, .55), transparent 70%), #eef1f8;
+}
+.skin-thumb.glass i { background: linear-gradient(165deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .3)); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255, 255, 255, .6), 0 4px 10px -6px rgba(40, 55, 130, .4); }
+.skin-thumb.glass i:first-child { background: linear-gradient(170deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, 0) 55%), #2f6bff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 6px 12px -6px rgba(47, 107, 255, .8); }
+:root[data-mode="word"] .skin-thumb.glass {
+  background: radial-gradient(90% 60% at 0% 0%, rgba(255, 170, 120, .75), transparent 70%), radial-gradient(80% 60% at 100% 30%, rgba(255, 140, 180, .6), transparent 70%), radial-gradient(90% 60% at 10% 100%, rgba(255, 215, 110, .6), transparent 70%), radial-gradient(70% 55% at 100% 100%, rgba(190, 150, 255, .5), transparent 70%), #f8f1ec;
+}
+:root[data-mode="word"] .skin-thumb.glass i:first-child { background: linear-gradient(170deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, 0) 55%), #e4572e; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 6px 12px -6px rgba(228, 87, 46, .8); }

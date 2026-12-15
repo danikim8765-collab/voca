@@ -27,6 +27,13 @@ test('꾸미기: 고를 수 있는 값만 남김', () => {
   assert.equal(clean({ skin: 'pink' }).skin, 'orig'); // 없는 테마 → 오리지널
 });
 
+test('꾸미기: 글라스(리퀴드 글라스) 테마는 밝기를 그대로 가짐', () => {
+  const o = clean({ skin: 'glass', theme: 'light' });
+  assert.equal(o.skin, 'glass');
+  assert.equal(o.theme, 'light');
+  assert.equal(clean({ skin: 'glass', theme: 'dark' }).theme, 'dark');
+});
+
 test('꾸미기: 없앤 강조 색·모서리·카드·퀴즈 바탕은 예전에 저장돼 있어도 버림', () => {
   const o = clean({ radius: 'square', ex: { accent: 'grape', edge: 'line', glow: 'warm' }, word: { accent: 'coral' }, size: 'l', v: 2 });
   for (const k of ['radius', 'ex', 'word', 'accent', 'edge', 'glow']) assert.ok(!(k in o), k);
