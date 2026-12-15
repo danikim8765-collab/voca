@@ -401,7 +401,7 @@ const putSession = s => { if (s) save(KEY.session, s); else localStorage.removeI
 const dropSession = () => putSession(null);
 const saveSession = () => (session ? session.noSave || putSession(session) : dropSession());
 
-// 알림 (토스 앱처럼): 짧은 말은 진한 회색 띠 한 줄, 설명이 붙은 긴 말은 흰 카드로 — 첫 마디는 굵은 제목, 나머지(' · '나 줄바꿈으로 나뉜 것)는 한 줄씩.
+// 알림: 아래 탭 바로 위에 붙는 반투명 유리 띠(toastPlace). 긴 말은 첫 마디를 굵은 제목, 나머지(' · '나 줄바꿈으로 나뉜 것)는 한 줄씩.
 // 긴 말은 읽을 시간을 더 줌(글자 수만큼, 7초까지). 누르면 바로 닫힘. docs/기능기록서.md '알림(토스트)'
 const TOAST_LONG = 34;
 function toastParts(msg) {
@@ -413,8 +413,19 @@ function toastParts(msg) {
   const m = s.match(/^(.{6,}?[요다][.!?])\s+(.+)$/s);
   return m ? { title: m[1], body: [m[2]] } : { title: '', body: [s] };
 }
+// 자리: 아래 탭이 보이면 그 바로 위, 없으면(퀴즈 등) 화면 맨 아래, 아래 탭이 왼쪽 사이드바면(넓은 화면) 오른쪽 칸 아래에 떠 있게
+function toastPlace(t) {
+  const bar = $('#tabbar');
+  const r = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
+  const on = r && r.width && r.height, side = on && r.height > r.width;
+  t.classList.toggle('float', !!side);
+  t.classList.toggle('edge', !on);
+  t.style.setProperty('--toast-b', on && !side ? `${Math.max(0, innerHeight - r.top)}px` : '0px');
+  t.style.setProperty('--toast-l', side ? `${r.right}px` : '0px');
+}
 function toast(msg, ms = 2200) {
   const t = $('#toast');
+  toastPlace(t);
   const parts = toastParts(msg);
   t.innerHTML = '';
   t.classList.toggle('long', !!parts);

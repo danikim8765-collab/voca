@@ -546,20 +546,23 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::before { transition: none; } }
 input[type=range] { width: 100%; accent-color: var(--primary); margin-bottom: 8px; }
 
-/* 알림 (토스 앱처럼, app.js toast): 짧은 말 = 진한 회색 띠, 설명이 붙은 긴 말(.long) = 흰 카드에 굵은 제목 + 한 줄씩 */
+/* 알림 (app.js toast·toastPlace): 아래 탭 바로 위에 붙는 반투명 유리 띠. 아래 탭이 없는 화면(퀴즈)은 화면 맨 아래,
+   넓은 화면(왼쪽 사이드바)은 오른쪽 칸 아래에 떠 있는 유리 카드(.float). 긴 말(.long)은 굵은 제목 + 한 줄씩 */
 .toast {
-  position: fixed; left: 16px; right: 16px; margin: 0 auto; max-width: 440px; bottom: calc(env(safe-area-inset-bottom) + 88px);
-  background: rgba(51, 61, 75, .96); color: #fff; padding: 14px 20px; border-radius: 16px; z-index: 30;
-  font-size: 15px; font-weight: 600; line-height: 1.45; letter-spacing: -.01em; text-align: left; white-space: pre-line; word-break: keep-all;
-  box-shadow: 0 8px 28px rgba(10, 20, 40, .2); cursor: pointer;
+  position: fixed; left: var(--toast-l, 0px); right: 0; bottom: var(--toast-b, 0px); z-index: 30;
+  padding: 14px 20px; border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--card) 72%, transparent); color: var(--text);
+  backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--line) 80%, transparent), 0 -6px 18px rgba(20, 30, 50, .06);
+  font-size: 15px; font-weight: 600; line-height: 1.45; letter-spacing: -.01em; text-align: left; white-space: pre-line; word-break: keep-all; cursor: pointer;
 }
-.toast.in { animation: toast-in .26s cubic-bezier(.2, .9, .3, 1.12); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
-.toast.long { background: var(--card); color: var(--text); padding: 18px 20px; border-radius: 20px; box-shadow: var(--shadow-pop); }
-.toast .toast-t { display: block; font-size: 16px; font-weight: 800; line-height: 1.4; }
-.toast .toast-b { display: block; margin-top: 6px; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--text2); }
-.toast .toast-t + .toast-b { margin-top: 8px; }
-.toast .toast-b + .toast-b { margin-top: 2px; }
+.toast.edge { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); } /* 화면 맨 아래에 붙을 때 */
+.toast.float { left: calc(var(--toast-l, 0px) + 16px); right: 16px; bottom: 16px; max-width: 560px; margin: 0 auto; border-radius: 16px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent), 0 8px 24px rgba(20, 30, 50, .10); }
+.toast.in { animation: toast-in .26s cubic-bezier(.2, .9, .3, 1.08); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+.toast .toast-t { display: block; font-size: 15px; font-weight: 700; line-height: 1.4; }
+.toast .toast-b { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--muted); }
+.toast .toast-t + .toast-b { margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .toast.in { animation: none; } }
 /* 확인 창 (정말 지울까요?) */
 .dialog { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--scrim); animation: dlg-fade .18s ease-out; }
@@ -617,7 +620,7 @@ input[type=range] { width: 100%; accent-color: var(--primary); margin-bottom: 8p
 .steps a { color: var(--primary); font-weight: 700; }
 code { background: var(--primary-soft); padding: 1px 5px; border-radius: var(--r-xs); font-size: .9em; }
 /* 앱 키보드가 떠 있을 땐 알림을 위쪽에 */
-#quiz.active.kb-mode ~ .toast { bottom: auto; top: calc(env(safe-area-inset-top) + 64px); }
+#quiz.active.kb-mode ~ .toast { bottom: auto; top: calc(env(safe-area-inset-top) + 64px); left: 16px; right: 16px; max-width: 560px; margin: 0 auto; border-radius: 16px; padding-bottom: 14px; } /* 앱 키보드가 아래를 차지할 때는 위에 떠 있는 카드 */
 
 /* 문장 빈칸에 직접 입력: 문장과 같은 글꼴·크기, 여유 있는 칸 */
 .sent .en { --typed-weight: 400; }
@@ -782,7 +785,6 @@ html.no-ptr, html.no-ptr body { overscroll-behavior-y: none; }
   --thumb: #3a3a42;
 }
 :root[data-mode="word"] .choice { font-size: calc(16px * var(--fz)); line-height: 1.45; }
-:root[data-mode="word"] .toast { box-shadow: 0 6px 20px rgba(0, 0, 0, .18); }
 
 /* 단어 모드 문제: 단어를 크게 */
 .word-card { position: relative; text-align: center; padding: 34px 18px 30px; }
@@ -2002,7 +2004,21 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 /* 고른 칩(신고 이유 등)도 고른 seg처럼 테두리가 빛나게 (2026-11-30 네온 점검) */
 :root[data-skin="neon"] :is(.chip, .dp).on { background: var(--primary-soft); color: var(--primary); box-shadow: inset 0 0 0 1px rgba(var(--halo), .55), 0 0 12px rgba(var(--halo), .25); }
 /* 알림: 오리지널처럼 흰 상자면 어두운 네온 화면에서 튀어서, 유리 카드 + 빛나는 테두리로 */
-:root[data-skin="neon"] .toast { background: rgba(14, 17, 30, .92); color: var(--text); box-shadow: inset 0 0 0 1px rgba(var(--halo), .45), 0 0 18px rgba(var(--halo), .22), 0 8px 24px rgba(0, 0, 0, .5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+:root[data-skin="neon"] .toast {
+  /* 네온: 어두운 유리 + 위쪽 가장자리에 빛나는 선(두 빛깔 그라데이션)과 위로 번지는 빛 */
+  background: linear-gradient(180deg, rgba(var(--halo), .10), rgba(var(--halo2), .04) 70%), rgba(8, 10, 22, .62);
+  backdrop-filter: blur(20px) saturate(1.7); -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  box-shadow: 0 -10px 30px -6px rgba(var(--halo), .28), inset 0 1px 0 rgba(255, 255, 255, .05);
+  color: #fff;
+}
+:root[data-skin="neon"] .toast::before {
+  content: ''; position: absolute; left: 14px; right: 14px; top: 0; height: 1.5px; border-radius: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(var(--halo)) 18%, rgb(var(--halo2)) 82%, transparent);
+  box-shadow: 0 0 8px rgba(var(--halo), .9), 0 0 18px rgba(var(--halo2), .55);
+}
+:root[data-skin="neon"] .toast.float { box-shadow: 0 0 0 1px rgba(var(--halo), .35), 0 0 24px rgba(var(--halo), .22), 0 10px 28px rgba(0, 0, 0, .5); }
+:root[data-skin="neon"] .toast .toast-t, :root[data-skin="neon"] .toast:not(.long) { text-shadow: 0 0 10px rgba(var(--halo), .55); }
+:root[data-skin="neon"] .toast .toast-b { color: rgba(var(--halo), .78); text-shadow: none; }
 /* 퀴즈 위 '· 다시 n': 다른 네온 글자처럼 빛나게 */
 :root[data-skin="neon"] #quiz-count .again { text-shadow: 0 0 4px rgba(var(--hint-glow), 1), 0 0 10px rgba(var(--hint-glow), .8), 0 0 20px rgba(var(--hint-glow), .5); }
 :root[data-skin="neon"] .switch { background: #23263a; }
