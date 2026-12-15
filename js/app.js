@@ -2467,7 +2467,7 @@ const CTRL = [
   swCtl('kbSound', '#opt-kb-sound', '키 누를 때 소리', () => LOOK.get().kbSound),
   // 설정 > 화면 · 소리
   segCtl('skin', '#seg-skin', '테마', () => LOOK.get().skin),
-  segCtl('theme', '#seg-theme', '밝기', () => LOOK.get().theme, { note: '오리지널 테마만. 네온은 늘 어두움' }),
+  segCtl('theme', '#seg-theme', '밝기', () => LOOK.get().theme, { note: '오리지널·글라스 테마만. 네온은 늘 어두움' }),
   segCtl('size', '#seg-size', '글자 크기', () => LOOK.get().size),
   segCtl('font', '#seg-font', '예문 글꼴', () => LOOK.get().font),
   segCtl('react', '#seg-react', '정답 반응', () => LOOK.get().react),
@@ -7639,7 +7639,7 @@ function renderLook() {
   const lk = LOOK.get(), neon = lk.skin === 'neon';
   setSeg('#seg-skin', lk.skin);
   for (const b of $('#seg-skin').querySelectorAll('button')) b.setAttribute('aria-checked', b.dataset.v === lk.skin);
-  // 네온은 늘 어두워서 밝기는 오리지널에서만
+  // 네온은 늘 어두워서 밝기는 오리지널·글라스에서만
   const themeRow = $('#seg-theme').closest('.set-row, .opt-row');
   if (themeRow) themeRow.hidden = neon;
   setSeg('#seg-theme', lk.theme); setSeg('#seg-size', lk.size); setSeg('#seg-font', lk.font); setSeg('#seg-react', lk.react); setSeg('#seg-kb', lk.kb);
