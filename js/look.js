@@ -1,7 +1,7 @@
 // 꾸미기 (설정 > 화면 · 소리, 앱 키보드는 설정 > 공부): 테마(오리지널·네온·글라스), 밝기, 글자 크기, 예문 글꼴, 홈에 보일 것,
-// DAY별 진도 보기, 정답 반응, 앱 키보드 높이·소리.
+// DAY별 진도 보기, 문제 화면(기본 · 읽기 중심), 정답 반응, 앱 키보드 높이·소리.
 // 첫 화면을 그리기 전에 <html> 속성(data-skin · data-theme 등)으로 붙여야 깜빡이지 않아서 모듈이 아닌 보통 스크립트 (index.html <head>).
-// 색은 테마가 정함: 오리지널은 모드마다 정해진 색(예문 인디고 · 단어 먹색), 네온은 늘 어둡게, 글라스(리퀴드 글라스)는 밝기를 따름(단색 바탕 위 모든 카드·컨트롤이 유리, 예문 파랑 · 단어 주황).
+// 색은 테마가 정함: 오리지널은 모드마다 정해진 색(예문 인디고 · 단어 먹색), 네온은 늘 어둡게, 글라스(리퀴드 글라스)는 밝기를 따름(내용은 판, 떠 있는 탭 바·버튼·보기·시트만 유리, 그 뒤 가장자리에 옅은 색 빛. 예문 파랑 · 단어 주황).
 // (예전의 강조 색·모서리·카드·퀴즈 바탕 고르기는 2026-11-28에 없앰. 저장돼 있던 값은 읽을 때 버림)
 // 동기화·백업에도 들어감(at = 바꾼 시각, 더 최근에 바꾼 기기 것으로). share를 끄면 이 기기에만 (share는 기기마다, 동기화 안 함)
 (function (root) {
@@ -14,14 +14,15 @@
     react: ['calm', 'mid', 'fun'],         // 정답 반응
     kb: ['s', 'm', 'l'],                   // 앱 키보드 키 높이
     days: ['grid', 'lines', 'heat'],       // 홈 DAY별 진도: 격자 · 줄 막대 · 잔디
+    quiz: ['card', 'read'],                // 문제 화면: 기본(예문 카드) · 읽기 중심(카드 없이 큰 예문, 보기는 아래)
   };
   var HIDE = ['coach', 'plan', 'practice', 'book', 'days']; // 홈에서 숨길 수 있는 덩어리 ('오늘' 카드는 늘 보임)
-  var DEFAULT = { skin: 'orig', theme: 'auto', size: 'm', font: 'sans', react: 'mid', kb: 'm', days: 'grid', sound: false, buzz: false, kbSound: false, hide: [], at: 0, share: true };
+  var DEFAULT = { skin: 'orig', theme: 'auto', size: 'm', font: 'sans', react: 'mid', kb: 'm', days: 'grid', quiz: 'card', sound: false, buzz: false, kbSound: false, hide: [], at: 0, share: true };
   // 꾸미기 저장 형식 판: 3부터 모드마다 따로 고르던 색·카드·바탕이 없음
   var VER = 3;
   // 상태 표시줄 색 = 바탕색
   var BAR = { ex: { light: '#f2f4f7', dark: '#0f121c' }, word: { light: '#f7f6f1', dark: '#17171a' }, neon: '#07080f',
-    glass: { light: '#f2f2f7', dark: '#000000' } };
+    glass: { light: '#eef0f6', dark: '#050608' } };
 
   var pick = function (v, list, def) { return list.indexOf(v) >= 0 ? v : def; };
   // 저장된 값을 믿지 않고 고를 수 있는 값으로만 (예전 기기·고장 난 값이면 기본값)
@@ -63,7 +64,7 @@
     var dark = neon || cur.theme === 'dark' || (cur.theme === 'auto' && !!(mq && mq.matches)); // 네온은 늘 어둡게
     var attrs = {
       'data-skin': cur.skin, 'data-theme': dark ? 'dark' : 'light', 'data-size': cur.size, 'data-font': cur.font,
-      'data-react': cur.react, 'data-kb': cur.kb, 'data-hide': cur.hide.join(' '),
+      'data-react': cur.react, 'data-kb': cur.kb, 'data-quiz': cur.quiz, 'data-hide': cur.hide.join(' '),
     };
     for (var k in attrs) doc.setAttribute(k, attrs[k]);
     doc.style.colorScheme = dark ? 'dark' : 'light'; // 날짜 칸·스크롤바도 같이

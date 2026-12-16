@@ -176,6 +176,12 @@
         </div>
       </div>
 
+      <!-- 아이패드·넓은 화면에만: 학습 범위의 DAY를 잔디 칸으로 (칸을 누르면 그 DAY 단어장, 제목을 누르면 진도 탭. app.js renderHomeDays) -->
+      <div class="card home-days" id="home-days">
+        <button class="hd-head" id="btn-home-days" type="button"><span class="label">DAY별 진도</span><i class="chev" aria-hidden="true">›</i></button>
+        <div class="hd-grid" id="home-days-grid"></div>
+      </div>
+
       <!-- 바로가기 목록: 다시 볼 단어 · 범위 순서대로 연습 (단어장은 아래 탭) -->
       <div class="card menu" id="home-menu">
         <div id="range-practice">
@@ -686,6 +692,8 @@ give up — she refused to give up her dream</pre>
         <div class="seg" id="seg-theme"><button data-v="auto">폰 설정</button><button data-v="light">밝게</button><button data-v="dark">어둡게</button></div></div>
       <div class="opt-row"><span>글자 크기</span>
         <div class="seg" id="seg-size"><button data-v="s">작게</button><button data-v="m">보통</button><button data-v="l">크게</button><button data-v="xl">더 크게</button></div></div>
+      <div class="opt-row"><span>문제 화면</span>
+        <div class="seg" id="seg-quiz"><button data-v="card">기본</button><button data-v="read">읽기 중심</button></div></div>
       <div class="opt-row"><span>예문 글꼴</span>
         <div class="seg" id="seg-font"><button data-v="sans">고딕</button><button data-v="serif">명조</button></div></div>
       <div class="opt-row"><span>정답 반응</span>

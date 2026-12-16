@@ -51,3 +51,9 @@ test('꾸미기 합치기: 바꾼 시각이 더 최근인 쪽, 기기마다인 s
   assert.equal(mergeLook(null, null), null);
   assert.ok(!('share' in shared({ share: false })));
 });
+
+test('꾸미기: 문제 화면은 기본(card) · 읽기 중심(read)만, 처음엔 기본', () => {
+  assert.equal(clean({}).quiz, 'card');
+  assert.equal(clean({ quiz: 'read' }).quiz, 'read');
+  assert.equal(clean({ quiz: 'big' }).quiz, 'card');
+});
