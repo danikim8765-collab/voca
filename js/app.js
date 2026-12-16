@@ -5,7 +5,7 @@ import {
   synAnt, mergeMarks, nearestKey, makeSynQuestion, hasSynAnt, shortMeaning, examAt, restAt, mergeChats, mergeCoachChat, mergeCoachData, sameCoachData, cleanLog, activityDigest, AGAIN_SLOTS, AGAIN_REC, AGAIN_OLD, AGAIN_FULL, cleanAgain, sameAgain, requeue, findMentioned, coachPlan, cleanRest, isRestDay, studyDays, questionKind,
   willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, dueBacklog, spreadBacklog, SPREAD_MIN, withPause, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, lapTwoStart, lapChoice, WEAK_STAGE, KEEP_SIZE,
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
-  rankWrong, wrongCSV,
+  rankWrong, wrongCSV, weekdayOf,
 } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
 import { createSync } from './sync.js';
@@ -1335,9 +1335,12 @@ function renderResume() {
   const rc = $('#resume-card'), card = $('#card-today');
   const live = !!(saved && saved.queue && saved.pos < saved.queue.length && saved.date === dateStr());
   const stage = card.dataset.stage;
-  const same = live && saved.pos > 0 && card.classList.contains('go')
+  const sameKind = live && card.classList.contains('go')
     && ((saved.mode === 'today' && stage === 'learn') || (saved.mode === 'review' && stage === 'review' && !inSweep() && !saved.part));
-  rc.hidden = !live || same;
+  const same = sameKind && saved.pos > 0;
+  // 오늘 칸과 같은 학습이면 '이어서 학습하기' 카드를 따로 두지 않음. 한 문제도 안 풀었으면(pos 0) 이어 할 것도 없어서
+  // 막대 없이 오늘 칸만 (예전엔 '이어서 학습하기 · 0/20 완료'와 오늘 칸이 같은 걸 두 번 보여 줬음)
+  rc.hidden = !live || sameKind;
   card.classList.toggle('resuming', same);
   const box = $(`#stage-${stage === 'review' ? 'review' : 'learn'}`);
   $('#today-resume')?.remove();
@@ -3846,6 +3849,8 @@ function renderPlan() {
       : nNew ? '오늘 할 건 다 했어요 👏 더 하고 싶으면 개수를 골라요.' : '이 범위의 새 단어를 다 배웠어요. 학습 범위를 넓히면 더 할 수 있어요.';
   }
   $('#today-note').textContent = note;
+  // 플래너처럼 오늘 날짜 (하루는 새벽 4시에 바뀜, core.js dateStr)
+  { const [, mo, da] = dateStr().split('-').map(Number); $('#today-date').textContent = `${mo}월 ${da}일 ${'일월화수목금토'[weekdayOf(dateStr())]}요일`; }
   // 시작할 게 있으면 카드 전체가 시작 버튼 (인디고로 칠함). 다 했거나 '더 하기'면 흰 카드
   const go = { day: true, learn: !!learnLeft, review: !!(rv.both ? rv.sweepLeft : rv.left).length, due: !!rv.dueLeft.length, extra: false }[stage];
   $('#card-today').classList.toggle('go', go);
@@ -4956,7 +4961,8 @@ function unpinChoices() {
 }
 // 읽기 중심 문제 화면: 보기를 화면 아래(엄지가 닿는 곳)에 (기본 화면은 예전처럼 예문 바로 아래).
 // 그땐 힌트·신고 버튼도 보기 위 줄에 (예문 아래 멀리 떨어져 있지 않게). 다 안 들어가면 기본처럼 화면 아래에 고정
-const choicesLow = () => !DESK && LOOK.get().quiz === 'read';
+// 아이패드(폭 700px~)는 기본 화면도 보기를 아래에: 폰 배치를 늘리면 보기 아래 절반이 비고, 패드를 쥔 손(아래 모서리)에서 멀었음 (2026-12-16)
+const choicesLow = () => !DESK && (LOOK.get().quiz === 'read' || window.innerWidth >= 700);
 function placeChoices() {
   const quiz = $('#quiz'), actions = $('#q-actions'), row = actions.querySelector('.pin-row');
   if (!quiz.classList.contains('phone-choices') || !row || !$('#feedback').hidden || (q && q.answered)) return;

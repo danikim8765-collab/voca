@@ -21,7 +21,7 @@
   // 꾸미기 저장 형식 판: 3부터 모드마다 따로 고르던 색·카드·바탕이 없음
   var VER = 3;
   // 상태 표시줄 색 = 바탕색
-  var BAR = { ex: { light: '#f2f4f7', dark: '#0f121c' }, word: { light: '#f7f6f1', dark: '#17171a' }, neon: '#07080f',
+  var BAR = { ex: { light: '#ffffff', dark: '#14161b' }, word: { light: '#ffffff', dark: '#14161b' }, neon: '#07080f',
     glass: { light: '#eef0f6', dark: '#050608' } };
 
   var pick = function (v, list, def) { return list.indexOf(v) >= 0 ? v : def; };

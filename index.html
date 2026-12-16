@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#f2f4f7">
+  <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -27,7 +27,7 @@
       } catch (e) {}
       if (word) {
         document.title = 'VOCA 단어 암기';
-        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f7f6f1');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff');
       }
     })();
   </script>
@@ -81,6 +81,7 @@
       <!-- 오늘: 학습 → 복습 → 더 하기 순서로 한 카드 안에서 바뀜 -->
       <div class="card today" id="card-today">
         <div class="today-head">
+          <span id="today-date"></span>
           <div class="label" id="today-title">오늘의 학습</div>
           <span class="tag" id="exam-dday" hidden></span>
           <span class="tag load-tag" id="load-tag" hidden></span>
