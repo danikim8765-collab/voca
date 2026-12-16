@@ -401,6 +401,79 @@ const putSession = s => { if (s) save(KEY.session, s); else localStorage.removeI
 const dropSession = () => putSession(null);
 const saveSession = () => (session ? session.noSave || putSession(session) : dropSession());
 
+// ---------- 움직임 규칙 (style.css :root의 --ease · --t-* 를 그대로 읽어 씀) ----------
+// 들어오는 건 --ease, 나가는 건 --ease-exit. 크기(width·height)는 움직이지 않고 transform·opacity만 (갤럭시에서도 매끄럽게).
+// 폰의 '동작 줄이기'면 움직이지 않고 짧게 옅어지기만 (CSS가 거리를 0으로). docs/기능기록서.md '움직임 규칙'
+const reduceMq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+let motionCache = null;
+if (reduceMq && reduceMq.addEventListener) reduceMq.addEventListener('change', () => (motionCache = null));
+function mv() {
+  if (motionCache) return motionCache;
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  const ms = n => parseFloat(v(n)) || 0;
+  return (motionCache = {
+    reduce: !!(reduceMq && reduceMq.matches),
+    ease: v('--ease') || 'ease-out', exit: v('--ease-exit') || 'ease-in',
+    tIn: ms('--t-in'), move: ms('--t-move'), out: ms('--t-out'), moveOut: ms('--t-move-out'), rise: ms('--rise'),
+  });
+}
+const canAnimate = el => !!(el && el.animate && el.isConnected);
+// 화면·다음 문제가 뚝 바뀌지 않게: 옅게 시작해 제자리로 (rise=true면 조금 아래에서 올라오며)
+function enterAnim(el, { rise = false, dur } = {}) {
+  if (!canAnimate(el)) return;
+  const m = mv(), y = rise ? m.rise : 0;
+  const a = el.animate(y ? [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none' }] : [{ opacity: 0 }, { opacity: 1 }],
+    { duration: dur || m.tIn, easing: m.ease });
+  // 새 화면을 그리는 일(문제 만들기 등)이 길어도 움직임이 그새 흘러가 버리지 않게: 첫 장면은 시작 모습에 멈춰 두고 다음 장면부터
+  a.pause();
+  requestAnimationFrame(() => { if (a.playState === 'paused') a.play(); });
+}
+// 막대 채우기: 폭은 한 번에 바꾸고, 보이는 건 가로 늘이기(scaleX)로 전 길이에서 새 길이까지 (폭을 움직이면 매 장면 배치를 다시 함)
+function fillTo(fill, r, width) {
+  const prev = fill.dataset.r === undefined ? null : Number(fill.dataset.r);
+  fill.dataset.r = String(r);
+  fill.style.width = width;
+  if (prev === null || Math.abs(prev - r) < 0.002 || r <= 0 || !canAnimate(fill)) return;
+  const m = mv();
+  if (m.reduce) return;
+  fill.animate([{ transform: `scaleX(${Math.max(0, prev / r)})` }, { transform: 'none' }], { duration: m.move, easing: m.ease });
+}
+// 닫을 때 툭 사라지지 않게: hidden이 되는 순간 복사본을 남겨 빠져나가는 움직임(style.css '.leaving')을 보여 주고 지움.
+// 원본은 그대로 바로 hidden이라 '열려 있나'를 보는 코드는 바뀌지 않음. 다시 열면 남은 복사본은 바로 지움
+const ghosts = new WeakMap();
+function dropGhost(el) { const g = ghosts.get(el); if (g) { g.remove(); ghosts.delete(el); } }
+function ghostOut(el) {
+  dropGhost(el);
+  if (!el.isConnected || el.hidden || !el.getClientRects().length) return; // 이미 숨었거나 화면째 안 보임
+  const kids = [el, ...el.querySelectorAll('*')];
+  const scrolls = [];
+  kids.forEach((k, i) => { if (k.scrollTop) scrolls.push([i, k.scrollTop]); });
+  const g = el.cloneNode(true);
+  g.classList.add('leaving');
+  g.setAttribute('aria-hidden', 'true');
+  g.removeAttribute('role');
+  g.inert = true;
+  el.after(g); // 원본 바로 뒤: 같은 CSS를 받고, 같은 id여도 $()는 원본을 먼저 찾음
+  if (scrolls.length) { const gk = [g, ...g.querySelectorAll('*')]; for (const [i, t] of scrolls) if (gk[i]) gk[i].scrollTop = t; }
+  ghosts.set(el, g);
+  const m = mv();
+  setTimeout(() => { if (ghosts.get(el) === g) dropGhost(el); }, Math.max(m.moveOut, m.out) + 80);
+}
+function exitOnHide(el) {
+  if (!el) return;
+  const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden');
+  if (!d || !d.set) return;
+  Object.defineProperty(el, 'hidden', {
+    configurable: true,
+    get() { return d.get.call(this); },
+    set(v) {
+      if (v && !d.get.call(this)) ghostOut(this);
+      else if (!v) dropGhost(this);
+      d.set.call(this, v);
+    },
+  });
+}
+
 // 알림: 아래 탭 바로 위에 붙는 반투명 유리 띠(toastPlace). 긴 말은 첫 마디를 굵은 제목, 나머지(' · '나 줄바꿈으로 나뉜 것)는 한 줄씩.
 // 긴 말은 읽을 시간을 더 줌(글자 수만큼, 7초까지). 누르면 바로 닫힘. docs/기능기록서.md '알림(토스트)'
 const TOAST_LONG = 34;
@@ -496,7 +569,9 @@ function setTint(t) { if (t) document.body.dataset.tint = t; else delete documen
 function show(id, push = true) {
   if (id === 'home') setTint(null);
   if (current === 'coach' && id !== 'coach' && coachLeave) { const f = coachLeave; coachLeave = null; f(); }
+  const was = current;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  if (was !== id) enterAnim(document.getElementById(id)); // 화면이 뚝 바뀌지 않게 옅게 시작 (옮겨 가며 움직이면 화면 안 고정된 것들이 흔들려서 투명도만)
   document.body.dataset.screen = id; // 화면별 CSS (style.css body[data-screen])
   document.documentElement.classList.toggle('no-ptr', id === 'quiz'); // 퀴즈 중엔 당겨서 새로고침 막기 (정답 시트를 끌어내리다 홈으로 가지 않게)
   if (id !== 'settings') stopKeyCapture();
@@ -1190,7 +1265,7 @@ function setRange(from, to) {
 // 진도 막대 채우기: 조금이라도 했으면(0~5%) 막대 끝에 점 하나만큼은 보이게 (예전엔 바탕과 구분이 안 됐음)
 function barTo(fill, ratio) {
   const r = Math.max(0, Math.min(1, ratio || 0));
-  fill.style.width = r > 0 ? `max(var(--bar-min, 8px), ${(r * 100).toFixed(2)}%)` : '0';
+  fillTo(fill, r, r > 0 ? `max(var(--bar-min, 8px), ${(r * 100).toFixed(2)}%)` : '0');
 }
 function renderHome() {
   checkMainSwitch();
@@ -3918,8 +3993,9 @@ function renderSweep(on, rv) {
   const end = sp.lap === 1 && lap2 ? fmtDay(addDays(lap2, -1)) : '';
   $('#sr-label').textContent = sp.keep ? '시험 주간 · 약한 단어 다시 본 것' : sp.lap === 1 ? (lap2 ? `1바퀴 · 전체 단어 · ${end}까지` : '범위 한 바퀴 · 두 모드로 다 본 단어') : '2바퀴 · 약한 단어만 한 번 더';
   $('#sr-num').textContent = `${sp.done.toLocaleString('ko-KR')} / ${sp.total.toLocaleString('ko-KR')}`;
-  $('#sr-fill').style.width = `${(Math.min(sp.done, total) / total) * 100}%`;
-  $('#sr-today').style.width = `${(Math.min(total, Math.max(sp.done, goalNow)) / total) * 100}%`;
+  const rDone = Math.min(sp.done, total) / total, rToday = Math.min(total, Math.max(sp.done, goalNow)) / total;
+  fillTo($('#sr-fill'), rDone, `${rDone * 100}%`);
+  fillTo($('#sr-today'), rToday, `${rToday * 100}%`);
 }
 
 // 총정리 끝 고르기 (학습 계획 · 총정리 홈의 총정리 계획): 시험 전날까지 / 며칠 일찍 끝내고 시험 주간은 감 유지
@@ -6313,33 +6389,47 @@ function fitFbWord() {
 }
 // 정답 시트 탭: 탭마다 시트 크기·모양이 다름 (style.css #feedback[data-tab]).
 // 뜻 = 내용만큼 낮게, 예문 = 조금 더 높게, AI = 대화창처럼 높게(빠른 질문·입력칸은 위에 고정, 이야기만 스크롤)
-// 바꿀 때 높이가 툭 바뀌지 않게 지금 높이에서 새 높이로 미끄러지듯
+// 바꿀 때 높이가 툭 바뀌지 않게 지금 높이에서 새 높이로 미끄러지듯 (높이 대신 위치(transform)를 움직임: 매 장면 배치를 다시 하지 않게)
 const calmMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function sheetPad() {
   if (wideDesk() || $('#feedback').hidden) return;
   $('.quiz-body').style.paddingBottom = `${$('#feedback .sheet-inner').offsetHeight + 16}px`;
 }
-// change()로 시트 안을 바꾸고, 높이가 바뀌었으면 전 높이에서 새 높이로 미끄러지듯
+// change()로 시트 안을 바꾸고, 높이가 바뀌었으면 위 가장자리가 전 자리에서 새 자리로 미끄러지듯.
+// 커질 때: 새 높이로 바꾼 뒤 늘어난 만큼 아래로 내려 둔 데서 제자리로.
+// 작아질 때: 줄어든 만큼 아래 여백을 잠깐 붙여 전 높이를 지킨 채 그만큼 내려가고, 끝나면 여백과 위치를 같이 되돌림(보이는 건 그대로).
+// 끌다 놓은 자리(접기)에서도 그 자리부터 이어서 움직임 (style.css .sheet-inner:not(.dragging)의 transform 전환)
 function slideSheet(change) {
   const fb = $('#feedback'), inner = fb.querySelector('.sheet-inner');
   const from = fb.hidden ? 0 : inner.offsetHeight;
-  inner.style.transition = inner.style.height = '';
+  const tf = from ? getComputedStyle(inner).transform : 'none';
+  const cur = tf && tf !== 'none' ? new DOMMatrix(tf).m42 : 0; // 끌던 자리
+  inner.style.transition = 'none';
+  inner.style.transform = inner.style.paddingBottom = '';
+  delete inner.dataset.slide;
   change();
   const to = inner.offsetHeight;
-  if (!from || Math.abs(to - from) < 3 || calmMotion() || fb.classList.contains('typing')) { sheetPad(); return; }
-  inner.style.height = `${from}px`;
+  const still = () => { inner.style.transition = ''; sheetPad(); };
+  if (!from || (Math.abs(to - from) < 3 && Math.abs(cur) < 1) || mv().reduce || wideDesk() || fb.classList.contains('typing')) { void inner.offsetHeight; still(); return; }
+  const d = from - to; // 작아지면 +
+  if (d > 0) inner.style.paddingBottom = `${parseFloat(getComputedStyle(inner).paddingBottom) + d}px`;
+  inner.style.transform = `translateY(${d > 0 ? cur : cur - d}px)`;
   void inner.offsetHeight;
-  inner.style.transition = 'height .3s cubic-bezier(.22, 1, .36, 1)';
-  inner.style.height = `${to}px`;
+  inner.style.transition = '';
+  inner.style.transform = d > 0 ? `translateY(${d}px)` : '';
   const mark = inner.dataset.slide = String(Date.now() + Math.random());
-  const end = () => {
+  const end = e => {
+    if (e && (e.target !== inner || e.propertyName !== 'transform')) return;
     inner.removeEventListener('transitionend', end);
     if (inner.dataset.slide !== mark) return; // 그새 또 바뀜
-    inner.style.transition = inner.style.height = '';
-    sheetPad();
+    delete inner.dataset.slide;
+    inner.style.transition = 'none';
+    inner.style.transform = inner.style.paddingBottom = '';
+    void inner.offsetHeight;
+    still();
   };
   inner.addEventListener('transitionend', end);
-  setTimeout(end, 400); // transitionend가 안 오는 때도 있어서
+  setTimeout(end, mv().move + 120); // transitionend가 안 오는 때도 있어서
 }
 // 정답 시트 접기: 위쪽 회색 막대(또는 단어 줄)를 아래로 끌면 단어 줄과 '계속하기'만 남기고 접혀서 예문이 다시 보임.
 // 위로 끌거나 막대·단어 줄을 누르면 다시 펼침. 예전엔 막대가 모양뿐이라 끌면 브라우저의 '당겨서 새로고침'이 돼 홈으로 갔음
@@ -6414,9 +6504,16 @@ function quitQuiz() {
 function next() {
   if (!session) return;
   if (backFrom && backFrom.s === session) { backToNow(); return; }
-  if (q && q.answered) prevQ = { s: session, q: keepView(q) };
+  const fromAns = !!(q && q.answered);
+  if (fromAns) prevQ = { s: session, q: keepView(q) };
   if (session.pos >= session.queue.length) finishSession();
-  else renderQuestion();
+  else { renderQuestion(); if (fromAns) enterQuestion(); }
+}
+// 다음 문제: 정답 시트가 내려가는 동안 새 문제가 살짝 올라오며 나타남 (내용이 뚝 바뀌지 않게)
+function enterQuestion() {
+  if (current !== 'quiz') return;
+  enterAnim($('.quiz-body'), { rise: true, dur: mv().move });
+  enterAnim($('#q-actions'), { rise: true, dur: mv().move });
 }
 
 // ---------- 앞 문제 다시 보기 (← 키, 설정 > 단축키) ----------
@@ -8457,6 +8554,8 @@ function bind() {
   $('#btn-qreport').addEventListener('click', () => { if (current === 'quiz' && q && !q.answered) openReport(reportCtx()); });
   $('#fb-tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setFbTab(b.dataset.t); });
   setupSheetDrag();
+  // 닫힐 때도 자연스럽게 나가게 (정답 시트 · 창 · 알림 · 둘러보기)
+  [$('#feedback'), $('#toast'), $('#tour'), ...document.querySelectorAll('.dialog')].forEach(exitOnHide);
   $('#btn-next').addEventListener('click', next);
   $('#btn-qback').addEventListener('click', () => goBack());
   $('#btn-res-home').addEventListener('click', () => goHome());

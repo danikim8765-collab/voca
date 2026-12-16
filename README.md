@@ -229,6 +229,7 @@
 - 작은 버튼(`.btn.small`)은 36px, 카드 머리에 붙는 건 30px
 - 아이콘은 이모지 대신 `js/app.js`의 `ICON`(선 굵기 1.9 SVG). 정적인 버튼은 `index.html`에 `data-icon="speak"`처럼 적으면 앱이 채움, 글자는 `<span class="lbl">`에 (바꿀 땐 `setLabel`)
 - 꾸미기 값으로 바뀌는 건 토큰으로: 글자 크기 `calc(19px * var(--fz))`, 키 높이 `calc(46px * var(--key-k))`, 강조 색은 `--primary`·`--primary-soft`·`--on-primary`·`--blank`(테마·모드가 정함, 네온은 빛 색 `--halo`·`--halo2`도)
+- 움직임은 `:root`의 토큰만: 곡선 `--ease`(들어오기·움직이기) · `--ease-exit`(나가기) · `--ease-pop`('신나게'만), 시간 `--t-tap` 120 · `--t-in` 240 · `--t-move` 360 · `--t-out` 180 · `--t-move-out` 260ms, 올라오는 거리 `--rise`(동작 줄이기면 0). transform·opacity만 움직이고 폭·높이는 안 움직임(막대는 `fillTo`, 정답 시트 높이는 `slideSheet`). 열리는 건 닫힐 때도 움직임: 정답 시트·창·알림·둘러보기는 `exitOnHide`로 닫히는 순간 복사본이 빠져나감(`.leaving`). 화면 바뀜·다음 문제는 `enterAnim`. 계속 도는·반짝이는 효과는 새로 안 만듦. 자세한 건 `docs/기능기록서.md` '움직임 규칙'
 - 화면별 CSS는 `body[data-screen="home"]`처럼 (`body:has(...)`는 DOM이 바뀔 때마다 문서 전체를 다시 따져서 느려서 안 씀)
 
 ## 배포 (Cloudflare Pages)
