@@ -187,6 +187,8 @@ const BOOK_CSV = 'csv';
 const csvBookName = () => bookNameOf(DATA_FILES[0]);
 const myBookList = () => myBooks(myStore);
 const bookName = id => (id === BOOK_CSV ? csvBookName() : (myBookList().find(b => b.id === id) || {}).name || DEFAULT_BOOK_NAME);
+// 진도 막대 폭: 조금이라도 했으면 막대 높이만큼은 보이게 (1%도 점으로라도. 0이면 비움)
+const barW = (n, total) => (n > 0 && total ? `max(var(--bar-min, 8px), ${Math.min(100, (n / total) * 100)}%)` : '0');
 const shortDay = d => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : '');
 const dayTag = w => (w && w.my ? '내 단어' : `DAY ${w ? w.day : ''}`);
 function applyMy() {
@@ -1238,7 +1240,7 @@ function renderHome() {
   $('#prog-done').textContent = num(mastered);
   $('#prog-total').textContent = ` / ${num(rw.length)}`;
   $('#range-sum').textContent = `${num(rw.length)}단어 중 ${num(seen)}개 배움`;
-  $('#range-bar').style.width = rw.length ? `${(mastered / rw.length) * 100}%` : '0';
+  $('#range-bar').style.width = barW(mastered, rw.length);
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
   const lo = Math.min(settings.from, settings.to), hi = Math.max(settings.from, settings.to);
   const sumBox = $('#plan-sum');
@@ -1265,10 +1267,19 @@ function renderHome() {
   setSeg('#seg-days', view);
   $('#heat-legend').hidden = view !== 'heat';
   const from = Math.min(settings.from, settings.to), to = Math.max(settings.from, settings.to);
+  const hd = $('#hd-grid');
+  hd.innerHTML = '';
   for (const d of days) {
     const dw = dayWords(d);
     let seen = 0, m = 0, wr = 0;
     for (const w of dw) { const s = stats[w.id]; if (s) seen++; if (isMastered(s)) m++; if (isWrongNote(s)) wr++; }
+    // 홈의 DAY 진도 칸 (패드·넓은 화면): 잔디처럼 배운 것·외운 것을 합쳐 진하기로
+    if (d >= from && d <= to) {
+      const p = (seen + m) / (2 * dw.length || 1);
+      const c = el('i', p > .55 ? 'dense' : null, String(d));
+      c.style.setProperty('--p', p.toFixed(3));
+      hd.appendChild(c);
+    }
     const wrap = el('div', 'day-wrap');
     const b = el('button', 'day' + (d >= from && d <= to ? ' sel' : ''));
     if (view === 'heat') { const p = (seen + m) / (2 * dw.length || 1); b.style.setProperty('--p', p.toFixed(3)); b.classList.toggle('dense', p > .55); }
@@ -1277,9 +1288,9 @@ function renderHome() {
     // 막대: 학습한 단어는 연하게, 암기 완료(14일 간격까지 올라간 단어)는 진하게
     const bar = el('div', 'bar two');
     const fs = el('div', 'bar-fill seen');
-    fs.style.width = `${(seen / dw.length) * 100}%`;
+    fs.style.width = barW(seen, dw.length);
     const f = el('div', 'bar-fill');
-    f.style.width = `${(m / dw.length) * 100}%`;
+    f.style.width = barW(m, dw.length);
     bar.append(fs, f);
     b.appendChild(bar);
     if (d === soloDay) b.classList.add('solo');
@@ -1293,18 +1304,42 @@ function renderHome() {
     grid.appendChild(wrap);
   }
   swipeHintOnce(grid);
+  $('#hd-sum').textContent = from === to ? `DAY ${from}` : `DAY ${from}~${to}`;
+  // 칸 수: 한 줄에 들어가는 만큼(칸 46px쯤)으로 줄 수를 정한 뒤 줄마다 고르게 나눔 (25칸이면 13 + 12, 12 + 12 + 1이 아니라)
+  const hdN = hd.childElementCount, hdFit = Math.max(5, Math.floor(((hd.clientWidth || (window.innerWidth >= 1000 ? 420 : Math.min(window.innerWidth, 760) - 96)) + 6) / 52));
+  hd.style.setProperty('--cols', String(Math.ceil(hdN / Math.ceil(hdN / hdFit || 1)) || 1));
 
+  renderResume();
+  applyView();
+  renderSweepHome();
+}
+
+// 하던 학습 이어하기. 오늘 카드를 눌러도 그 학습이 이어지는 경우(오늘의 학습 · 오늘 복습, startSession이 이어 줌)엔
+// 따로 카드를 두지 않고 오늘 카드 안에 'n/m 완료' 막대와 '이어하기'로 (예전엔 '이어서 학습하기'와 '오늘의 학습'이 같은 걸 두 번 보여 줬음).
+// 다른 학습(범위 순서대로 연습 · 다시 볼 단어 · DAY 학습 …)을 하던 중이면 예전처럼 위에 '이어서 학습하기' 카드
+function renderResume() {
   const saved = load(KEY.session, null);
-  const rc = $('#resume-card');
-  if (saved && saved.queue && saved.pos < saved.queue.length && saved.date === dateStr()) {
-    rc.hidden = false;
+  const rc = $('#resume-card'), card = $('#card-today'), st = card.dataset.stage;
+  const live = !!(saved && saved.queue && saved.pos < saved.queue.length && saved.date === dateStr());
+  const inToday = live && card.classList.contains('go') && (
+    (st === 'learn' && saved.mode === 'today')
+    || ((st === 'review' || st === 'due') && saved.mode === 'review' && (!inSweep() || (saved.part || '') === (st === 'due' ? 'due' : 'sweep'))));
+  rc.hidden = !live || inToday;
+  if (live && !inToday) {
     // 좁으면 '학습 이름'과 '몇 개 완료' 사이에서만 줄이 바뀌게 (낱말 중간 '완/료'에서 갈리지 않게)
     const info = $('#resume-info');
     info.innerHTML = '';
     info.append(saved.label, ' · ', el('span', 'nobr', `${saved.done.length}/${saved.total} 완료`));
-  } else rc.hidden = true;
-  applyView();
-  renderSweepHome();
+  }
+  $('#today-resume').hidden = !inToday;
+  card.classList.toggle('resuming', inToday);
+  if (inToday) {
+    $('#tr-fill').style.width = barW(saved.done.length, saved.total);
+    $('#tr-text').textContent = `${saved.done.length}/${saved.total} 완료`;
+  }
+  card.querySelectorAll('.today-go').forEach(g => { g.firstChild.textContent = inToday ? '이어하기' : '시작'; });
+  const btn = st === 'learn' ? $('#btn-start') : $('#btn-review');
+  if (inToday) btn.textContent = `${saved.label} 이어하기`;
 }
 
 // ---------- 총정리 홈 ----------
@@ -2470,6 +2505,7 @@ const CTRL = [
   segCtl('theme', '#seg-theme', '밝기', () => LOOK.get().theme, { note: '오리지널·글라스 테마만. 네온은 늘 어두움' }),
   segCtl('size', '#seg-size', '글자 크기', () => LOOK.get().size),
   segCtl('font', '#seg-font', '예문 글꼴', () => LOOK.get().font),
+  segCtl('quiz', '#seg-quiz', '퀴즈 화면', () => LOOK.get().quiz, { note: '카드형 = 예문마다 카드 · 읽기 중심 = 카드 없이 큰 예문, 보기는 아래쪽' }),
   segCtl('react', '#seg-react', '정답 반응', () => LOOK.get().react),
   swCtl('sound', '#opt-fx-sound', '맞히면 효과음', () => LOOK.get().sound),
   swCtl('buzz', '#opt-fx-buzz', '틀리면 진동', () => LOOK.get().buzz, { when: () => !!navigator.vibrate }),
@@ -3795,6 +3831,7 @@ function renderPlan() {
   // 시작할 게 있으면 카드 전체가 시작 버튼 (인디고로 칠함). 다 했거나 '더 하기'면 흰 카드
   const go = { day: true, learn: !!learnLeft, review: !!(rv.both ? rv.sweepLeft : rv.left).length, due: !!rv.dueLeft.length, extra: false }[stage];
   $('#card-today').classList.toggle('go', go);
+  renderResume();
   // 에이전트가 켜져 있으면 하루 새 단어 수는 에이전트가 정함 (버튼은 흐리게)
   const ca = coachActive(), vac = !mainIsCsv();
   $('#seg-new').classList.toggle('dim', ca || vac);
@@ -4655,7 +4692,7 @@ function quizProgress() {
   const total = Math.max(1, session.total), done = Math.min(total, session.done.length);
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
-  $('#quiz-bar').style.width = `${fill * 100}%`;
+  $('#quiz-bar').style.width = barW(fill, 1);
   showBackBtn();
   const again = againLeft();
   const box = $('#quiz-count');
@@ -4904,6 +4941,8 @@ function placeChoices() {
   if (!quiz.classList.contains('phone-choices') || !row || !$('#feedback').hidden || (q && q.answered)) return;
   unpinChoices();
   row.hidden = !row.dataset.lean;
+  // 읽기 중심 퀴즈: 보기가 늘 화면 아래라 힌트·신고 버튼도 보기 위 줄로 (예문 밑에 홀로 떠 있지 않게)
+  if (LOOK.get().quiz === 'read') { row.hidden = false; row.firstChild.appendChild(qTools); }
   const bottom = actions.getBoundingClientRect().bottom + window.scrollY;
   if (bottom > window.innerHeight - 4) {
     quiz.classList.add('pin-choices');
@@ -5922,7 +5961,10 @@ function openSheet(w, more = []) {
   const card = el('div', 'fb-card');
   const tags = el('div', 'fb-tags');
   if (w.pos) tags.appendChild(el('span', 'tag', w.pos));
-  tags.appendChild(el('span', 'tag', dayTag(w)));
+  // DAY는 문제 위(DAY 27)에 이미 있으면 시트에선 빼요 (같은 배지가 화면에 두 번 보였음)
+  const qd = $('#q-day');
+  if (!(current === 'quiz' && qd && !qd.hidden && qd.textContent === dayTag(w))) tags.appendChild(el('span', 'tag', dayTag(w)));
+  tags.hidden = !tags.childElementCount;
   card.append(tags, el('div', 'fb-meaning', formatMeaning(w.meaning)));
   if (!qWord() && !(q && q.syn) && answerParts(w.blank).length > 1) card.appendChild(el('div', 'muted', `빈칸: ${displayAnswer(w)}`));
   mean.appendChild(card);
@@ -7642,7 +7684,7 @@ function renderLook() {
   // 네온은 늘 어두워서 밝기는 오리지널·글라스에서만
   const themeRow = $('#seg-theme').closest('.set-row, .opt-row');
   if (themeRow) themeRow.hidden = neon;
-  setSeg('#seg-theme', lk.theme); setSeg('#seg-size', lk.size); setSeg('#seg-font', lk.font); setSeg('#seg-react', lk.react); setSeg('#seg-kb', lk.kb);
+  setSeg('#seg-theme', lk.theme); setSeg('#seg-size', lk.size); setSeg('#seg-font', lk.font); setSeg('#seg-react', lk.react); setSeg('#seg-kb', lk.kb); setSeg('#seg-quiz', lk.quiz);
   $('#opt-look-share').checked = lk.share;
   $('#opt-fx-sound').checked = lk.sound; $('#opt-fx-buzz').checked = lk.buzz; $('#opt-kb-sound').checked = lk.kbSound;
   $('#row-fx-buzz').hidden = !navigator.vibrate; // 아이폰 사파리는 웹 진동이 안 됨
@@ -8329,6 +8371,7 @@ function bind() {
   $('#extra-range').addEventListener('input', e => { settings.extraN = +e.target.value; saveSettings(); renderPlan(); });
   $('#btn-wrong').addEventListener('click', () => startSession('wrong'));
   $('#btn-order').addEventListener('click', startOrder);
+  $('#home-days').addEventListener('click', () => openTab('days'));
   $('#btn-resume').addEventListener('click', resumeSession);
   $('#btn-resume-drop').addEventListener('click', async () => {
     if (!(await ask({ title: '정말 지울까요?', body: '이어하던 학습 기록이 지워져요.\n지운 기록은 되돌릴 수 없어요.', ok: '지우기', danger: true }))) return;
@@ -8404,7 +8447,7 @@ function bind() {
   $('#opt-appkb').addEventListener('change', e => { settings.appKeyboard = e.target.checked; saveSettings(); });
   $('#opt-simplehome').addEventListener('change', e => { ui.simpleHome = e.target.checked; save(UI_KEY, ui); applyHomeLayout(); });
   // 꾸미기 (js/look.js): 누르면 바로 앱 전체에 보임
-  for (const [sel, k] of [['#seg-skin', 'skin'], ['#seg-theme', 'theme'], ['#seg-size', 'size'], ['#seg-font', 'font'], ['#seg-react', 'react'], ['#seg-kb', 'kb']]) {
+  for (const [sel, k] of [['#seg-skin', 'skin'], ['#seg-theme', 'theme'], ['#seg-size', 'size'], ['#seg-font', 'font'], ['#seg-react', 'react'], ['#seg-kb', 'kb'], ['#seg-quiz', 'quiz']]) {
     onSeg(sel, v => { LOOK.set({ [k]: v }); renderLook(); if (k === 'react') previewReact(); });
   }
   for (const [id, k] of [['#opt-fx-sound', 'sound'], ['#opt-fx-buzz', 'buzz'], ['#opt-kb-sound', 'kbSound']]) {

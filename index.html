@@ -129,6 +129,8 @@
           <!-- 주 단어장이 아닌 단어장의 복습 (복습일 된 것, 단어장마다. app.js renderOtherDue) -->
           <div class="other-due" id="other-due" hidden></div>
         </div>
+        <!-- 이어서 하던 학습이 이 카드의 학습과 같으면: 따로 '이어서 학습하기' 카드를 두지 않고 여기에 몇 개 했는지 (app.js renderResume) -->
+        <div class="today-resume" id="today-resume" hidden><div class="tr-bar"><i id="tr-fill"></i></div><span id="tr-text"></span></div>
         <div class="muted" id="today-note"></div>
       </div>
 
@@ -183,6 +185,12 @@
           <button class="menu-row" id="btn-order"><span>범위 순서대로 연습</span><i class="chev" aria-hidden="true">›</i></button>
         </div>
       </div>
+
+      <!-- 패드·넓은 화면에만: 학습 범위의 DAY 진도를 한눈에 (진할수록 많이 외움, 누르면 진도 탭. app.js renderHome) -->
+      <button class="card home-days" id="home-days" type="button" aria-label="DAY별 진도 보기">
+        <span class="hd-head"><span class="label">DAY별 진도</span><span class="hd-sum" id="hd-sum"></span><i class="chev" aria-hidden="true">›</i></span>
+        <span class="hd-grid" id="hd-grid"></span>
+      </button>
 
      </div>
     </div>
@@ -688,6 +696,9 @@ give up — she refused to give up her dream</pre>
         <div class="seg" id="seg-size"><button data-v="s">작게</button><button data-v="m">보통</button><button data-v="l">크게</button><button data-v="xl">더 크게</button></div></div>
       <div class="opt-row"><span>예문 글꼴</span>
         <div class="seg" id="seg-font"><button data-v="sans">고딕</button><button data-v="serif">명조</button></div></div>
+      <!-- 퀴즈 화면: 카드형(기본) · 읽기 중심(카드 없이 큰 예문, 보기는 엄지가 닿는 아래쪽). <html data-quiz> (js/look.js quiz) -->
+      <div class="opt-row"><span>퀴즈 화면</span>
+        <div class="seg" id="seg-quiz"><button data-v="card">카드형</button><button data-v="read">읽기 중심</button></div></div>
       <div class="opt-row"><span>정답 반응</span>
         <div class="seg" id="seg-react"><button data-v="calm">차분하게</button><button data-v="mid">보통</button><button data-v="fun">신나게</button></div></div>
       <div class="react-demo" aria-hidden="true"><span class="tag fb-head ok" id="react-demo">정답! · 내일 복습</span></div>
