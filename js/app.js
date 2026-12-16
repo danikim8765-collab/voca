@@ -1187,6 +1187,11 @@ function setRange(from, to) {
   sync.soon();
 }
 
+// 진도 막대 채우기: 조금이라도 했으면(0~5%) 막대 끝에 점 하나만큼은 보이게 (예전엔 바탕과 구분이 안 됐음)
+function barTo(fill, ratio) {
+  const r = Math.max(0, Math.min(1, ratio || 0));
+  fill.style.width = r > 0 ? `max(var(--bar-min, 8px), ${(r * 100).toFixed(2)}%)` : '0';
+}
 function renderHome() {
   checkMainSwitch();
   renderTabs();
@@ -1238,7 +1243,7 @@ function renderHome() {
   $('#prog-done').textContent = num(mastered);
   $('#prog-total').textContent = ` / ${num(rw.length)}`;
   $('#range-sum').textContent = `${num(rw.length)}단어 중 ${num(seen)}개 배움`;
-  $('#range-bar').style.width = rw.length ? `${(mastered / rw.length) * 100}%` : '0';
+  barTo($('#range-bar'), rw.length ? mastered / rw.length : 0);
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
   const lo = Math.min(settings.from, settings.to), hi = Math.max(settings.from, settings.to);
   const sumBox = $('#plan-sum');
@@ -1277,9 +1282,9 @@ function renderHome() {
     // 막대: 학습한 단어는 연하게, 암기 완료(14일 간격까지 올라간 단어)는 진하게
     const bar = el('div', 'bar two');
     const fs = el('div', 'bar-fill seen');
-    fs.style.width = `${(seen / dw.length) * 100}%`;
+    barTo(fs, seen / dw.length);
     const f = el('div', 'bar-fill');
-    f.style.width = `${(m / dw.length) * 100}%`;
+    barTo(f, m / dw.length);
     bar.append(fs, f);
     b.appendChild(bar);
     if (d === soloDay) b.classList.add('solo');
@@ -1293,18 +1298,67 @@ function renderHome() {
     grid.appendChild(wrap);
   }
   swipeHintOnce(grid);
+  renderHomeDays(from, to);
 
+  renderResume();
+  applyView();
+  renderSweepHome();
+}
+
+// 아이패드·넓은 화면 홈의 DAY별 진도 (폰은 CSS로 숨김): 학습 범위 DAY만 잔디 칸으로. 진할수록 많이 외움 (진도 탭 잔디와 같은 셈)
+// 폰 배치를 그대로 늘리면 아이패드 홈 아래 절반이 비어서 넣음 (2026-12-16 사용자 요청)
+function renderHomeDays(from, to) {
+  const box = $('#home-days-grid');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const d of days) {
+    if (d < from || d > to) continue;
+    const dw = dayWords(d);
+    let seen = 0, m = 0;
+    for (const w of dw) { const s = stats[w.id]; if (s) seen++; if (isMastered(s)) m++; }
+    const p = (seen + m) / (2 * dw.length || 1);
+    const b = el('button', 'hd-day' + (p > .55 ? ' dense' : '') + (d === soloDay ? ' solo' : ''), String(d));
+    b.type = 'button';
+    b.style.setProperty('--p', p.toFixed(3));
+    b.title = `DAY ${d} · 학습 ${seen}/${dw.length} · 암기 완료 ${m}`;
+    b.setAttribute('aria-label', `DAY ${d} 단어장 (학습 ${seen}/${dw.length})`);
+    b.addEventListener('click', () => openDayBook(d));
+    box.appendChild(b);
+  }
+}
+
+// 이어서 학습하기: 하던 학습이 오늘 카드의 그 학습(오늘의 학습 · 오늘의 복습)이면 카드를 따로 두지 않고 오늘 카드 안에
+// 'n/m 완료' 막대를 넣고 '시작'을 '이어하기'로 (예전엔 같은 학습이 위아래 두 카드로 나왔음, 2026-12-16 사용자 요청).
+// 오늘 카드를 누르면 startSession이 같은 학습은 이어서 함. 다른 학습(DAY · 단어장 · 다시 볼 단어…)이면 예전처럼 따로 카드
+function renderResume() {
   const saved = load(KEY.session, null);
-  const rc = $('#resume-card');
-  if (saved && saved.queue && saved.pos < saved.queue.length && saved.date === dateStr()) {
-    rc.hidden = false;
+  const rc = $('#resume-card'), card = $('#card-today');
+  const live = !!(saved && saved.queue && saved.pos < saved.queue.length && saved.date === dateStr());
+  const stage = card.dataset.stage;
+  const same = live && saved.pos > 0 && card.classList.contains('go')
+    && ((saved.mode === 'today' && stage === 'learn') || (saved.mode === 'review' && stage === 'review' && !inSweep() && !saved.part));
+  rc.hidden = !live || same;
+  card.classList.toggle('resuming', same);
+  const box = $(`#stage-${stage === 'review' ? 'review' : 'learn'}`);
+  $('#today-resume')?.remove();
+  for (const g of card.querySelectorAll('.today-go')) g.firstChild.textContent = '시작';
+  if (same) {
+    const tr = el('div', 'today-resume');
+    tr.id = 'today-resume';
+    const bar = el('div', 'bar'), f = el('div', 'bar-fill');
+    bar.appendChild(f);
+    tr.append(bar, el('span', 'nobr', `${saved.done.length}/${saved.total} 완료`));
+    box.querySelector('.go-row').after(tr);
+    barTo(f, saved.done.length / Math.max(1, saved.total));
+    box.querySelector('.today-go').firstChild.textContent = '이어하기';
+    const btn = box.querySelector('.stretch');
+    btn.textContent = btn.textContent.replace('시작', '이어하기');
+  } else if (live) {
     // 좁으면 '학습 이름'과 '몇 개 완료' 사이에서만 줄이 바뀌게 (낱말 중간 '완/료'에서 갈리지 않게)
     const info = $('#resume-info');
     info.innerHTML = '';
     info.append(saved.label, ' · ', el('span', 'nobr', `${saved.done.length}/${saved.total} 완료`));
-  } else rc.hidden = true;
-  applyView();
-  renderSweepHome();
+  }
 }
 
 // ---------- 총정리 홈 ----------
@@ -3806,6 +3860,7 @@ function renderPlan() {
   renderCoachPlan();
   renderMySettings();
   renderCoach(stage);
+  renderResume();
 }
 
 // ---------- 총정리 카드 ----------
@@ -4655,7 +4710,7 @@ function quizProgress() {
   const total = Math.max(1, session.total), done = Math.min(total, session.done.length);
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
-  $('#quiz-bar').style.width = `${fill * 100}%`;
+  barTo($('#quiz-bar'), fill);
   showBackBtn();
   const again = againLeft();
   const box = $('#quiz-count');
@@ -4896,14 +4951,20 @@ if (typeof ResizeObserver !== 'undefined') new ResizeObserver(pinSpace).observe(
 const qTools = $('.q-tools'), qToolsHome = qTools.parentNode, qToolsNext = qTools.nextSibling;
 function unpinChoices() {
   if (qTools.parentNode !== qToolsHome) qToolsHome.insertBefore(qTools, qToolsNext);
-  $('#quiz').classList.remove('pin-choices');
+  $('#quiz').classList.remove('pin-choices', 'low-choices');
   $('.quiz-body').style.paddingBottom = '';
 }
+// 읽기 중심 문제 화면: 보기를 화면 아래(엄지가 닿는 곳)에 (기본 화면은 예전처럼 예문 바로 아래).
+// 그땐 힌트·신고 버튼도 보기 위 줄에 (예문 아래 멀리 떨어져 있지 않게). 다 안 들어가면 기본처럼 화면 아래에 고정
+const choicesLow = () => !DESK && LOOK.get().quiz === 'read';
 function placeChoices() {
   const quiz = $('#quiz'), actions = $('#q-actions'), row = actions.querySelector('.pin-row');
   if (!quiz.classList.contains('phone-choices') || !row || !$('#feedback').hidden || (q && q.answered)) return;
   unpinChoices();
-  row.hidden = !row.dataset.lean;
+  const low = choicesLow();
+  quiz.classList.toggle('low-choices', low);
+  row.hidden = !row.dataset.lean && !low;
+  if (low) row.firstChild.appendChild(qTools);
   const bottom = actions.getBoundingClientRect().bottom + window.scrollY;
   if (bottom > window.innerHeight - 4) {
     quiz.classList.add('pin-choices');
@@ -4999,7 +5060,18 @@ function renderWordQuestion(w, key = w.id) {
   $('#quiz').classList.remove('kb-mode', 'ko-kb', 'phone-choices');
   $('.quiz-body').style.paddingBottom = '';
   if (q.kind === 'type') renderMeaningTyping(actions);
-  else { renderMeaningChoices(actions); fitChoices(); }
+  else {
+    renderMeaningChoices(actions);
+    // 읽기 중심: 뜻 보기도 화면 아래로, 힌트·모르겠어요·신고는 보기 바로 위 줄에 (unpinChoices가 다음 문제 때 제자리로 돌려놓음)
+    if (choicesLow()) {
+      $('#quiz').classList.add('low-choices');
+      const row = el('div', 'pin-row');
+      row.appendChild(el('div', 'pin-slot'));
+      row.firstChild.appendChild(qTools);
+      actions.prepend(row);
+    }
+    fitChoices();
+  }
 }
 
 function renderMeaningChoices(actions) {
@@ -5920,10 +5992,9 @@ function openSheet(w, more = []) {
   const mean = $('#fb-mean');
   mean.innerHTML = '';
   const card = el('div', 'fb-card');
-  const tags = el('div', 'fb-tags');
-  if (w.pos) tags.appendChild(el('span', 'tag', w.pos));
-  tags.appendChild(el('span', 'tag', dayTag(w)));
-  card.append(tags, el('div', 'fb-meaning', formatMeaning(w.meaning)));
+  // DAY는 시트 위 문제 머리(#q-day)에 이미 있어서 시트엔 다시 안 붙임 (2026-12-16, 두 번 나와서)
+  if (w.pos) { const tags = el('div', 'fb-tags'); tags.appendChild(el('span', 'tag', w.pos)); card.appendChild(tags); }
+  card.appendChild(el('div', 'fb-meaning', formatMeaning(w.meaning)));
   if (!qWord() && !(q && q.syn) && answerParts(w.blank).length > 1) card.appendChild(el('div', 'muted', `빈칸: ${displayAnswer(w)}`));
   mean.appendChild(card);
   for (const m of more) mean.appendChild(m);
@@ -7642,7 +7713,7 @@ function renderLook() {
   // 네온은 늘 어두워서 밝기는 오리지널·글라스에서만
   const themeRow = $('#seg-theme').closest('.set-row, .opt-row');
   if (themeRow) themeRow.hidden = neon;
-  setSeg('#seg-theme', lk.theme); setSeg('#seg-size', lk.size); setSeg('#seg-font', lk.font); setSeg('#seg-react', lk.react); setSeg('#seg-kb', lk.kb);
+  setSeg('#seg-theme', lk.theme); setSeg('#seg-size', lk.size); setSeg('#seg-font', lk.font); setSeg('#seg-react', lk.react); setSeg('#seg-kb', lk.kb); setSeg('#seg-quiz', lk.quiz);
   $('#opt-look-share').checked = lk.share;
   $('#opt-fx-sound').checked = lk.sound; $('#opt-fx-buzz').checked = lk.buzz; $('#opt-kb-sound').checked = lk.kbSound;
   $('#row-fx-buzz').hidden = !navigator.vibrate; // 아이폰 사파리는 웹 진동이 안 됨
@@ -8330,6 +8401,7 @@ function bind() {
   $('#btn-wrong').addEventListener('click', () => startSession('wrong'));
   $('#btn-order').addEventListener('click', startOrder);
   $('#btn-resume').addEventListener('click', resumeSession);
+  $('#btn-home-days').addEventListener('click', () => openTab('days'));
   $('#btn-resume-drop').addEventListener('click', async () => {
     if (!(await ask({ title: '정말 지울까요?', body: '이어하던 학습 기록이 지워져요.\n지운 기록은 되돌릴 수 없어요.', ok: '지우기', danger: true }))) return;
     dropSession();
@@ -8404,7 +8476,7 @@ function bind() {
   $('#opt-appkb').addEventListener('change', e => { settings.appKeyboard = e.target.checked; saveSettings(); });
   $('#opt-simplehome').addEventListener('change', e => { ui.simpleHome = e.target.checked; save(UI_KEY, ui); applyHomeLayout(); });
   // 꾸미기 (js/look.js): 누르면 바로 앱 전체에 보임
-  for (const [sel, k] of [['#seg-skin', 'skin'], ['#seg-theme', 'theme'], ['#seg-size', 'size'], ['#seg-font', 'font'], ['#seg-react', 'react'], ['#seg-kb', 'kb']]) {
+  for (const [sel, k] of [['#seg-skin', 'skin'], ['#seg-theme', 'theme'], ['#seg-size', 'size'], ['#seg-font', 'font'], ['#seg-react', 'react'], ['#seg-kb', 'kb'], ['#seg-quiz', 'quiz']]) {
     onSeg(sel, v => { LOOK.set({ [k]: v }); renderLook(); if (k === 'react') previewReact(); });
   }
   for (const [id, k] of [['#opt-fx-sound', 'sound'], ['#opt-fx-buzz', 'buzz'], ['#opt-kb-sound', 'kbSound']]) {
