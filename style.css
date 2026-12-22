@@ -3,7 +3,7 @@
 @font-face { font-family: "Wanted Sans"; src: url("fonts/wanted-sans-kr.woff2") format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
 
 /* ---------- 디자인 토큰: 색·모서리·그림자는 모두 여기서 (화면마다 숫자를 따로 쓰지 않게) ----------
-   디자인 '빈칸' (docs/기능기록서.md '디자인 시안'): 흰 바탕 + 모드 색 한 칸(--field, 예문 하늘 · 단어 노랑) + 잉크(--primary).
+   디자인 '빈칸' (docs/기능기록서.md '디자인'): 흰 바탕 + 모드 색 한 칸(--field, 예문 하늘 · 단어 노랑) + 잉크(--primary).
    이 앱의 모양은 하나, '색이 찬 칸 + 아래 굵은 잉크 줄'(= 빈칸). 오늘 칸 · 빈칸 · 보기 · 고른 탭 · 정답 단어가 모두 이 모양 */
 :root {
   --bg: #ffffff;
@@ -3279,8 +3279,10 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   :root[data-skin="glass"]:not(.desk) #quiz:not(.kb-mode) .sheet-inner { background: var(--wall-base); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
-/* 디자인 시안 고르기 (설정 > 화면 · 소리): 미리보기 칸은 그 안의 바탕 · 큰 면 · 글자 색 */
-.design-pick { grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); }
+/* 디자인 고르기 (설정 > 화면 · 소리): 미리보기 칸은 그 안의 바탕 · 큰 면 · 글자 색 */
+.design-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.design-pick button { white-space: nowrap; }
+@media (min-width: 700px) { .design-pick { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; } }
 .design-thumb { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 68px; padding: 6px; border-radius: var(--r-lg); background: var(--d-bg); box-shadow: inset 0 0 0 1px rgba(20, 30, 60, .12); box-sizing: border-box; }
 .design-pick button.on .design-thumb { box-shadow: 0 0 0 3px var(--primary); }
 .design-thumb i { display: block; flex: 1; border-radius: 3px; background: var(--d-b); }
@@ -3292,10 +3294,10 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .design-thumb.blocks { --d-bg: #ffd23f; --d-a: #ff7a45; --d-b: #f7a8c4; --d-ink: #2f6fdb; }
 .design-thumb.ring { --d-bg: #2b50c8; --d-a: #ffffff; --d-b: #ffffff; --d-ink: #ffcf33; }
 
-/* 시안이 무엇이든 총정리 카드는 같은 모습: 그라데이션 위 흰 버튼 · 흰 글자 (시안의 버튼 색이 불 색 위에서 안 읽혀서) */
+/* 디자인이 무엇이든 총정리 카드는 같은 모습: 그라데이션 위 흰 버튼 · 흰 글자 (디자인의 버튼 색이 불 색 위에서 안 읽혀서) */
 :root[data-design] #card-today.sweep-mode.go .today-go { background: #ffffff; color: color-mix(in srgb, var(--heat) 78%, #000000); }
 :root[data-design] #card-today.sweep-mode.go :is(.flow span, .flow span.on, .today-head .label, #today-note) { color: #ffffff; }
 @media (max-width: 699.98px) { :root:not([data-design="blocks"]) :is(#card-today.sweep-mode.go .today-go, .today.go .go-row:has(.plan > :nth-child(2)) .today-go) { margin-top: 10px; } } /* 숫자가 둘이면 이름표가 버튼 자리까지 와서 버튼을 아래로 */
 #result .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 @media (max-width: 699.98px) { .days:not(.heat):not(.lines) .day .muted { white-space: nowrap; letter-spacing: -.05em; font-size: 12px; } } /* '40/40 · 다시 13'이 '13'만 다음 줄로 가지 않게 */
-.hd-arc { display: none; } /* 시안 '사전'에서만 보임 */
+.hd-arc { display: none; } /* 디자인 '사전'에서만 보임 */

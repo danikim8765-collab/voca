@@ -433,9 +433,9 @@ function fillTo(fill, r, width) {
   const prev = fill.dataset.r === undefined ? null : Number(fill.dataset.r);
   fill.dataset.r = String(r);
   fill.style.width = width;
-  fill.style.setProperty('--v', r); // 시안 '사전'은 폭 대신 각도로 채움
+  fill.style.setProperty('--v', r); // 디자인 '사전'은 폭 대신 각도로 채움
   if (prev === null || Math.abs(prev - r) < 0.002 || r <= 0 || !canAnimate(fill)) return;
-  if (getComputedStyle(fill).getPropertyValue('--arc')) return; // 시안 '사전'의 반원은 각도로 채워서 CSS(transform: rotate)가 움직임
+  if (getComputedStyle(fill).getPropertyValue('--arc')) return; // 디자인 '사전'의 반원은 각도로 채워서 CSS(transform: rotate)가 움직임
   const m = mv();
   if (m.reduce) return;
   fill.animate([{ transform: `scaleX(${Math.max(0, prev / r)})` }, { transform: 'none' }], { duration: m.move, easing: m.ease });
@@ -1323,7 +1323,7 @@ function renderHome() {
   $('#range-sum').textContent = `${num(rw.length)}단어 중 ${num(seen)}개 배움`;
   barTo($('#range-bar'), rw.length ? mastered / rw.length : 0);
   $('#home-pet').innerHTML = coachSvg('normal');
-  document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인 시안이 씀 (단어 카드)
+  document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인이 씀 (단어 카드)
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
   const lo = Math.min(settings.from, settings.to), hi = Math.max(settings.from, settings.to);
   const sumBox = $('#plan-sum');
@@ -1389,7 +1389,7 @@ function renderHome() {
 
 // 아이패드·넓은 화면 홈의 DAY별 진도 (폰은 CSS로 숨김): 학습 범위 DAY만 잔디 칸으로. 진할수록 많이 외움 (진도 탭 잔디와 같은 셈)
 // 폰 배치를 그대로 늘리면 아이패드 홈 아래 절반이 비어서 넣음 (2026-12-16 사용자 요청)
-// 안내어: 사전 쪽 위에 적힌 그 쪽의 첫 낱말 – 끝 낱말 (시안 '사전'이 data-guide로 보여 줌)
+// 안내어: 사전 쪽 위에 적힌 그 쪽의 첫 낱말 – 끝 낱말 (디자인 '사전'이 data-guide로 보여 줌)
 const guideWords = ws => (ws.length ? `${ws[0].word} – ${ws[ws.length - 1].word}` : '');
 function renderHomeDays(from, to) {
   const box = $('#home-days-grid');
@@ -1407,7 +1407,7 @@ function renderHomeDays(from, to) {
     b.type = 'button';
     b.style.setProperty('--p', p.toFixed(3));
     if (seen >= dw.length) b.classList.add('full'); else if (!now) { now = true; b.classList.add('now'); $('#card-today .today-head').dataset.guide = guideWords(dw); }
-    // 시안 '사전'에서만 보이는 반원: 본 만큼(결) · 외운 만큼(먹)을 각도로
+    // 디자인 '사전'에서만 보이는 반원: 본 만큼(결) · 외운 만큼(먹)을 각도로
     const arc = el('span', 'hd-arc'), as = el('i', 'seen'), am = el('i');
     as.style.setProperty('--v', (seen / (dw.length || 1)).toFixed(3));
     am.style.setProperty('--v', (m / (dw.length || 1)).toFixed(3));
@@ -4805,7 +4805,7 @@ function quizProgress() {
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
   barTo($('#quiz-bar'), fill);
-  $('#quiz').style.setProperty('--q', fill.toFixed(4)); // 디자인 시안이 씀
+  $('#quiz').style.setProperty('--q', fill.toFixed(4)); // 디자인이 씀
   showBackBtn();
   const again = againLeft();
   const box = $('#quiz-count');
@@ -6793,7 +6793,7 @@ function wordItem(w, view = bookView(), onMark, { book = '', date = '', dates = 
   // 상태: 새 단어 · 틀림 n(다시 볼 단어) · 암기 완료 · n단계 (예전의 점 네 개 대신 글자로)
   const [stTxt, stCls] = !s.seen ? [w.my && w.note ? '노트에만' : '새 단어', ''] : s.wrong ? [`틀림 ${s.w || 1}`, 'bad'] : s.g ? ['졸업', 'ok'] : s.st >= maxStage() ? ['암기 완료', 'ok'] : [`${s.st}단계`, ''];
   const stEl = el('span', 'w-state' + (stCls ? ' ' + stCls : ''), stTxt);
-  stEl.style.setProperty('--v', s.seen ? Math.min(1, (s.g ? 1 : s.st / maxStage()) || 0).toFixed(3) : 0); // 시안 '사전'의 작은 반원
+  stEl.style.setProperty('--v', s.seen ? Math.min(1, (s.g ? 1 : s.st / maxStage()) || 0).toFixed(3) : 0); // 디자인 '사전'의 작은 반원
   if (s.seen) stEl.title = `복습 단계 ${s.st}/${maxStage()}` + (s.w ? ` · 틀린 횟수 ${s.w}` : '');
   head.append(main, stEl, markBtn(w.id, onMark), speakBtn(w.word));
   item.appendChild(head);
@@ -7832,7 +7832,7 @@ function previewReact() {
 }
 function renderLook() {
   const lk = LOOK.get(), neon = lk.skin === 'neon';
-  // 디자인 시안 (js/look.js DESIGNS): 오리지널 테마에서만 고름
+  // 디자인 (js/look.js DESIGNS): 오리지널 테마에서만 고름
   const dp = $('#design-pick');
   if (!dp.children.length) for (const [id, d] of Object.entries(LOOK.DESIGNS)) {
     const b = el('button', null), t = el('span', 'design-thumb ' + id);

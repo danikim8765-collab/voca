@@ -19,6 +19,7 @@ node .claude/skills/voca-design/shot.mjs
 - 자주 쓰는 옵션 (`--help`로 전부 보임):
   - `--screens home,quiz,coach,account` — `quiz`는 '오늘 학습 시작'을 눌러 들어감
   - `--skin glass` · `--skin neon` · `--skin all` — 테마 (네온은 늘 어둡게라 한 장)
+  - `--design all` · `--design route,lexicon` — 오리지널 테마의 디자인 여섯 가지(slot · route · lexicon · pixel · blocks · ring, 기본은 slot)
   - `--theme dark` — 밝기 하나만
   - `--mode word` — 단어 모드(색이 다름)
   - `--devices galaxy-wide,ipad-land,desk` — 넓은 갤럭시, 아이패드 가로, 컴퓨터(왼쪽 메뉴)
@@ -48,8 +49,8 @@ node .claude/skills/voca-design/shot.mjs
 
 - 먼저 CLAUDE.md의 '디자인 규칙'과 `docs/기능기록서.md`의 '테마 · 화면 꾸미기' 항목('지켜야 할 것')을 읽어. 어긋나는 수정이면 고치지 말고 도영과 상의해.
 - 색·모서리·그림자는 `style.css` 맨 위 `:root` 토큰만 써. 새 숫자가 필요하면 토큰을 늘리고 거기서 써(화면마다 숫자를 따로 쓰지 않기).
-- 한 테마만 고쳐야 하면 그 테마 블록(`:root[data-skin="neon"]`, 맨 끝 `:root[data-skin="glass"]`) 안에서만. 오리지널의 모습은 디자인 시안(기능기록서 '디자인 시안')이 정하니, 한 시안만 고칠 땐 그 `designs/<이름>.css` 안에서만.
-- 고친 뒤 **같은 화면을 세 테마 × 밝게/어둡게 × 갤럭시/아이패드로** 다시 찍어서, 고친 데가 다른 조합을 깨지 않았는지 봐(최소 `--skin all`).
+- 한 테마만 고쳐야 하면 그 테마 블록(`:root[data-skin="neon"]`, 맨 끝 `:root[data-skin="glass"]`) 안에서만. 오리지널의 모습은 고른 디자인(기능기록서 '디자인 고르기')이 정하니, 한 디자인만 고칠 땐 그 `designs/<이름>.css` 안에서만.
+- 고친 뒤 **같은 화면을 세 테마 × 밝게/어둡게 × 갤럭시/아이패드로** 다시 찍어서, 고친 데가 다른 조합을 깨지 않았는지 봐(최소 `--skin all`과 `--design all`).
 - `node --test tests/*.mjs`를 돌려.
 - 화면을 바꿨으면 같은 PR에서 기능기록서의 그 항목 '바뀐 내역'에 날짜와 까닭을 적어. README에 그 화면 설명이 있으면 같이 고쳐.
 - PR·머지·앱 버전은 CLAUDE.md 규칙대로.

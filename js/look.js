@@ -25,7 +25,7 @@
     home: { ex: { light: '#8ccbff', dark: '#1e4d7c' }, word: { light: '#ffd640', dark: '#6b5510' } },
     glass: { light: '#eef0f6', dark: '#050608' } };
 
-  // 디자인 시안 (2026-12-22, 고르는 중): 오리지널 테마의 모습을 통째로 바꿈. <html data-design>, 모양은 designs/<이름>.css. '빈칸'은 style.css 그대로라 속성 없음.
+  // 디자인 여섯 가지 (2026-12-22): 오리지널 테마의 모습을 통째로 바꿈. <html data-design>, 모양은 designs/<이름>.css. '빈칸'은 style.css 그대로라 속성 없음.
   // 고른 값은 이 기기에만 따로(voca.design.v1) 두어서 꾸미기 저장 형식·동기화는 그대로. 주소에 ?design=route 를 붙여 열어도 그 안으로 바뀜
   // bar = [예문 밝게, 예문 어둡게, 단어 밝게, 단어 어둡게] 상태 표시줄 색 (page = 홈이 아닌 화면이 다를 때)
   var DESIGN_KEY = 'voca.design.v1';
@@ -99,7 +99,7 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) return;
     var own = cur.skin === 'orig' && DESIGNS[design].bar;
-    if (own && DESIGNS[design].page && document.body && document.body.getAttribute('data-screen') !== 'home') own = DESIGNS[design].page; // 홈만 위쪽 색이 다른 시안
+    if (own && DESIGNS[design].page && document.body && document.body.getAttribute('data-screen') !== 'home') own = DESIGNS[design].page; // 홈만 위쪽 색이 다른 디자인
     if (own) { meta.setAttribute('content', own[(m === 'word' ? 2 : 0) + (dark ? 1 : 0)]); return; }
     var home = cur.skin === 'orig' && root.innerWidth < 700 && !doc.classList.contains('sweep-on') && (!document.body || document.body.getAttribute('data-screen') === 'home');
     meta.setAttribute('content', cur.skin === 'neon' ? BAR.neon : (cur.skin === 'glass' ? BAR.glass : home ? BAR.home[m] : BAR[m])[dark ? 'dark' : 'light']);
