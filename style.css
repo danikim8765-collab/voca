@@ -3299,3 +3299,4 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 @media (max-width: 699.98px) { :root:not([data-design="blocks"]) :is(#card-today.sweep-mode.go .today-go, .today.go .go-row:has(.plan > :nth-child(2)) .today-go) { margin-top: 10px; } } /* 숫자가 둘이면 이름표가 버튼 자리까지 와서 버튼을 아래로 */
 #result .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 @media (max-width: 699.98px) { .days:not(.heat):not(.lines) .day .muted { white-space: nowrap; letter-spacing: -.05em; font-size: 12px; } } /* '40/40 · 다시 13'이 '13'만 다음 줄로 가지 않게 */
+.hd-arc { display: none; } /* 시안 '사전'에서만 보임 */

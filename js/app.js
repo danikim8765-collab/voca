@@ -435,6 +435,7 @@ function fillTo(fill, r, width) {
   fill.style.width = width;
   fill.style.setProperty('--v', r); // 시안 '차오름'은 폭 대신 높이로 채움
   if (prev === null || Math.abs(prev - r) < 0.002 || r <= 0 || !canAnimate(fill)) return;
+  if (getComputedStyle(fill).getPropertyValue('--arc')) return; // 시안 '사전'의 반원은 각도로 채워서 CSS(transform: rotate)가 움직임
   const m = mv();
   if (m.reduce) return;
   fill.animate([{ transform: `scaleX(${Math.max(0, prev / r)})` }, { transform: 'none' }], { duration: m.move, easing: m.ease });
@@ -1358,6 +1359,7 @@ function renderHome() {
     if (view === 'heat') { const p = (seen + m) / (2 * dw.length || 1); b.style.setProperty('--p', p.toFixed(3)); b.classList.toggle('dense', p > .55); }
     b.append(el('b', null, view === 'heat' ? String(d) : `DAY ${d}`), el('span', 'muted', `${seen}/${dw.length}` + (wr ? ` · 다시 ${wr}` : '')));
     b.title = `학습 ${seen} · 암기 완료 ${m} · 다시 볼 것 ${wr}`;
+    b.dataset.guide = guideWords(dw);
     // 막대: 학습한 단어는 연하게, 암기 완료(14일 간격까지 올라간 단어)는 진하게
     const bar = el('div', 'bar two');
     const fs = el('div', 'bar-fill seen');
@@ -1387,10 +1389,13 @@ function renderHome() {
 
 // 아이패드·넓은 화면 홈의 DAY별 진도 (폰은 CSS로 숨김): 학습 범위 DAY만 잔디 칸으로. 진할수록 많이 외움 (진도 탭 잔디와 같은 셈)
 // 폰 배치를 그대로 늘리면 아이패드 홈 아래 절반이 비어서 넣음 (2026-12-16 사용자 요청)
+// 안내어: 사전 쪽 위에 적힌 그 쪽의 첫 낱말 – 끝 낱말 (시안 '사전'이 data-guide로 보여 줌)
+const guideWords = ws => (ws.length ? `${ws[0].word} – ${ws[ws.length - 1].word}` : '');
 function renderHomeDays(from, to) {
   const box = $('#home-days-grid');
   if (!box) return;
   box.innerHTML = '';
+  $('#card-today .today-head').dataset.guide = '';
   let now = false; // 지금 배우는 DAY = 범위에서 다 안 배운 첫 DAY
   for (const d of days) {
     if (d < from || d > to) continue;
@@ -1401,7 +1406,13 @@ function renderHomeDays(from, to) {
     const b = el('button', 'hd-day' + (p > .55 ? ' dense' : '') + (d === soloDay ? ' solo' : ''), String(d));
     b.type = 'button';
     b.style.setProperty('--p', p.toFixed(3));
-    if (seen >= dw.length) b.classList.add('full'); else if (!now) { now = true; b.classList.add('now'); }
+    if (seen >= dw.length) b.classList.add('full'); else if (!now) { now = true; b.classList.add('now'); $('#card-today .today-head').dataset.guide = guideWords(dw); }
+    // 시안 '사전'에서만 보이는 반원: 본 만큼(결) · 외운 만큼(먹)을 각도로
+    const arc = el('span', 'hd-arc'), as = el('i', 'seen'), am = el('i');
+    as.style.setProperty('--v', (seen / (dw.length || 1)).toFixed(3));
+    am.style.setProperty('--v', (m / (dw.length || 1)).toFixed(3));
+    arc.append(as, am);
+    b.appendChild(arc);
     b.title = `DAY ${d} · 학습 ${seen}/${dw.length} · 암기 완료 ${m}`;
     b.setAttribute('aria-label', `DAY ${d} 단어장 (학습 ${seen}/${dw.length})`);
     b.addEventListener('click', () => openDayBook(d));
@@ -6782,6 +6793,7 @@ function wordItem(w, view = bookView(), onMark, { book = '', date = '', dates = 
   // 상태: 새 단어 · 틀림 n(다시 볼 단어) · 암기 완료 · n단계 (예전의 점 네 개 대신 글자로)
   const [stTxt, stCls] = !s.seen ? [w.my && w.note ? '노트에만' : '새 단어', ''] : s.wrong ? [`틀림 ${s.w || 1}`, 'bad'] : s.g ? ['졸업', 'ok'] : s.st >= maxStage() ? ['암기 완료', 'ok'] : [`${s.st}단계`, ''];
   const stEl = el('span', 'w-state' + (stCls ? ' ' + stCls : ''), stTxt);
+  stEl.style.setProperty('--v', s.seen ? Math.min(1, (s.g ? 1 : s.st / maxStage()) || 0).toFixed(3) : 0); // 시안 '사전'의 작은 반원
   if (s.seen) stEl.title = `복습 단계 ${s.st}/${maxStage()}` + (s.w ? ` · 틀린 횟수 ${s.w}` : '');
   head.append(main, stEl, markBtn(w.id, onMark), speakBtn(w.word));
   item.appendChild(head);
@@ -7338,6 +7350,7 @@ function renderList(scrollToSel) {
     }
     if (k !== lastKey && !(myb && qy)) {
       const h = el('div', 'day-head');
+      if (!myb) h.dataset.guide = guideWords(filtered.filter(x => gkey(x) === k).map(x => x.w));
       if (unitb) h.append(el('b', null, r.u ? dayPairLabel(unitParts(r.u).d) : fmtDay(r.d) || '날짜 없음'), el('span', null, `${count[k]}단어`));
       else if (myb) h.append(el('b', null, fmtDay(k) || '날짜 없음'), el('span', null, `${count[k]}단어`));
       else {

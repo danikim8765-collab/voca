@@ -5,7 +5,7 @@
 :root[data-design="lexicon"] {
   --spot: #3b3a9c; --rule: #14171a; --bg: #eceff1; --card: transparent; --text: #14171a; --text2: #3c4348; --muted: #606a70; --line: #c3cacf; --fill: #dde2e5; --track: #cdd4d8;
   --primary: #14171a; --primary-soft: #dcdff2; --on-primary: #ffffff; --field: #14171a; --field-soft: #d5dbdf; --on-field: #ffffff; --ink-line: #14171a; --blank: transparent;
-  --sheet: #f6f8f9; --rail: transparent; --on-rail: #14171a; --marker: #cdd0f5; --solo-field: #a8431f; --thumb: #ffffff; --moon: 0 0 99px 99px;
+  --sheet: #f6f8f9; --rail: transparent; --on-rail: #14171a; --marker: #cdd0f5; --solo-field: #a8431f; --thumb: #ffffff; --thin: linear-gradient(var(--rule), var(--rule));
   --r-xs: 0px; --r-sm: 0px; --r-md: 0px; --r-lg: 0px; --r-xl: 0px; --r-2xl: 0px; --r-slot: 0px;
   &[data-mode="word"] { --spot: #0b6a66; --marker: #b9e6e0; --primary-soft: #cfe8e5; }
   &[data-theme="dark"] {
@@ -28,7 +28,10 @@
   .today { --go-bg: transparent; --go-fg: var(--text); border: 0; background: none; }
   #card-today.solo-mode { background: none; --go-bg: transparent; --go-fg: var(--text); }
   #card-today.go:not(.sweep-mode) { background: none; }
-  .today .today-head { border-top: 2px solid var(--rule); padding-top: 12px; }
+  /* 굵은 선 + 가는 선 = 사전 쪽머리 */
+  .today .today-head { border-top: 3px solid var(--rule); padding-top: 14px; background: var(--thin) 0 2px / 100% 1px no-repeat; }
+  /* 안내어: 지금 배우는 DAY의 첫 낱말 – 끝 낱말 (시험 표시 같은 게 있으면 자리를 비켜 줌) */
+  #card-today:has(#stage-learn:not([hidden])):not(.sweep-mode) .today-head:not(:has(.tag:not([hidden]), .btn:not([hidden])))::after { content: attr(data-guide); min-width: 0; font-size: 15px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .today .today-head .label { opacity: 1; font-weight: 900; font-size: 20px; }
   .today .flow { opacity: 1; font-size: 15px; }
   .today .flow span { opacity: 1; color: var(--muted); }
@@ -52,43 +55,63 @@
   .menu-row { padding: 0; border-top: 1px solid var(--line); min-height: 58px; font-size: 17px; }
   #range-practice { gap: 0; }
   #wrong-count { background: none; color: var(--spot); font-size: 18px; font-weight: 900; padding: 0; }
-  .bar, .bar-fill { border-radius: 0; } #prog-card .bar { height: 5px; }
+  .bar, .bar-fill { border-radius: 0; }
 
-  /* 반달 색인: 굵은 선에 매달림. 진할수록 많이 외운 DAY */
+  /* ---- 반원 눈금: 이 시안의 진행도는 모두 이걸로 ----
+     선에 매달린 진짜 반원(가로:세로 = 2:1). 선 위의 중심점을 축으로 왼쪽 끝에서부터 각도가 벌어짐(0 → 180도).
+     외운 만큼은 먹, 보기만 한 만큼은 동심원 결, 아직인 데는 가는 윤곽선만.
+     채움은 위쪽에 숨은 반원을 중심으로 돌려 내리는 것이라 가장자리가 또렷하고 transform만 움직임 */
+  #prog-card .bar, .hd-arc, .days:not(.heat):not(.lines) .day .bar { display: block; position: relative; box-sizing: border-box; width: var(--moon-w); height: calc(var(--moon-w) / 2); inset: auto; z-index: auto; margin: 0; border: solid var(--arc-line, var(--rule)); border-width: 0 1.5px 1.5px; border-radius: 0 0 var(--moon-w) var(--moon-w); background: none; overflow: hidden; }
+  #range-bar, .hd-arc i, .days:not(.heat):not(.lines) .day .bar-fill { --arc: 1; position: absolute; left: -1px; bottom: 100%; box-sizing: border-box; width: calc(100% + 2px) !important; height: calc(100% + 1px); border-radius: var(--moon-w) var(--moon-w) 0 0; background: var(--arc-ink, var(--rule)); opacity: 1; transform-origin: 50% 100%; transform: rotate(calc(var(--v, 0) * -180deg)); transition: transform var(--t-move) var(--ease); }
+  .hd-arc i.seen, .days:not(.heat):not(.lines) .day .bar-fill.seen { border-bottom: 1.5px solid var(--arc-ink, var(--rule)); background: repeating-radial-gradient(circle at 50% 100%, transparent 0 2.6px, var(--arc-ink, var(--rule)) 3px 3.6px, transparent 4px); }
+
   .home-days { display: block; }
   #home-days { border-top: 1px solid var(--rule); padding: 14px 0 18px; }
   #home-days .hd-head .label { font-size: 17px; font-weight: 900; color: var(--text); }
-  .hd-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 0; margin-top: 4px; }
-  .hd-day { aspect-ratio: auto; height: 50px; width: auto; background: none; border-radius: 0; border-top: 2px solid var(--rule); font-size: 16px; font-weight: 700; overflow: visible; isolation: isolate; color: var(--text); box-shadow: none !important; }
-  .hd-day::before { inset: 0 auto auto 50%; width: 58px; height: 46px; margin-left: -29px; border-radius: var(--moon); background: var(--rule); opacity: calc(.07 + var(--p, 0) * .93); z-index: -1; }
-  .hd-day.dense { color: var(--bg); }
-  .hd-day.now::before { background: var(--spot); opacity: 1; } .hd-day.now { color: var(--bg); font-weight: 900; }
-  .hd-day.solo::before { background: var(--solo-field); }
+  .hd-grid { --moon-w: 58px; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; margin-top: 4px; }
+  .hd-day, .hd-day.dense { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; aspect-ratio: auto; height: auto; width: auto; background: none; border-radius: 0; border-top: 2px solid var(--rule); font-size: 16px; font-weight: 700; line-height: 1.25; overflow: visible; color: var(--text); box-shadow: none; }
+  .hd-day::before { content: none; }
+  .hd-arc { order: -1; }
+  .hd-day:not(.full):not(.now) { --arc-line: var(--muted); color: var(--text2); font-weight: 500; }
+  .hd-day.now { --arc-line: var(--spot); --arc-ink: var(--spot); color: var(--spot); font-weight: 900; }
+  .hd-day.solo { --arc-line: var(--solo-field); --arc-ink: var(--solo-field); }
 
-  /* ---- 아래 탭: 위 선에 매달린 반달 ---- */
+  /* 암기 완료: 눈금(10%마다)이 있는 큰 반원이 칸의 윗선에 매달림 */
+  #prog-card { --moon-w: 66px; position: relative; }
+  #prog-card .bar { position: absolute; right: 9px; top: 0; }
+  #prog-card::after { content: ""; position: absolute; right: 0; top: 0; width: calc(var(--moon-w) + 18px); height: calc(var(--moon-w) / 2 + 9px); background: repeating-conic-gradient(from -90.7deg at 50% 0, var(--rule) 0 1.4deg, transparent 1.7deg 17.7deg, var(--rule) 18deg); -webkit-mask: radial-gradient(circle at 50% 0, transparent calc(var(--moon-w) / 2 + 3px), #000 calc(var(--moon-w) / 2 + 3.5px)); mask: radial-gradient(circle at 50% 0, transparent calc(var(--moon-w) / 2 + 3px), #000 calc(var(--moon-w) / 2 + 3.5px)); border-radius: 0 0 99px 99px; clip-path: inset(4px 0 0); }
+
+  /* ---- 아래 탭: 위 선에 매달린 반원 ---- */
   .tabbar { box-shadow: none; border-top: 2px solid var(--rule); }
-  .tabbar button.on::before { top: 0; width: 72px; height: 50px; margin: 0 0 0 -36px; border: 0; border-radius: var(--moon); background: var(--rule); }
+  .tabbar button.on::before { top: 0; width: 88px; height: 44px; margin: 0 0 0 -44px; border: 0; border-radius: 0 0 44px 44px; background: var(--rule); }
   .tabbar button.on { color: var(--bg); }
-  .tabbar button .ic { transform: translateY(-3px); }
+  .tabbar button .ic { transform: translateY(-5px); }
 
-  /* ---- 진도 = 찾아보기: 점선으로 이은 색인 ---- */
-  .days:not(.heat):not(.lines) { grid-template-columns: 1fr; gap: 0; }
-  .days:not(.heat):not(.lines) .day { min-height: 54px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 0; padding: 0; background: var(--bg); overflow: hidden; }
-  .days:not(.heat):not(.lines) .day b { font-size: 18px; font-weight: 900; order: 1; }
-  .days:not(.heat):not(.lines) .day::before { content: ""; order: 2; flex: 1; height: 3px; margin: 8px 10px 0; background: radial-gradient(circle, var(--muted) 1px, transparent 1.3px) 0 0 / 7px 3px repeat-x; }
-  .days:not(.heat):not(.lines) .day .muted { order: 3; font-size: 15px; color: var(--text2); font-variant-numeric: tabular-nums; }
-  .days:not(.heat):not(.lines) .day .bar { order: 4; position: relative; inset: auto; z-index: auto; flex: none; width: 54px; height: 27px; margin: 2px 0 0 14px; border: 0; border-radius: var(--moon); background: var(--track); overflow: hidden; }
-  .days:not(.heat):not(.lines) .day .bar-fill { background: var(--rule); }
-  .days:not(.heat):not(.lines) .day .bar-fill.seen { background: var(--muted); opacity: .55; }
-  .day.solo { background: var(--bg); }
+  /* ---- 진도 = 찾아보기: 안내어(첫 낱말 – 끝 낱말)를 단 색인 ---- */
+  .days:not(.heat):not(.lines) { --moon-w: 68px; grid-template-columns: 1fr; gap: 0; }
+  .days:not(.heat):not(.lines) .day-wrap { border-bottom: 1px solid var(--line); }
+  .days:not(.heat):not(.lines) .day { min-height: 66px; display: grid; grid-template-columns: auto minmax(12px, 1fr) auto auto; grid-template-areas: "b dots n arc" "g g g arc"; align-content: center; align-items: center; gap: 1px 0; padding: 0; background: var(--bg); overflow: hidden; }
+  .days:not(.heat):not(.lines) .day b { grid-area: b; font-size: 18px; font-weight: 900; line-height: 1.3; }
+  .days:not(.heat):not(.lines) .day::before { content: ""; grid-area: dots; height: 3px; margin: 8px 10px 0; background: radial-gradient(circle, var(--muted) 1px, transparent 1.3px) 0 0 / 7px 3px repeat-x; }
+  .days:not(.heat):not(.lines) .day .muted { grid-area: n; font-size: 14px; color: var(--text2); font-variant-numeric: tabular-nums; }
+  .days:not(.heat):not(.lines) .day::after { content: attr(data-guide); grid-area: g; min-width: 0; text-align: left; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .days:not(.heat):not(.lines) .day .bar { grid-area: arc; margin-left: 16px; border-top: 2px solid var(--rule); height: calc(var(--moon-w) / 2 + 2px); }
+  .day.none { --arc-line: var(--muted); }
+  .day.solo { background: var(--bg); --arc-line: var(--solo-field); --arc-ink: var(--solo-field); }
 
   /* ---- 단어장 = 두 단 사전 ---- */
-  .day-head { margin: 26px 0 0; border-bottom: 2px solid var(--rule); padding-bottom: 0; }
-  .day-head b { border: 0; font-weight: 900; padding: 6px 12px 7px; }
+  .day-head { margin: 30px 0 0; border-top: 3px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 9px 0 7px; background: var(--thin) 0 2px / 100% 1px no-repeat; align-items: baseline; }
+  .day-head b { border: 0; background: none; color: var(--text); font-weight: 900; font-size: 19px; padding: 0; flex: none; white-space: nowrap; }
+  .day-head[data-guide]::after { content: attr(data-guide); order: 1; margin-left: auto; padding-left: 12px; min-width: 0; font-size: 15px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day-head span { flex: none; } .day-head .day-del { order: 2; margin-left: 12px; flex: none; }
   .item .item-main { line-height: 1.6; }
   .item .w { display: inline; font-size: 19px; font-weight: 900; margin-right: 6px; letter-spacing: -.02em; }
-  .item .m { display: inline; font-size: 15px; color: var(--text2); }
+  .item .m { padding-left: 14px; font-size: 15px; color: var(--text2); }
+  .item .rel { padding-left: 14px; }
   .w-state { background: none; padding: 0; color: var(--spot); }
+  /* 단어마다 작은 반원: 복습 단계만큼 각도 */
+  .item .w-state:not(.my-tag) { display: inline-flex; flex-direction: column; align-items: center; gap: 5px; white-space: nowrap; }
+  .item .w-state:not(.my-tag)::before { content: ""; box-sizing: border-box; flex: none; width: 24px; height: 12.5px; border: solid currentColor; border-width: 1.5px 1px 1px; border-radius: 0 0 12px 12px; background: conic-gradient(from 90deg at 50% 0, transparent calc(180deg - var(--v, 0) * 180deg), currentColor 0 180deg, transparent 0); }
   .mark-btn, .speak, .mark-btn.speak-ic { background: none; }
   #list .book-search input, .type-input { background: transparent; border: 0; border-bottom: 2px solid var(--rule); }
   .chip, .dp, #list .book-filters .seg button { background: none; border: 1px solid var(--line); border-radius: 0; }
@@ -101,6 +124,7 @@
   .sent .en { font-size: calc(21px * var(--fz)); line-height: 1.75; font-weight: 500; }
   .sent .ko { color: var(--text2); }
   .sent .en .blank { background: none; border: 0; border-bottom: 2px solid var(--rule); min-width: 4.4em; color: var(--spot); font-weight: 900; }
+  .sent .en .blank:not(.typing):not(.filled) .fl:empty::before { content: "~"; display: block; text-align: center; font-weight: 500; } /* 사전에서 표제어 자리를 대신하는 물결표 */
   #q-sentences.answered.ok .sent, #q-sentences.answered.bad .sent, #q-sentences.answered.copied .sent, #q-sentences.answered.hint .sent { box-shadow: none; border-radius: 0; }
   #q-sentences.answered.ok .blank.filled { background: none; color: var(--ok); border-color: var(--ok); }
   #q-sentences.answered.bad .blank.filled { background: none; color: var(--bad); border-color: var(--bad); }
@@ -108,7 +132,7 @@
   &[data-mode="word"] .choice { font-weight: 500; border-top-width: 1px; }
   .choice:active { background: var(--fill); }
   .choice.correct { background: none; color: var(--ok); border-color: var(--ok); } .choice.wrong { background: none; color: var(--bad); border-color: var(--bad); text-decoration: line-through; }
-  #quiz .word-card { background: none; color: var(--text); box-shadow: none; border-top: 2px solid var(--rule); border-bottom: 1px solid var(--rule); justify-items: start; text-align: left; align-content: end; padding: 24px 0; }
+  #quiz .word-card { background: var(--thin) 0 2px / 100% 1px no-repeat; color: var(--text); box-shadow: none; border-top: 3px solid var(--rule); border-bottom: 1px solid var(--rule); justify-items: start; text-align: left; align-content: end; padding: 24px 0; }
   .word-card .qw { font-size: calc(58px * var(--fz)); font-weight: 900; letter-spacing: -.045em; overflow-wrap: anywhere; }
   .word-card .pron { font-size: 19px; opacity: 1; color: var(--text2); }
   #quiz .word-card .speak { background: none; }
@@ -120,7 +144,7 @@
   .fb-tabs button.on { border-bottom-color: var(--rule); }
   .btn, .btn.big { border-radius: 0; }
   .icon-btn, .acct-btn, .grab { border-radius: 99px; }
-  .card.res-cheer { background: none; color: var(--text); border: 0; border-top: 3px solid var(--rule); padding-left: 0; padding-right: 0; }
+  .card.res-cheer { background: var(--thin) 0 2px / 100% 1px no-repeat; color: var(--text); border: 0; border-top: 3px solid var(--rule); padding-left: 0; padding-right: 0; }
   .chat-msg { background: var(--fill); } .chat-msg.me, .ask-msg.me { background: var(--rule); color: var(--bg); }
   .switch, .switch::before, .switch::after { border-radius: 99px; }
   .dialog-card, .pick-card { border-top: 3px solid var(--rule); }
@@ -132,10 +156,10 @@
   @media (min-width: 700px) {
     --gut: 36px; #quiz { --gut: 28px; }
     /* 왼쪽 메뉴: 책 옆면의 색인 자리 */
-    .tabbar { border: 0; border-right: 1px solid var(--line); padding-left: 0; padding-right: 0; gap: 16px; }
-    .tabbar button { height: 84px; padding-right: 14px; }
+    .tabbar { border: 0; padding-left: 0; padding-right: 0; gap: 16px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 3px) 100% 0 / 13px 100% no-repeat, var(--bg); } /* 오른쪽 결 = 겹친 책장 */
+    .tabbar button { height: 84px; padding-right: 20px; }
     .tabbar button .ic { transform: none; }
-    .tabbar button.on::before { inset: 0 8px 0 0; left: 0; top: 0; width: auto; height: auto; margin: 0; border-radius: 0 99px 99px 0; }
+    .tabbar button.on::before { left: 0; top: 50%; width: 64px; height: 128px; margin: -64px 0 0; border-radius: 0 64px 64px 0; }
     .tabbar button:not(.on):hover { background: none; }
 
     /* 홈 = 펼친 두 쪽. 가운데가 접힌 자리 */
@@ -146,15 +170,15 @@
     .today .plan b, .today.go .plan b { font-size: var(--num, clamp(170px, 25vw, 290px)); margin-left: -.05em; }
     .today .plan:has(> :nth-child(2)) { --num: clamp(84px, 11vw, 130px); }
     #home-days .hd-head .label { font-size: 20px; }
-    .hd-day { height: clamp(58px, 8.6vh, 100px); font-size: 20px; border-top-width: 3px; }
-    .hd-day::before { width: 72px; height: 56px; margin-left: -36px; }
-    .hd-day { align-items: flex-start; padding-top: 12px; }
+    .hd-grid { --moon-w: 62px; row-gap: 34px; }
+    .hd-day, .hd-day.dense { font-size: 19px; border-top-width: 3px; gap: 5px; }
+    .today .today-head { flex-wrap: wrap; column-gap: 16px; row-gap: 2px; } .today .today-head .label { white-space: nowrap; }
     #plan-sum-card, #prog-card { padding: 16px 0 20px; min-height: 134px; }
     #days .days:not(.heat):not(.lines) { display: block; columns: 2; column-gap: 56px; column-rule: 1px solid var(--line); }
     .days:not(.heat):not(.lines) .day-wrap { break-inside: avoid; }
-    .days:not(.heat):not(.lines) .day { min-height: clamp(56px, 7.2vh, 84px); }
+    .days:not(.heat):not(.lines) { --moon-w: 84px; } .days:not(.heat):not(.lines) .day { min-height: clamp(72px, 7.4vh, 88px); }
     .days:not(.heat):not(.lines) .day b { font-size: 22px; }
-    .days:not(.heat):not(.lines) .day .muted { font-size: 17px; }
+    .days:not(.heat):not(.lines) .day .muted, .days:not(.heat):not(.lines) .day::after { font-size: 16px; }
     .item .w { font-size: 22px; } .item .m { font-size: 17px; }
     #settings .set-tabs button.on { background: var(--rule); color: var(--bg); box-shadow: none; border-radius: 0 99px 99px 0; }
     #quiz .sent { padding: 26px 0; }
@@ -166,16 +190,18 @@
   }
   @media (min-width: 1000px) {
     #days .days:not(.heat):not(.lines) { columns: 3; }
-    .days:not(.heat):not(.lines) .day { min-height: clamp(56px, 8.8vh, 96px); }
-    .hd-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .days:not(.heat):not(.lines) .day { min-height: clamp(66px, 9vh, 96px); }
+    .hd-grid { --moon-w: clamp(58px, 5.9vw, 84px); grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 20px; }
+    #prog-card { --moon-w: min(116px, 9.8vw); }
     #range-practice { gap: 0 28px; }
     #word-list { max-width: none !important; }
     #word-list .day-group { columns: 2; column-gap: 48px; column-rule: 1px solid var(--line); }
     #word-list .day-group > .item { break-inside: avoid; padding: 10px 0; box-shadow: none; content-visibility: visible; }
-    #word-list .item .w-state { display: none; }
+    #word-list .item .w-state:not(.my-tag) { font-size: 0; gap: 0; margin-top: 9px; }
     #word-list .item-head { align-items: flex-start; gap: 2px; }
     #word-list .item .speak, #word-list .item .mark-btn { margin-top: -4px; }
   }
+  @media (min-width: 1000px) and (orientation: portrait) { .hd-grid { --moon-w: 86px; grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 48px; } }
   @media (min-width: 1000px) and (orientation: landscape) {
     #quiz .sent .en { font-size: calc(29px * var(--fz)); }
     &:not(.desk) #quiz.active:not(.kb-mode) { column-gap: 56px; }
