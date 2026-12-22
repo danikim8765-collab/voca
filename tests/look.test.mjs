@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -56,4 +57,36 @@ test('꾸미기: 문제 화면은 기본(card) · 읽기 중심(read)만, 처음
   assert.equal(clean({}).quiz, 'card');
   assert.equal(clean({ quiz: 'read' }).quiz, 'read');
   assert.equal(clean({ quiz: 'big' }).quiz, 'card');
+});
+
+test('디자인: 고르는 칸에 새 디자인 여섯 가지 · 일반 · 네온 · 글라스', () => {
+  const { PICKS, DESIGNS, CHOICES } = require('../js/look.js');
+  assert.deepEqual(PICKS.map(([, name]) => name), ['빈칸', '노선도', '사전', '픽셀', '색종이', '단어 카드', '일반', '네온', '글라스']);
+  for (const [id] of PICKS) assert.ok(DESIGNS[id] || CHOICES.skin.includes(id), id);
+});
+
+// '일반'과 네온은 새 디자인을 만들기 전 모습 그대로 (style.css의 lay-new · lay-old)
+function page(look, design) {
+  const store = { 'voca.look.v1': JSON.stringify(look), 'voca.design.v1': design }, attrs = {}, cls = new Set();
+  const doc = { style: {}, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: k => { delete attrs[k]; }, getAttribute: k => attrs[k] ?? null,
+    classList: { contains: c => cls.has(c), toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); } } };
+  const window = { document: { documentElement: doc, querySelector: () => null }, location: { search: '' }, innerWidth: 400,
+    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } } };
+  new Function('window', 'document', 'localStorage', 'module', readFileSync(new URL('../js/look.js', import.meta.url), 'utf8'))(window, window.document, window.localStorage, undefined);
+  return { L: window.VocaLook, attrs, cls };
+}
+test('디자인: 일반·네온만 예전 배치, 나머지는 새 배치', () => {
+  const { L, attrs, cls } = page({ skin: 'orig' }, 'slot');
+  for (const [id] of L.PICKS) {
+    L.choose(id);
+    assert.equal(L.current(), id);
+    const old = id === 'classic' || id === 'neon';
+    assert.equal(cls.has('lay-old'), old, id);
+    assert.equal(cls.has('lay-new'), !old, id);
+    assert.equal('data-design' in attrs, !['slot', 'classic', 'neon', 'glass'].includes(id), id);
+  }
+  L.choose('orig'); // 예전 이름
+  assert.equal(L.current(), 'classic');
+  L.reset();
+  assert.equal(L.current(), 'slot');
 });

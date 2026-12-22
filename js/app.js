@@ -643,7 +643,7 @@ function tourSteps() {
     { at: '#tabbar [data-tab="days"]', t: '진도', d: 'DAY마다 얼마나 외웠는지 한눈에 봐요. 칸을 누르면 그 DAY 단어장이에요.' },
     { at: '#tabbar [data-tab="list"]', t: '단어장', d: 'DAY 칩 앞의 단어장 칩을 누르면 책과 내 단어장을 오가요. 책은 DAY별, 내 단어장은 올린 날짜별이에요. 문제를 풀다 모른 단어는 오른쪽 위 +로 내 단어장에 올려요.' },
     ...(coachOn ? [{ at: '#tabbar [data-tab="coach"]', t: '에이전트', d: '일정을 상의하거나 퀴즈를 내 달라고 해요. "월요일 125개"처럼 말하면 바로 바꿔 줘요. 에이전트 탭 위 에이전트를 누르면 다른 에이전트로 바꿔요.' }] : []),
-    { at: '#tabbar [data-tab="settings"]', t: '설정', d: '테마(오리지널 · 네온), 글자 크기, 소리, 백업이 있어요. 이 둘러보기도 설정 > 연결에서 다시 볼 수 있어요.' },
+    { at: '#tabbar [data-tab="settings"]', t: '설정', d: '디자인, 글자 크기, 소리, 백업이 있어요. 이 둘러보기도 설정 > 연결에서 다시 볼 수 있어요.' },
     { at: '#btn-sched', t: '내 일정표', d: '시험까지 날마다 할 양을 달력으로 봐요. 새 단어 · 총정리 · 시험 주간이 색으로 나뉘고, 날을 누르면 그날 양을 바로 바꿔요.' },
     { at: '#btn-account', t: '계정', d: '로그인하면 폰 · 패드 · 컴퓨터 어디서든 같은 진도로 이어서 공부해요.' },
     { t: '문제 풀 때', d: '막히면 전구(힌트)를 눌러요. 헷갈리는 단어는 정답 칸의 형광펜으로 표시해 두면, 단어장에서 형광펜 단어만 모아 테스트할 수 있어요.', mood: 'happy', last: true },
@@ -2613,8 +2613,8 @@ const CTRL = [
   segCtl('kbH', '#seg-kb', '앱 키보드 키 높이', () => LOOK.get().kb),
   swCtl('kbSound', '#opt-kb-sound', '키 누를 때 소리', () => LOOK.get().kbSound),
   // 설정 > 화면 · 소리
-  segCtl('skin', '#seg-skin', '테마', () => LOOK.get().skin),
-  segCtl('theme', '#seg-theme', '밝기', () => LOOK.get().theme, { note: '오리지널·글라스 테마만. 네온은 늘 어두움' }),
+  segCtl('skin', '#design-pick', '디자인(테마)', () => LOOK.current(), { vals: () => LOOK.PICKS, set: v => { LOOK.choose(v); renderLook(); } }),
+  segCtl('theme', '#seg-theme', '밝기', () => LOOK.get().theme, { note: '네온은 늘 어두워서 안 바뀜' }),
   segCtl('size', '#seg-size', '글자 크기', () => LOOK.get().size),
   segCtl('font', '#seg-font', '예문 글꼴', () => LOOK.get().font),
   segCtl('react', '#seg-react', '정답 반응', () => LOOK.get().react),
@@ -5052,9 +5052,11 @@ function unpinChoices() {
 // 읽기 중심 문제 화면: 보기를 화면 아래(엄지가 닿는 곳)에 (기본 화면은 예전처럼 예문 바로 아래).
 // 그땐 힌트·신고 버튼도 보기 위 줄에 (예문 아래 멀리 떨어져 있지 않게). 다 안 들어가면 기본처럼 화면 아래에 고정
 // 아이패드(700px~)는 기본 화면도 아래에: 패드를 쥔 손이 닿는 곳 (2026-12-22 디자인 '빈칸')
-const choicesLow = () => !DESK && (LOOK.get().quiz === 'read' || window.innerWidth >= 700);
+// '일반'·네온은 예전 배치 그대로라 읽기 중심일 때만
+const oldLook = () => document.documentElement.classList.contains('lay-old');
+const choicesLow = () => !DESK && (LOOK.get().quiz === 'read' || (window.innerWidth >= 700 && !oldLook()));
 // 아이패드 가로: 왼쪽 예문 | 오른쪽 보기·정답 시트 (style.css '아이패드 가로 문제'와 같은 조건). 앱 키보드로 쓰는 문제는 한 기둥
-const padSide = () => !DESK && window.innerWidth >= 1000 && window.innerWidth > window.innerHeight && !$('#quiz').classList.contains('kb-mode');
+const padSide = () => !DESK && !oldLook() && window.innerWidth >= 1000 && window.innerWidth > window.innerHeight && !$('#quiz').classList.contains('kb-mode');
 function placeChoices() {
   const quiz = $('#quiz'), actions = $('#q-actions'), row = actions.querySelector('.pin-row');
   if (!quiz.classList.contains('phone-choices') || !row || !$('#feedback').hidden || (q && q.answered)) return;
@@ -7832,21 +7834,19 @@ function previewReact() {
 }
 function renderLook() {
   const lk = LOOK.get(), neon = lk.skin === 'neon';
-  // 디자인 (js/look.js DESIGNS): 오리지널 테마에서만 고름
+  // 디자인 (js/look.js PICKS): 디자인들 + 네온 · 글라스를 한 칸에서 고름
   const dp = $('#design-pick');
-  if (!dp.children.length) for (const [id, d] of Object.entries(LOOK.DESIGNS)) {
-    const b = el('button', null), t = el('span', 'design-thumb ' + id);
+  if (!dp.children.length) for (const [id, name] of LOOK.PICKS) {
+    const b = el('button', null), t = el('span', (LOOK.DESIGNS[id] ? 'design-thumb ' : 'skin-thumb ') + id);
     b.type = 'button'; b.dataset.v = id; b.setAttribute('role', 'radio');
     t.setAttribute('aria-hidden', 'true');
     t.append(el('i'), el('i'), el('i'));
-    b.append(t, d.name);
-    b.addEventListener('click', () => { if (LOOK.get().skin !== 'orig') LOOK.set({ skin: 'orig' }); LOOK.setDesign(id); renderLook(); });
+    b.append(t, name);
+    b.addEventListener('click', () => { LOOK.choose(id); renderLook(); });
     dp.appendChild(b);
   }
-  for (const b of dp.children) { const on = lk.skin === 'orig' && b.dataset.v === LOOK.design(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
-  setSeg('#seg-skin', lk.skin);
-  for (const b of $('#seg-skin').querySelectorAll('button')) b.setAttribute('aria-checked', b.dataset.v === lk.skin);
-  // 네온은 늘 어두워서 밝기는 오리지널·글라스에서만
+  for (const b of dp.children) { const on = b.dataset.v === LOOK.current(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
+  // 네온은 늘 어두워서 밝기 줄이 없음
   const themeRow = $('#seg-theme').closest('.set-row, .opt-row');
   if (themeRow) themeRow.hidden = neon;
   setSeg('#seg-theme', lk.theme); setSeg('#seg-size', lk.size); setSeg('#seg-font', lk.font); setSeg('#seg-react', lk.react); setSeg('#seg-kb', lk.kb); setSeg('#seg-quiz', lk.quiz);
@@ -8614,7 +8614,7 @@ function bind() {
   $('#opt-appkb').addEventListener('change', e => { settings.appKeyboard = e.target.checked; saveSettings(); });
   $('#opt-simplehome').addEventListener('change', e => { ui.simpleHome = e.target.checked; save(UI_KEY, ui); applyHomeLayout(); });
   // 꾸미기 (js/look.js): 누르면 바로 앱 전체에 보임
-  for (const [sel, k] of [['#seg-skin', 'skin'], ['#seg-theme', 'theme'], ['#seg-size', 'size'], ['#seg-font', 'font'], ['#seg-react', 'react'], ['#seg-kb', 'kb'], ['#seg-quiz', 'quiz']]) {
+  for (const [sel, k] of [['#seg-theme', 'theme'], ['#seg-size', 'size'], ['#seg-font', 'font'], ['#seg-react', 'react'], ['#seg-kb', 'kb'], ['#seg-quiz', 'quiz']]) {
     onSeg(sel, v => { LOOK.set({ [k]: v }); renderLook(); if (k === 'react') previewReact(); });
   }
   for (const [id, k] of [['#opt-fx-sound', 'sound'], ['#opt-fx-buzz', 'buzz'], ['#opt-kb-sound', 'kbSound']]) {
@@ -8631,7 +8631,7 @@ function bind() {
     else toast('꾸미기는 이제 이 기기에만 저장돼요');
   });
   $('#btn-look-reset').addEventListener('click', async () => {
-    if (!(await ask({ title: '꾸미기를 처음대로 돌릴까요?', body: '테마·밝기·글자 크기·홈에 보일 것 등 화면 꾸미기만 처음 모습으로 돌아가요. 학습 기록과 설정은 그대로예요.', ok: '처음대로' }))) return;
+    if (!(await ask({ title: '꾸미기를 처음대로 돌릴까요?', body: '디자인·밝기·글자 크기·홈에 보일 것 등 화면 꾸미기만 처음 모습으로 돌아가요. 학습 기록과 설정은 그대로예요.', ok: '처음대로' }))) return;
     LOOK.reset(); renderLook(); toast('꾸미기를 처음대로 돌렸어요');
   });
   onSeg('#seg-base', v => { settings.baseAccept = v; saveSettings(); });
