@@ -24,7 +24,7 @@ if (flag('help')) {
   --devices  galaxy,ipad (기본) | galaxy-wide, ipad-land, desk 도 있음
   --screens  home,days,list,settings (기본) | coach, quiz, account 도 있음
   --skin     orig (기본) | neon | glass | all
-  --design   slot (기본) | route | lexicon | pixel | blocks | ring | all  (오리지널 테마의 디자인)
+  --design   slot (기본) | route | lexicon | pixel | blocks | ring | classic(일반) | all  (오리지널 테마의 디자인)
   --theme    both (기본) | light | dark
   --mode     ex (기본) | word
   --before   "css선택자;css선택자"  화면에 간 다음 차례로 누를 것 (창·시트 같은 화면을 찍을 때)
@@ -52,7 +52,7 @@ const list = (s, all) => (s === 'all' ? all : s.split(',').map(x => x.trim()).fi
 const devices = list(opt('devices', 'galaxy,ipad'), Object.keys(DEVICES));
 const screens = list(opt('screens', 'home,days,list,settings'), ['home', 'days', 'list', 'coach', 'settings', 'quiz']);
 const skins = list(opt('skin', 'orig'), ['orig', 'neon', 'glass']);
-const designs = list(opt('design', 'slot'), ['slot', 'route', 'lexicon', 'pixel', 'blocks', 'ring']);
+const designs = list(opt('design', 'slot'), ['slot', 'route', 'lexicon', 'pixel', 'blocks', 'ring', 'classic']);
 const themeOpt = opt('theme', 'both');
 const mode = opt('mode', 'ex') === 'word' ? 'word' : 'ex';
 const before = (opt('before', '') || '').split(';').map(s => s.trim()).filter(Boolean);

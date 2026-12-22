@@ -25,7 +25,8 @@
     home: { ex: { light: '#8ccbff', dark: '#1e4d7c' }, word: { light: '#ffd640', dark: '#6b5510' } },
     glass: { light: '#eef0f6', dark: '#050608' } };
 
-  // 디자인 여섯 가지 (2026-12-22): 오리지널 테마의 모습을 통째로 바꿈. <html data-design>, 모양은 designs/<이름>.css. '빈칸'은 style.css 그대로라 속성 없음.
+  // 디자인 (2026-12-22): 오리지널 테마의 모습을 통째로 바꿈. <html data-design>, 모양은 designs/<이름>.css. '빈칸'은 style.css 그대로라 속성 없음.
+  // '일반'은 새 디자인을 만들기 전의 오리지널. 네온도 그때 모습 그대로라, 둘은 <html class="lay-old">(예전 배치), 나머지는 lay-new (style.css 맨 위 설명)
   // 고른 값은 이 기기에만 따로(voca.design.v1) 두어서 꾸미기 저장 형식·동기화는 그대로. 주소에 ?design=route 를 붙여 열어도 그 안으로 바뀜
   // bar = [예문 밝게, 예문 어둡게, 단어 밝게, 단어 어둡게] 상태 표시줄 색 (page = 홈이 아닌 화면이 다를 때)
   var DESIGN_KEY = 'voca.design.v1';
@@ -36,7 +37,12 @@
     pixel: { name: '픽셀', bar: ['#cfeaf2', '#12162b', '#f6d9c4', '#22142b'] },
     blocks: { name: '색종이', bar: ['#ff7a45', '#a8431c', '#35a876', '#1d6d4a'], page: ['#ffffff', '#15111f', '#ffffff', '#15111f'] },
     ring: { name: '단어 카드', bar: ['#2b50c8', '#101a3d', '#c23b4e', '#33101a'] },
+    classic: { name: '일반', bar: ['#f2f4f7', '#0f121c', '#f7f6f1', '#17171a'] },
   };
+  // 설정 > 디자인에 보이는 차례와 이름: 디자인들 + 테마 둘 (네온·글라스는 꾸미기 저장값 skin이라 동기화됨)
+  var PICKS = [];
+  for (var id in DESIGNS) PICKS.push([id, DESIGNS[id].name]);
+  PICKS.push(['neon', '네온'], ['glass', '글라스']);
 
   var pick = function (v, list, def) { return list.indexOf(v) >= 0 ? v : def; };
   // 저장된 값을 믿지 않고 고를 수 있는 값으로만 (예전 기기·고장 난 값이면 기본값)
@@ -63,7 +69,7 @@
   }
   var sameLook = function (x, y) { return JSON.stringify(x ? shared(x) : null) === JSON.stringify(y ? shared(y) : null); };
 
-  var api = { DESIGNS: DESIGNS, KEY: KEY, CHOICES: CHOICES, HIDE: HIDE, DEFAULT: DEFAULT, clean: clean, shared: shared, mergeLook: mergeLook, sameLook: sameLook };
+  var api = { DESIGNS: DESIGNS, PICKS: PICKS, KEY: KEY, CHOICES: CHOICES, HIDE: HIDE, DEFAULT: DEFAULT, clean: clean, shared: shared, mergeLook: mergeLook, sameLook: sameLook };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; // 테스트 (node)
   if (typeof document === 'undefined') return;
 
@@ -89,7 +95,9 @@
       'data-react': cur.react, 'data-kb': cur.kb, 'data-quiz': cur.quiz, 'data-hide': cur.hide.join(' '),
     };
     for (var k in attrs) doc.setAttribute(k, attrs[k]);
-    if (cur.skin === 'orig' && design !== 'slot') doc.setAttribute('data-design', design); else doc.removeAttribute('data-design');
+    if (cur.skin === 'orig' && design !== 'slot' && design !== 'classic') doc.setAttribute('data-design', design); else doc.removeAttribute('data-design');
+    var old = neon || (cur.skin === 'orig' && design === 'classic');
+    doc.classList.toggle('lay-old', old); doc.classList.toggle('lay-new', !old);
     doc.style.colorScheme = dark ? 'dark' : 'light'; // 날짜 칸·스크롤바도 같이
     bar();
   }
@@ -129,7 +137,7 @@
   api.reset = function () {
     cur = clean({ at: Date.now(), share: cur.share });
     store();
-    apply();
+    api.setDesign('slot');
     if (api.onChange) api.onChange(cur);
     return cur;
   };
@@ -150,6 +158,12 @@
     design = id;
     try { root.localStorage.setItem(DESIGN_KEY, id); } catch (e) { /* 저장이 막혀도 이번엔 바뀜 */ }
     apply();
+  };
+  // 지금 고른 것 · 고르기 (PICKS의 id. 'orig'는 예전 이름으로 부른 '일반')
+  api.current = function () { return cur.skin === 'orig' ? design : cur.skin; };
+  api.choose = function (id) {
+    if (id === 'orig') id = 'classic';
+    if (DESIGNS[id]) { if (cur.skin !== 'orig') api.set({ skin: 'orig' }); api.setDesign(id); } else if (CHOICES.skin.indexOf(id) > 0) api.set({ skin: id });
   };
   api.apply = apply;
   api.bar = bar;

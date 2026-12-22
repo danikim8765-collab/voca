@@ -62,7 +62,7 @@
   <!-- 홈 -->
   <section id="home" class="screen active">
     <header class="top">
-      <h1>VO<i class="logo-c">C</i>A <span class="sub" data-only="ex">빈칸 암기</span><span class="sub" data-only="word">단어 암기</span><span class="sub sw-title">총정리</span></h1>
+      <h1><span class="logo-whole">VOCA</span><span class="logo-cut">VO<i class="logo-c">C</i>A</span> <span class="sub" data-only="ex">빈칸 암기</span><span class="sub" data-only="word">단어 암기</span><span class="sub sw-title">총정리</span></h1>
       <span class="head-right"><span id="sync-badge" class="sync-badge" hidden></span><button class="acct-btn sched-btn" id="btn-sched" type="button" aria-label="내 일정표" title="내 일정표" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.2h2M11 17.2h2"/></svg></button><button class="acct-btn" id="btn-account" type="button" aria-label="계정" title="계정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg><b id="acct-initial" hidden></b></button><nav class="mode-switch" aria-label="학습 모드"><span class="mode-thumb" aria-hidden="true"></span><a href="./" data-m="ex" aria-label="예문 (빈칸 암기)" title="예문"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5H21M3 12H7M16.5 12H21M3 17.5H13"/><path d="M9.5 13.2H14.5" stroke-dasharray="1.5 2"/></svg></a><a href="./?m=word" data-m="wd" aria-label="단어 (뜻 암기)" title="단어"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18L7.5 6L12 18M4.7 13.5H10.3"/><circle cx="17" cy="15" r="3"/><path d="M20 12V18"/></svg></a></nav></span>
     </header>
 
@@ -687,19 +687,13 @@ give up — she refused to give up her dream</pre>
       <button class="btn ghost small" id="btn-keys-reset">단축키 처음대로</button>
     </div>
     <!-- 화면 꾸미기: js/look.js (이 기기에만. 강조 색·카드·퀴즈 바탕은 예문·단어 모드마다 따로) -->
-    <!-- 디자인 고르기 (2026-12-22, 여섯 가지): js/look.js DESIGNS, designs/*.css -->
+    <!-- 디자인 고르기 (2026-12-22): 새 디자인 여섯 가지 + 일반 · 네온 · 글라스. 칸은 js/look.js PICKS로 채움, 모양은 style.css · designs/*.css -->
     <div class="card" id="set-design" data-tab="look">
       <div class="label">디자인</div>
       <div class="skin-pick design-pick" id="design-pick" role="radiogroup" aria-label="디자인"></div>
     </div>
     <div class="card" id="set-screen" data-tab="look">
       <div class="label">화면</div>
-      <!-- 테마: 오리지널 · 네온(늘 어둡게) · 글라스(리퀴드 글라스, 밝기 따름). 색은 테마가 정함 (js/look.js skin) -->
-      <div class="skin-pick" id="seg-skin" role="radiogroup" aria-label="테마">
-        <button type="button" data-v="orig" role="radio"><span class="skin-thumb orig" aria-hidden="true"><i></i><i></i><i></i></span>오리지널</button>
-        <button type="button" data-v="neon" role="radio"><span class="skin-thumb neon" aria-hidden="true"><i></i><i></i><i></i></span>네온</button>
-        <button type="button" data-v="glass" role="radio"><span class="skin-thumb glass" aria-hidden="true"><i></i><i></i><i></i></span>글라스</button>
-      </div>
       <div class="opt-row"><span>밝기</span>
         <div class="seg" id="seg-theme"><button data-v="auto">폰 설정</button><button data-v="light">밝게</button><button data-v="dark">어둡게</button></div></div>
       <div class="opt-row"><span>글자 크기</span>
