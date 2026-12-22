@@ -211,6 +211,12 @@
 - `js/look.js`가 `<head>`에서 첫 화면 전에 `<html data-skin data-theme …>`을 붙여서 깜빡이지 않음. 다크 색도 `@media` 대신 `data-theme="dark"`로. 상태 표시줄 색은 바탕색(네온은 `#07080f`, 글라스는 `#eef0f6`·`#050608`)
 - 네온 CSS는 `style.css`의 `:root[data-skin="neon"]` 블록, 글라스는 맨 끝 `:root[data-skin="glass"]` 블록. 색 토큰을 덮어쓰고, 빛·유리(그림자·흐림)를 더함(글라스는 내용은 판, 떠 있는 것만 유리, 바탕 가장자리에 색 빛, 컨트롤은 캡슐). 새 화면을 만들면 네온·글라스에서도 한 번 볼 것
 
+## 디자인 시안 (designs/)
+
+- 2026-12-22에 폰·아이패드 화면을 새로 짜면서 만든 일곱 안: 빈칸(기본, `style.css`) · 노선도 · 사전 · 픽셀 · 색종이 · 차오름 · 단어 카드(`designs/<이름>.css`). 설정 > 화면 · 소리 > 디자인 시안이나 주소 `?design=route|lexicon|pixel|blocks|tide|ring|slot`으로 바꿈. 이 기기에만 저장(`voca.design.v1`), 오리지널 테마에서만
+- 공통 배치: 700px부터 왼쪽 메뉴와 한 화면 홈, 1000px 가로는 문제 화면이 왼쪽 예문 | 오른쪽 보기·정답 시트(`app.js` `padSide`), 단어장은 왼쪽 검색·DAY | 오른쪽 단어
+- 하나로 정하면 나머지 파일·글꼴·고르기 칸은 지울 것. 자세한 건 기능기록서 '디자인 시안'
+
 ## 화면 고칠 때 규칙 (style.css)
 
 - 고친 화면은 갤럭시·아이패드 크기로 찍어서 확인: `node .claude/skills/voca-design/shot.mjs` (Claude Code 스킬 `voca-design`, 글꼴·색·여백 규칙은 `CLAUDE.md` '디자인 규칙')

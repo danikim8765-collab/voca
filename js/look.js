@@ -25,6 +25,20 @@
     home: { ex: { light: '#8ccbff', dark: '#1e4d7c' }, word: { light: '#ffd640', dark: '#6b5510' } },
     glass: { light: '#eef0f6', dark: '#050608' } };
 
+  // 디자인 시안 (2026-12-22, 고르는 중): 오리지널 테마의 모습을 통째로 바꿈. <html data-design>, 모양은 designs/<이름>.css. '빈칸'은 style.css 그대로라 속성 없음.
+  // 고른 값은 이 기기에만 따로(voca.design.v1) 두어서 꾸미기 저장 형식·동기화는 그대로. 주소에 ?design=route 를 붙여 열어도 그 안으로 바뀜
+  // bar = [예문 밝게, 예문 어둡게, 단어 밝게, 단어 어둡게] 상태 표시줄 색 (page = 홈이 아닌 화면이 다를 때)
+  var DESIGN_KEY = 'voca.design.v1';
+  var DESIGNS = {
+    slot: { name: '빈칸' },
+    route: { name: '노선도', bar: ['#ffffff', '#10151a', '#ffffff', '#15110f'] },
+    lexicon: { name: '사전', bar: ['#eceff1', '#14171a', '#eceff1', '#14171a'] },
+    pixel: { name: '픽셀', bar: ['#cfeaf2', '#12162b', '#f6d9c4', '#22142b'] },
+    blocks: { name: '색종이', bar: ['#ff7a45', '#a8431c', '#35a876', '#1d6d4a'], page: ['#ffffff', '#15111f', '#ffffff', '#15111f'] },
+    tide: { name: '차오름', bar: ['#f3f7f6', '#0c1716', '#f8f5f6', '#191115'] },
+    ring: { name: '단어 카드', bar: ['#2b50c8', '#101a3d', '#c23b4e', '#33101a'] },
+  };
+
   var pick = function (v, list, def) { return list.indexOf(v) >= 0 ? v : def; };
   // 저장된 값을 믿지 않고 고를 수 있는 값으로만 (예전 기기·고장 난 값이면 기본값)
   function clean(o) {
@@ -50,7 +64,7 @@
   }
   var sameLook = function (x, y) { return JSON.stringify(x ? shared(x) : null) === JSON.stringify(y ? shared(y) : null); };
 
-  var api = { KEY: KEY, CHOICES: CHOICES, HIDE: HIDE, DEFAULT: DEFAULT, clean: clean, shared: shared, mergeLook: mergeLook, sameLook: sameLook };
+  var api = { DESIGNS: DESIGNS, KEY: KEY, CHOICES: CHOICES, HIDE: HIDE, DEFAULT: DEFAULT, clean: clean, shared: shared, mergeLook: mergeLook, sameLook: sameLook };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; // 테스트 (node)
   if (typeof document === 'undefined') return;
 
@@ -60,6 +74,14 @@
   var cur;
   try { cur = clean(JSON.parse(root.localStorage.getItem(KEY) || '{}')); } catch (e) { cur = clean({}); }
 
+  var design = 'slot';
+  try {
+    var ask = /[?&]design=([a-z]+)/.exec(root.location.search);
+    if (ask && DESIGNS[ask[1]]) root.localStorage.setItem(DESIGN_KEY, ask[1]);
+    design = root.localStorage.getItem(DESIGN_KEY) || 'slot';
+  } catch (e) { /* 저장이 막힌 창 */ }
+  if (!DESIGNS[design]) design = 'slot';
+
   function apply() {
     var neon = cur.skin === 'neon';
     var dark = neon || cur.theme === 'dark' || (cur.theme === 'auto' && !!(mq && mq.matches)); // 네온은 늘 어둡게
@@ -68,6 +90,7 @@
       'data-react': cur.react, 'data-kb': cur.kb, 'data-quiz': cur.quiz, 'data-hide': cur.hide.join(' '),
     };
     for (var k in attrs) doc.setAttribute(k, attrs[k]);
+    if (cur.skin === 'orig' && design !== 'slot') doc.setAttribute('data-design', design); else doc.removeAttribute('data-design');
     doc.style.colorScheme = dark ? 'dark' : 'light'; // 날짜 칸·스크롤바도 같이
     bar();
   }
@@ -76,6 +99,9 @@
     var m = mode(), dark = doc.getAttribute('data-theme') === 'dark';
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) return;
+    var own = cur.skin === 'orig' && DESIGNS[design].bar;
+    if (own && DESIGNS[design].page && document.body && document.body.getAttribute('data-screen') !== 'home') own = DESIGNS[design].page; // 홈만 위쪽 색이 다른 시안
+    if (own) { meta.setAttribute('content', own[(m === 'word' ? 2 : 0) + (dark ? 1 : 0)]); return; }
     var home = cur.skin === 'orig' && root.innerWidth < 700 && !doc.classList.contains('sweep-on') && (!document.body || document.body.getAttribute('data-screen') === 'home');
     meta.setAttribute('content', cur.skin === 'neon' ? BAR.neon : (cur.skin === 'glass' ? BAR.glass : home ? BAR.home[m] : BAR[m])[dark ? 'dark' : 'light']);
   }
@@ -118,6 +144,13 @@
     apply();
     if (stamp && api.onChange) api.onChange(cur);
     return cur;
+  };
+  api.design = function () { return design; };
+  api.setDesign = function (id) {
+    if (!DESIGNS[id]) return;
+    design = id;
+    try { root.localStorage.setItem(DESIGN_KEY, id); } catch (e) { /* 저장이 막혀도 이번엔 바뀜 */ }
+    apply();
   };
   api.apply = apply;
   api.bar = bar;

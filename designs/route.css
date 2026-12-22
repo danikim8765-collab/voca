@@ -1,0 +1,225 @@
+/* 시안 '노선도' (2026-12-22): DAY는 역, 하루 학습은 세 정거장. 흰 안내판 + 노선 색 하나(예문 초록선 · 단어 주황선).
+   굵은 선과 동그란 역이 전부: 홈 · DAY 노선 · 진행 막대 · 보기 · 왼쪽 메뉴가 같은 선으로 이어짐 */
+:root[data-design="route"] {
+  --route: #00805f; --route-soft: #d9efe7; --off: #cfd8d6;
+  --bg: #ffffff; --card: #f1f5f4; --text: #14211e; --text2: #3d4f4a; --muted: #64746f; --line: #dbe3e1; --fill: #e3eae8; --track: var(--off);
+  --primary: var(--route); --primary-soft: var(--route-soft); --on-primary: #ffffff;
+  --field: var(--route); --field-soft: var(--route-soft); --on-field: #ffffff; --ink-line: var(--route); --blank: #ffffff;
+  --sheet: #ffffff; --rail: #ffffff; --on-rail: var(--text2); --marker: #ffd84a; --solo-field: #d9480f; --thumb: #ffffff;
+  --r-slot: 10px; --r-xl: 14px;
+  &[data-mode="word"] { --route: #cc4e00; --route-soft: #fde6d8; --card: #f7f4f2; --fill: #ece6e2; --line: #e6dfda; --off: #dcd5d0; --text: #241a14; --text2: #54463d; --muted: #766a62; --marker: #8fd4ff; --solo-field: #7048e8; }
+  &[data-theme="dark"] {
+    --route: #2fc79a; --route-soft: #173a30; --off: #35443f; --bg: #10151a; --card: #1a2127; --text: #eaf2ef; --text2: #b9c8c3; --muted: #8b9c97; --line: #2a343a; --fill: #27313a;
+    --on-primary: #06251b; --on-field: #06251b; --blank: #10151a; --sheet: #1a2127; --rail: #10151a; --on-rail: #a7b6b1; --marker: #e2c12c;
+  }
+  &[data-mode="word"][data-theme="dark"] { --route: #ff9552; --route-soft: #43291a; --off: #463b34; --bg: #15110f; --card: #211b18; --text: #f7efe9; --text2: #d3c4ba; --muted: #a39489; --line: #342b26; --fill: #322923; --on-primary: #2b1202; --on-field: #2b1202; --blank: #15110f; --sheet: #211b18; --rail: #15110f; }
+
+  .logo-c { background: none !important; color: inherit !important; border: 0; padding: 0; margin: 0; position: relative; }
+  #home .logo-c { box-shadow: none; }
+  .logo-c::after { content: ""; position: absolute; left: 50%; top: 50%; width: .24em; height: .24em; margin: -.13em 0 0 -.08em; border-radius: 50%; background: var(--route); }
+  #home > .top, #home:has(> #home-body:not([hidden])) > .top { color: var(--text) !important; }
+  #home > .top h1 { color: var(--text); }
+  #home .acct-btn, #home .mode-switch { background: var(--fill); }
+  #home .acct-btn.on { background: var(--route); color: var(--on-primary); }
+
+  /* ---- 오늘: 역 안내판. 학습 › 복습 › 더 하기 = 굵은 선 위 세 정거장 ---- */
+  .today { --go-bg: var(--bg); --go-fg: var(--text); border-bottom: 0; }
+  #card-today.solo-mode { background: var(--bg); --go-bg: var(--bg); --go-fg: var(--text); --route: var(--solo-field); }
+  #card-today.solo-mode #today-title { color: var(--route); }
+  .today .today-head .label { opacity: 1; color: var(--route); font-weight: 800; }
+  .today .flow { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 18px -20px 0; padding: 0; font-size: 15px; }
+  .today .flow i { display: none; }
+  .today .flow::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 14px; background: var(--route); }
+  .today .flow span { position: relative; padding: 40px 0 0; text-align: center; opacity: 1; color: var(--muted); text-decoration: none; }
+  .today .flow span::before { content: ""; position: absolute; left: 50%; top: 5px; width: 14px; height: 14px; margin-left: -11px; border: 4px solid var(--route); border-radius: 50%; background: var(--bg); }
+  .today .flow span.link { color: var(--text2); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--off); }
+  .today .flow span.on { color: var(--text); font-weight: 800; font-size: 17px; }
+  .today .flow span.on::before { width: 24px; height: 24px; top: -2px; margin-left: -18px; border-width: 6px; box-shadow: 0 0 0 4px var(--bg); }
+  .today .plan b, .today.go .plan b { font-weight: 900; letter-spacing: -.05em; }
+  .today.go .today-go { background: var(--route); color: var(--on-primary); border-radius: 14px; }
+  .today #today-note { color: var(--text2); opacity: 1; }
+  .today .btn.primary:not(.stretch) { background: var(--route); color: var(--on-primary); }
+  .today .seg button.on { background: var(--route); color: var(--on-primary); }
+  #card-today.sweep-mode.go { --go-fg: #ffffff; --route: rgba(255, 255, 255, .92); background: var(--go-bg); }
+  #card-today.sweep-mode.go .flow span::before { background: #d9480f; box-shadow: none; }
+
+  /* ---- DAY 노선: 다섯 역마다 꺾여 이어지는 선. 다 배운 역은 채워지고, 지금 역은 크게 ---- */
+  .home-days { display: block; }
+  #home-days { background: none; padding: 6px 0 4px; }
+  #home-days .hd-head .label { font-size: 17px; font-weight: 800; color: var(--text); }
+  .hd-grid { --n: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 6px 0; }
+  .hd-day { position: relative; isolation: isolate; height: 66px; aspect-ratio: auto; padding: 36px 0 0; background: none; border-radius: 0; box-shadow: none !important; font-size: 14px; font-weight: 700; color: var(--muted); overflow: visible; }
+  /* 역과 다음 역 사이 선 */
+  .hd-day::before { content: ""; position: absolute; z-index: -2; inset: auto; top: 16px; left: 50%; width: 100%; height: 10px; border-radius: 0; opacity: 1; background: var(--off); }
+  .hd-day.full::before { background: var(--route); }
+  .hd-day::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 11px; width: 12px; height: 12px; margin-left: -10px; border: 4px solid var(--off); border-radius: 50%; background: var(--bg); }
+  .hd-day.full { color: var(--text); }
+  .hd-day.full::after { border-color: var(--route); }
+  .hd-day.dense::after { background: var(--route); box-shadow: inset 0 0 0 2px var(--bg); }
+  .hd-day.now { color: var(--on-primary); font-weight: 800; }
+  .hd-day.now { padding-top: 0; align-items: flex-start; display: flex; justify-content: center; font-size: 15px; line-height: 42px; }
+  .hd-day.now::after { width: 42px; height: 42px; top: 0; margin-left: -21px; border: 0; background: var(--route); box-shadow: 0 0 0 5px var(--bg); }
+  .hd-day.solo::after { border-color: var(--solo-field); background: var(--solo-field); }
+  .hd-day:last-child::before { content: none; }
+
+  /* 5칸 꺾임 (폰 · 아이패드 세로) */
+  @media (max-width: 999.98px) {
+    .hd-day:nth-child(10n+6) { grid-column: 5; } .hd-day:nth-child(10n+7) { grid-column: 4; } .hd-day:nth-child(10n+8) { grid-column: 3; } .hd-day:nth-child(10n+9) { grid-column: 2; } .hd-day:nth-child(10n+10) { grid-column: 1; }
+    .hd-day:nth-child(10n+6), .hd-day:nth-child(10n+7), .hd-day:nth-child(10n+8), .hd-day:nth-child(10n+9), .hd-day:nth-child(10n+10) { grid-row: var(--row); }
+    .hd-day:nth-child(n+1):nth-child(-n+5) { grid-row: 1; } .hd-day:nth-child(n+6):nth-child(-n+10) { grid-row: 2; } .hd-day:nth-child(n+11):nth-child(-n+15) { grid-row: 3; } .hd-day:nth-child(n+16):nth-child(-n+20) { grid-row: 4; }
+    .hd-day:nth-child(n+21):nth-child(-n+25) { grid-row: 5; } .hd-day:nth-child(n+26):nth-child(-n+30) { grid-row: 6; } .hd-day:nth-child(n+31):nth-child(-n+35) { grid-row: 7; } .hd-day:nth-child(n+36):nth-child(-n+40) { grid-row: 8; }
+    .hd-day:nth-child(n+41):nth-child(-n+45) { grid-row: 9; } .hd-day:nth-child(n+46):nth-child(-n+50) { grid-row: 10; }
+    .hd-day:nth-child(10n+6)::before, .hd-day:nth-child(10n+7)::before, .hd-day:nth-child(10n+8)::before, .hd-day:nth-child(10n+9)::before { left: auto; right: 50%; }
+    /* 줄 끝: 아래 줄로 둥글게 */
+    .hd-day:nth-child(10n+5):not(:last-child)::before { left: 50%; width: 32%; height: calc(100% + 10px); background: none; border: 10px solid var(--off); border-left: 0; border-radius: 0 26px 26px 0; box-sizing: border-box; }
+    .hd-day:nth-child(10n+10):not(:last-child)::before { left: auto; right: 50%; width: 32%; height: calc(100% + 10px); background: none; border: 10px solid var(--off); border-right: 0; border-radius: 26px 0 0 26px; box-sizing: border-box; }
+    .hd-day.full:nth-child(5n):not(:last-child)::before { border-color: var(--route); }
+  }
+
+  /* ---- 나머지 홈 ---- */
+  .bar { border-radius: 99px; } .bar-fill { border-radius: 99px; background: var(--route); }
+  .menu-row { background: var(--card); border-radius: 14px; }
+
+  /* ---- 아래 탭 = 노선, 고른 탭 = 큰 역 ---- */
+  .tabbar { box-shadow: none; border-top: 0; }
+  .tabbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--route); }
+  .tabbar button.on { color: var(--on-primary); }
+  .tabbar button.on::before { width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 0; border-radius: 50%; background: var(--route); }
+
+  /* ---- 진도: 세로 노선. 넓으면 여러 줄로 나란히 ---- */
+  .days:not(.heat):not(.lines) { grid-template-columns: 1fr; gap: 0; }
+  .days:not(.heat):not(.lines) .day-wrap { overflow: visible; border-radius: 12px; }
+  .days:not(.heat):not(.lines) .day { min-height: 62px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 14px; padding: 0 6px 0 52px; background: var(--bg); overflow: visible; border-radius: 0; }
+  .days:not(.heat):not(.lines) .day b { font-size: 18px; }
+  .days:not(.heat):not(.lines) .day .muted { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .days:not(.heat):not(.lines) .day::before { content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 10px; background: var(--off); }
+  .days:not(.heat):not(.lines) .day-wrap:first-child .day::before { top: 50%; }
+  .days:not(.heat):not(.lines) .day-wrap:last-child .day::before { bottom: 50%; }
+  .days:not(.heat):not(.lines) .day::after { content: ""; position: absolute; left: 11px; top: 50%; width: 16px; height: 16px; margin-top: -12px; border: 4px solid var(--route); border-radius: 50%; background: var(--bg); }
+  .days:not(.heat):not(.lines) .day .bar { position: relative; inset: auto; z-index: auto; grid-column: 1 / -1; align-self: start; height: 6px; border: 0; border-radius: 99px; background: var(--fill); margin: -8px 0 0; width: 100%; }
+  .days:not(.heat):not(.lines) .day .bar-fill { background: var(--route); border-radius: 99px; }
+  .days:not(.heat):not(.lines) .day .bar-fill.seen { background: color-mix(in srgb, var(--route) 38%, var(--bg)); }
+  .days:not(.heat):not(.lines) .day.none::after { border-color: var(--off); }
+  .days.heat .day { border-radius: 50%; aspect-ratio: 1; }
+  .day.solo { background: var(--bg); }
+
+  /* ---- 단어장: DAY 제목 = 역 표지 ---- */
+  .day-head { position: relative; padding-left: 0; }
+  .day-head b { background: var(--route); border: 0; border-radius: 99px; padding: 6px 14px; }
+  .chip.on, .dp.on { background: var(--route); color: var(--on-primary); }
+  .book-day-btn { background: var(--route-soft) !important; }
+
+  /* ---- 문제: 진행 막대 = 달리는 선, 빈칸 = 환승역 캡슐, 보기 = 역 ---- */
+  .quiz-top .bar { margin-right: 10px; height: 10px; overflow: visible; background: var(--off); }
+  .quiz-top .bar-fill { position: relative; background: var(--route); box-shadow: none; overflow: visible; border-radius: 99px; }
+  .quiz-top .bar::after { content: ""; position: absolute; left: calc(var(--q, 0) * 100%); top: 50%; width: 14px; height: 14px; margin: -12px 0 0 -8px; border: 5px solid var(--route); border-radius: 50%; background: var(--bg); transition: left var(--t-move) var(--ease); }
+  .quiz-top .bar { position: relative; }
+  #quiz { --gut: 16px; overflow-x: clip; }
+  #quiz .sent { background: none; padding-left: 0; padding-right: 0; border-radius: 0; }
+  #quiz #q-sentences > .sent + .sent { border-top: 2px solid var(--line); padding-top: 22px; }
+  .sent .en .blank { border: 4px solid var(--route); border-radius: 99px; background: var(--bg); padding: 0 14px; line-height: 1.35; }
+  #q-sentences.answered.ok .sent, #q-sentences.answered.bad .sent, #q-sentences.answered.copied .sent, #q-sentences.answered.hint .sent { box-shadow: none; }
+  #q-sentences.answered.ok .blank.filled { border-color: var(--ok); background: var(--ok); color: var(--on-ok); }
+  #q-sentences.answered.bad .blank.filled { border-color: var(--bad); background: var(--bad); color: var(--on-bad); }
+  .choice { position: relative; padding-left: 48px !important; background: var(--card); border: 0; border-radius: 14px; }
+  .choice::before { content: ""; position: absolute; left: 15px; top: 50%; width: 11px; height: 11px; margin-top: -9px; border: 4px solid var(--route); border-radius: 50%; background: var(--bg); }
+  .choice.correct { background: var(--ok-soft); } .choice.correct::before { border-color: var(--ok); background: var(--ok); }
+  .choice.wrong { background: var(--bad-soft); } .choice.wrong::before { border-color: var(--bad); background: var(--bad); }
+  /* 단어 모드: 역명판 */
+  #quiz .word-card { position: relative; background: var(--bg); color: var(--text); box-shadow: none; padding: 40px 0; justify-items: center; }
+  #quiz .word-card::before { content: ""; position: absolute; left: calc(-1 * var(--gut)); right: calc(-1 * var(--gut)); top: 50%; height: 26px; margin-top: -13px; background: var(--route); }
+  .word-card .qw { position: relative; max-width: calc(100% - 24px); padding: .34em .62em; border: 9px solid var(--route); border-radius: 99px; background: var(--bg); }
+  .word-card .pron { position: relative; background: var(--bg); padding: 0 8px; }
+  #quiz .word-card .speak { background: var(--card); color: var(--text2); }
+
+  /* ---- 정답 시트 ---- */
+  .sheet-inner { border-top: 12px solid var(--route); border-radius: 0; padding-top: 6px; }
+  .fb-word .w { border: 5px solid var(--route); border-radius: 99px; background: var(--sheet); color: var(--text); padding: 3px 14px; }
+  .btn.big { border-radius: 14px; }
+  .card.res-cheer { background: var(--route); color: var(--on-primary); border: 0; border-radius: 14px; }
+  .chat-msg.me, .ask-msg.me { background: var(--route); color: var(--on-primary); }
+
+  @media (min-width: 700px) {
+    --gut: 32px; #quiz { --gut: 28px; }
+    /* 왼쪽 메뉴 = 세로 노선 */
+    .tabbar { isolation: isolate; justify-content: space-evenly; box-shadow: inset -1px 0 0 var(--line); padding-top: 12vh; padding-bottom: 12vh; }
+    .tabbar::before { left: 50%; right: auto; top: 0; bottom: 0; width: 10px; height: auto; margin-left: -5px; z-index: -1; }
+    .tabbar button { height: 74px; }
+    .tabbar button .ic { box-sizing: border-box; width: 44px; height: 44px; padding: 8px; border: 4px solid var(--route); border-radius: 50%; background: var(--bg); color: var(--text); }
+    .tabbar .tab-name { background: var(--rail); padding: 2px 0; width: 100%; }
+    .tabbar button.on { color: var(--route); }
+    .tabbar button.on .ic { background: var(--route); color: var(--on-primary); }
+    .tabbar button.on::before { content: none; }
+    .tabbar button:not(.on):hover { background: none; }
+
+    /* 홈: 위는 안내판 한 장, 아래는 노선도가 가로로 길게 */
+    #home > .top { position: relative; padding: calc(env(safe-area-inset-top) + 22px) var(--gut) 0; margin: 0; }
+    &:not(.sweep-on) #home .home-main { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 12px var(--gut) 28px; min-height: calc(100dvh - 70px); grid-template-rows: auto 1fr auto; }
+    &:not(.sweep-on) #home .home-main > #card-today { grid-column: 1 / -1; grid-row: 1; position: relative; top: auto; height: auto; min-height: 0; margin: 0; padding: 14px 0 26px; border: 0; overflow: visible; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 40px; align-items: center; border-bottom: 2px solid var(--line); }
+    .today .today-head { grid-column: 2; grid-row: 1; align-self: end; }
+    .today.sweep-mode .today-head { align-self: stretch; }
+    &.sweep-on #home > .top { position: absolute; }
+    .today .flow { grid-column: 2; grid-row: 2; margin: 14px calc(-1 * var(--gut)) 0 0; font-size: 17px; }
+    .today .flow::before { height: 18px; top: 9px; }
+    .today .flow span { padding-top: 48px; }
+    .today .flow span::before { width: 18px; height: 18px; top: 5px; margin-left: -13px; }
+    .today .flow span.on { font-size: 21px; }
+    .today .flow span.on::before { width: 32px; height: 32px; top: -4px; margin-left: -22px; }
+    .today > [id^="stage-"]:not([hidden]) { grid-column: 1; grid-row: 1 / span 3; margin: 0; }
+    .today #today-note { grid-column: 2; grid-row: 3; margin-top: 12px; }
+    .today[data-stage="extra"] > [id^="stage-"]:not([hidden]) { padding: 8px 0; }
+    .today .plan b, .today.go .plan b { --num: clamp(120px, 17vw, 200px); font-size: var(--num); }
+    .today .plan:has(> :nth-child(2)) b { font-size: clamp(76px, 10vw, 120px) !important; }
+    .today.go:not(.sweep-mode) .go-row { flex-wrap: nowrap; align-items: flex-end; }
+    .today.go .today-go { flex: 0 0 auto; margin: 0 0 6px; min-height: 68px; padding: 0 24px 0 32px; }
+    &:not(.sweep-on) #home .home-main > #home-days { grid-column: 1 / -1; grid-row: 2; padding: 10px 0; display: flex; flex-direction: column; }
+    &:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 1; } &:not(.sweep-on) #home .home-main > #prog-card { grid-column: 2; } &:not(.sweep-on) #home .home-main > #home-menu { grid-column: 3; }
+    #range-practice { grid-template-columns: 1fr; height: 100%; }
+    .hd-grid { flex: 1; align-content: space-evenly; }
+    .hd-day { height: clamp(74px, 9.4vh, 116px); font-size: 18px; padding-top: 46px; }
+    .hd-day::before { height: 16px; top: 16px; }
+    .hd-day::after { width: 18px; height: 18px; top: 11px; margin-left: -14px; border-width: 5px; }
+    .hd-day.now { font-size: 21px; line-height: 56px; }
+    .hd-day.now::after { width: 56px; height: 56px; top: -4px; margin-left: -28px; } .hd-day.now { line-height: 49px; }
+    .days:not(.heat):not(.lines) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 13), auto); }
+    .days:not(.heat):not(.lines) .day { min-height: clamp(62px, 6.9vh, 88px); }
+    .days:not(.heat):not(.lines) .day b { font-size: 20px; }
+    #settings .set-tabs button.on { background: var(--route); color: var(--on-primary); box-shadow: none; border-radius: 99px; }
+    #quiz .sent { padding: 26px 0; }
+    #quiz .choice { padding-left: 60px !important; }
+    .choice::before { left: 20px; width: 14px; height: 14px; margin-top: -11px; }
+    .word-card .qw { border-width: 14px; }
+    #quiz .word-card::before { height: 40px; margin-top: -20px; }
+  }
+  @media (max-width: 999.98px) and (min-width: 700px) {
+    .hd-day:nth-child(5n):not(:last-child)::before { border-width: 16px !important; height: calc(100% + 16px) !important; border-radius: 0 44px 44px 0 !important; }
+    .hd-day:nth-child(10n+10):not(:last-child)::before { border-radius: 44px 0 0 44px !important; }
+  }
+  @media (min-width: 1000px) {
+    /* 가로: 열 역마다 꺾임 */
+    .hd-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+    .hd-grid { flex: 1 0 auto; } .hd-day { height: clamp(78px, 8.2vh, 116px); }
+    .today .plan b, .today.go .plan b { --num: clamp(120px, 14vw, 190px); }
+    #plan-sum-card, #prog-card { min-height: 116px; padding: 16px 18px; } .menu-row { min-height: 50px; }
+    .hd-day:nth-child(20n+11) { grid-column: 10; } .hd-day:nth-child(20n+12) { grid-column: 9; } .hd-day:nth-child(20n+13) { grid-column: 8; } .hd-day:nth-child(20n+14) { grid-column: 7; } .hd-day:nth-child(20n+15) { grid-column: 6; }
+    .hd-day:nth-child(20n+16) { grid-column: 5; } .hd-day:nth-child(20n+17) { grid-column: 4; } .hd-day:nth-child(20n+18) { grid-column: 3; } .hd-day:nth-child(20n+19) { grid-column: 2; } .hd-day:nth-child(20n+20) { grid-column: 1; }
+    .hd-day:nth-child(-n+10) { grid-row: 1; } .hd-day:nth-child(n+11):nth-child(-n+20) { grid-row: 2; } .hd-day:nth-child(n+21):nth-child(-n+30) { grid-row: 3; } .hd-day:nth-child(n+31):nth-child(-n+40) { grid-row: 4; } .hd-day:nth-child(n+41):nth-child(-n+50) { grid-row: 5; } .hd-day:nth-child(n+51):nth-child(-n+60) { grid-row: 6; }
+    .hd-day:nth-child(20n+11)::before, .hd-day:nth-child(20n+12)::before, .hd-day:nth-child(20n+13)::before, .hd-day:nth-child(20n+14)::before, .hd-day:nth-child(20n+15)::before,
+    .hd-day:nth-child(20n+16)::before, .hd-day:nth-child(20n+17)::before, .hd-day:nth-child(20n+18)::before, .hd-day:nth-child(20n+19)::before { left: auto; right: 50%; }
+    .hd-day:nth-child(20n+10):not(:last-child)::before { left: 50%; width: 46%; height: calc(100% + 16px); background: none; border: 16px solid var(--off); border-left: 0; border-radius: 0 44px 44px 0; box-sizing: border-box; }
+    .hd-day:nth-child(20n+20):not(:last-child)::before { left: auto; right: 50%; width: 46%; height: calc(100% + 16px); background: none; border: 16px solid var(--off); border-right: 0; border-radius: 44px 0 0 44px; box-sizing: border-box; }
+    .hd-day.full:nth-child(10n):not(:last-child)::before { border-color: var(--route); }
+    .days:not(.heat):not(.lines) { grid-template-columns: repeat(3, minmax(0, 1fr)); --rows: 9; }
+    .days:not(.heat):not(.lines) .day { min-height: clamp(62px, 9.2vh, 96px); }
+  }
+  /* 가로 문제: 보기 넷이 세로 선 위의 역 */
+  @media (min-width: 1000px) and (orientation: landscape) {
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice { background: none; border-radius: 0; margin: 0; min-height: 84px; }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions { gap: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice::after { content: ""; position: absolute; z-index: -1; left: 26px; top: 0; bottom: 0; width: 10px; background: var(--route); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice:first-of-type::after { top: 50%; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice:last-of-type::after { bottom: 50%; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice { isolation: isolate; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice::before { width: 20px; height: 20px; left: 17px; margin-top: -14px; }
+  }
+}

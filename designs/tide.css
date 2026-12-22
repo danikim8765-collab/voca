@@ -1,0 +1,122 @@
+/* 시안 '차오름' (2026-12-22): 외운 만큼 물이 차오름. 홈의 수면 높이 = 암기 완료 비율(--done), 문제 화면의 수면 = 이번 학습 진행(--q).
+   조용한 화면: 옅은 바탕, 한 겹짜리 고운돋움 글꼴, 물색 하나. 수면 위엔 오늘 할 일, 물속엔 나머지 */
+@font-face { font-family: "Voca Calm"; src: url("../fonts/gowun-dodum.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+:root[data-design="tide"] {
+  --sea: #a9d9d1; --sea2: #8ccbc1; --deep: #17695f;
+  --bg: #f3f7f6; --card: rgba(255, 255, 255, .62); --text: #17332f; --text2: #38544f; --muted: #58716c; --line: #d3e0dd; --fill: #e1ecea; --track: rgba(23, 105, 95, .16);
+  --primary: var(--deep); --primary-soft: #cfe8e3; --on-primary: #ffffff; --field: var(--sea2); --field-soft: #cfe8e3; --on-field: #0d3a34; --ink-line: var(--deep); --blank: #cfe8e3;
+  --sheet: #fbfdfc; --rail: transparent; --on-rail: #38544f; --marker: #ffe9a0; --solo-field: #f0b48c; --thumb: #ffffff;
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 18px; --r-xl: 22px; --r-2xl: 30px; --r-slot: 12px;
+  --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 20' preserveAspectRatio='none'%3E%3Cpath d='M0 10C50 -2 100 -2 200 10S350 22 400 10V20H0Z'/%3E%3C/svg%3E");
+  &[data-mode="word"] { --sea: #f0c9cf; --sea2: #e5a9b4; --deep: #97405a; --bg: #f8f5f6; --text: #3b1f28; --text2: #5c3c46; --muted: #7d5f68; --line: #e8dade; --fill: #f1e4e7; --track: rgba(151, 64, 90, .16); --primary-soft: #f6dce1; --field-soft: #f6dce1; --on-field: #4a1626; --blank: #f6dce1; --on-rail: #5c3c46; --marker: #cfe8f0; }
+  &[data-theme="dark"] { --sea: #17443e; --sea2: #226058; --deep: #86d6c9; --bg: #0c1716; --card: rgba(255, 255, 255, .07); --text: #e4f2ef; --text2: #b8cfca; --muted: #8fa9a4; --line: #24403b; --fill: rgba(255, 255, 255, .09); --track: rgba(134, 214, 201, .2); --primary-soft: #1b4a43; --on-primary: #06201c; --field-soft: #1b4a43; --on-field: #e4f2ef; --blank: #1b4a43; --sheet: #122321; --on-rail: #b8cfca; --marker: rgba(230, 200, 90, .4); --thumb: #2b6a61; }
+  &[data-mode="word"][data-theme="dark"] { --sea: #4a2230; --sea2: #6a3345; --deep: #f0a5b7; --bg: #191115; --text: #f8e9ed; --text2: #dcc0c8; --muted: #b3939c; --line: #43282f; --primary-soft: #54283a; --field-soft: #54283a; --blank: #54283a; --on-primary: #35101d; --on-field: #ffe9ef; --sheet: #26181d; --track: rgba(240, 165, 183, .2); --thumb: #7a3c51; --on-rail: #dcc0c8; }
+
+  :is(body, button, input, select, textarea) { font-family: "Voca Calm", "Wanted Sans", sans-serif; }
+  & b, & h1, .label, .btn, .item .w, .choice { font-weight: 400 !important; }
+  .sent .en, .choice, .fb-word .w, .item .w, .word-card .qw { font-family: "Wanted Sans", sans-serif; }
+  .item .w, .choice, .fb-word .w, .word-card .qw { font-weight: 600 !important; }
+  .top h1 { letter-spacing: -.03em; }
+  .logo-c, #home .logo-c { background: none; border: 0; color: inherit; padding: 0; margin: 0; }
+  #home > .top, #home > .top h1, #home:has(> #home-body:not([hidden])) > .top { color: var(--text) !important; }
+
+  /* ---- 홈: 하늘과 물. 수면이 외운 만큼 올라옴 ---- */
+  #home { --lv: calc(26px + var(--done, 0) * 62%); }
+  .today { --go-bg: transparent; --go-fg: var(--text); border: 0; background: none; }
+  #card-today.go:not(.sweep-mode), #card-today.solo-mode { background: none; --go-bg: transparent; --go-fg: var(--text); }
+  #card-today:not(.sweep-mode)::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: -1px; height: var(--lv); background: var(--sea); -webkit-mask: var(--wave) 0 0 / 360px 20px repeat-x, linear-gradient(#000 0 0) 0 19px / 100% 100% no-repeat; mask: var(--wave) 0 0 / 360px 20px repeat-x, linear-gradient(#000 0 0) 0 19px / 100% 100% no-repeat; }
+  .today .today-head .label { opacity: 1; font-size: 19px; }
+  .today .flow, .today .flow span { opacity: 1; } .today .flow span { color: var(--muted); } .today .flow span.on { color: var(--deep); font-weight: 400; }
+  .today .plan b, .today.go .plan b { font-size: var(--num, 172px); letter-spacing: -.07em; line-height: .86; margin-bottom: 10px; }
+  .today .plan > div, .today .plan > .editable { font-weight: 400; font-size: 18px; }
+  .today.go .today-go { background: var(--deep); color: var(--on-primary); font-weight: 400; min-height: 60px; padding: 0 24px 0 30px; margin-top: -40px; }
+  .today #today-note { opacity: 1; color: var(--text2); }
+  .today .btn.primary:not(.stretch) { background: var(--deep); color: var(--on-primary); } .today .seg button.on { background: var(--deep); color: var(--on-primary); }
+  #card-today.sweep-mode.go { --go-fg: #ffffff; background: var(--go-bg); }
+
+  /* 물속 */
+  .plan-sum-range { font-size: 22px; } .prog-num b { font-size: 34px; } .bar, .bar-fill { border-radius: 99px; } .bar-fill { background: var(--deep); }
+  #wrong-count { background: none; color: var(--deep); font-size: 19px; font-weight: 400; }
+  .menu-row { font-weight: 400; font-size: 17px; }
+  .home-days { display: block; } #home-days { background: none; padding: 6px 0; } #home-days .hd-head .label { font-size: 18px; color: var(--text); }
+  /* DAY = 물이 찬 물방울 */
+  .hd-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; justify-items: center; }
+  .hd-day { width: 54px; height: 54px; aspect-ratio: 1; border-radius: 50%; overflow: hidden; isolation: isolate; background: var(--card); box-shadow: none !important; font-size: 17px; color: var(--text); font-weight: 400; }
+  .hd-day::before { inset: 0; border-radius: 0; opacity: 1; background: linear-gradient(0deg, color-mix(in srgb, var(--deep) 42%, var(--sea)) calc(var(--p, 0) * 100%), transparent 0); z-index: -1; }
+  .hd-day.now { outline: 2.5px solid var(--deep); outline-offset: 3px; }
+  .hd-day.dense { color: var(--text); }
+
+  .days:not(.heat):not(.lines) { gap: 12px; }
+  .days:not(.heat):not(.lines) .day { border-radius: 20px; background: var(--fill); }
+  .day-wrap, .swipe-bg { border-radius: 20px; }
+  .days:not(.heat):not(.lines) .day .bar { border: 0; }
+  /* 칸 안의 물은 아래에서 위로 */
+  .days:not(.heat):not(.lines) .day .bar-fill { position: absolute; inset: auto 0 0 0; width: 100% !important; height: calc(var(--v, 0) * 100%); transform: none; border-radius: 0; background: var(--sea2); }
+  .days:not(.heat):not(.lines) .day .bar-fill.seen { background: var(--sea); opacity: .7; }
+
+  .day .muted { white-space: nowrap; letter-spacing: -.05em; font-size: 12px; }
+  .tabbar { background: var(--sheet); box-shadow: 0 -1px 0 var(--line); }
+  .tabbar button.on { color: var(--on-primary); } .tabbar button.on::before { border: 0; border-radius: 99px; background: var(--deep); width: 60px; }
+  .chip, .dp, #list .book-filters .seg button { background: var(--fill); }
+  .chip.on, .dp.on, #list .book-filters .seg button.on, #list > #book-days .dp.on:not(.dp.all.on ~ .dp) { background: var(--deep); color: var(--on-primary); }
+  .day-head b { background: var(--sea); border: 0; border-radius: 99px; padding: 6px 16px; }
+  :is(#settings, #plan) .card, #list .book-search input { background: var(--fill); }
+  .item .speak, .item .mark-btn { background: none; }
+
+  /* ---- 문제: 한 문제 풀 때마다 물이 차오름 ---- */
+  #quiz { position: relative; isolation: isolate; }
+  #quiz::before { content: ""; position: fixed; z-index: -1; left: 0; right: 0; bottom: 0; height: 100dvh; background: var(--sea); opacity: .75; transform: translateY(calc(82% - var(--q, 0) * 74%)); transition: transform var(--t-move) var(--ease); -webkit-mask: var(--wave) 0 0 / 420px 24px repeat-x, linear-gradient(#000 0 0) 0 23px / 100% 100% no-repeat; mask: var(--wave) 0 0 / 420px 24px repeat-x, linear-gradient(#000 0 0) 0 23px / 100% 100% no-repeat; }
+  .quiz-top .bar { height: 6px; } .quiz-top .bar-fill { box-shadow: none; background: var(--deep); border-radius: 99px; }
+  #quiz .sent { background: none; padding: 14px 4px; }
+  .sent .en { line-height: 1.75; } .sent .en .blank { border: 0; border-radius: 12px; background: var(--sea); color: var(--deep); padding-top: .12em; padding-bottom: .12em; }
+  #q-sentences.answered.ok .sent, #q-sentences.answered.bad .sent, #q-sentences.answered.copied .sent, #q-sentences.answered.hint .sent { box-shadow: none; }
+  #q-sentences.answered.ok .blank.filled { background: var(--ok-soft); color: var(--ok); } #q-sentences.answered.bad .blank.filled { background: var(--bad-soft); color: var(--bad); }
+  .choice { border: 0; border-radius: 20px; background: var(--sheet); justify-content: center; text-align: center; }
+  .choice.correct { background: var(--ok); color: var(--on-ok); } .choice.wrong { background: var(--bad); color: var(--on-bad); }
+  #quiz .word-card { background: none; color: var(--text); box-shadow: none; }
+  .word-card .qw { font-size: calc(48px * var(--fz)); }
+  .fb-word .w { background: none; border: 0; padding: 0; color: var(--text); display: block; }
+  &[data-quiz="read"] #quiz .sent .en .blank:not(.filled) { background: var(--sea); border-radius: 12px; }
+  .kb-mode .quiz-actions { background: var(--sheet); }
+  .sheet-inner { border-radius: 30px 30px 0 0; } .fb-card { background: var(--fill); }
+  .pin-row .q-tools .btn { background: var(--sheet); }
+  .card.res-cheer { background: var(--sea); color: var(--text); border: 0; border-radius: 26px; }
+  .chat-msg { background: var(--fill); } .chat-msg.me, .ask-msg.me { background: var(--deep); color: var(--on-primary); }
+
+  @media (max-width: 699.98px) {
+    &:is(:not(.sweep-on), [data-view="sweep"]) { & body[data-screen="home"] { background: linear-gradient(var(--bg) 0 50dvh, var(--sea) 0); } }
+    &:is(:not(.sweep-on), [data-view="sweep"]) #home.active { min-height: 100dvh; background: linear-gradient(var(--bg) 0 380px, var(--sea) 0); }
+    &:is(:not(.sweep-on), [data-view="sweep"]) .home-main > #card-today:not(.sweep-mode) { background: var(--bg); margin-bottom: 0; min-height: min(500px, 64dvh); }
+  }
+  @media (min-width: 700px) {
+    /* 물이 화면 전체에: 수면 위는 오늘, 물속은 계획 · 외운 수 · DAY 물방울 */
+    .tabbar button.on::before { inset: 0; width: auto; border-radius: 24px; }
+    .tabbar button:not(.on):hover { background: var(--fill); border-radius: 24px; }
+    .tabbar { gap: 14px; background: var(--sheet); box-shadow: 1px 0 0 var(--line); } #home.active { background: linear-gradient(var(--bg) 0 46dvh, var(--sea) 0); min-height: 100dvh; }
+    &:not(.sweep-on) #home .home-main { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto 1fr auto; gap: 14px; padding: 0 var(--gut) 28px; }
+    &:not(.sweep-on) #home .home-main > #card-today { grid-column: 1 / -1; grid-row: 1; position: relative; height: 54dvh; min-height: 400px; margin: 0 calc(-1 * var(--gut)); padding: calc(env(safe-area-inset-top) + 92px) var(--gut) 40px; background: var(--bg); overflow: visible; }
+    #home { --lv: calc(24px + var(--done, 0) * 66%); }
+    #card-today:not(.sweep-mode)::before { -webkit-mask-size: 640px 34px, 100% 100%; -webkit-mask-position: 0 0, 0 33px; mask-size: 640px 34px, 100% 100%; mask-position: 0 0, 0 33px; }
+    .today .plan b, .today.go .plan b { font-size: var(--num, clamp(180px, 20vw, 260px)); }
+    .today .go-row { flex-wrap: nowrap; }
+    .today.go .today-go { flex: none; margin: 0 0 6px auto; width: 144px; height: 144px; padding: 0; border-radius: 50%; font-size: 28px; }
+    .today #today-note { position: absolute; right: var(--gut); top: calc(env(safe-area-inset-top) + 92px); max-width: 320px; margin: 0; text-align: right; }
+    &:not(.sweep-on) #home .home-main > #home-days { grid-column: 1 / span 8; grid-row: 2 / span 2; padding: 4px 18px 0 0; display: flex; flex-direction: column; }
+    &:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 9 / -1; grid-row: 2; min-height: 0; } &:not(.sweep-on) #home .home-main > #prog-card { grid-column: 9 / -1; grid-row: 3; min-height: 0; }
+    &:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / -1; grid-row: 4; } #range-practice { grid-template-columns: 1fr 1fr; }
+    &.sweep-on #home.active { background: var(--bg); } &.sweep-on .home-main > .card:not(#card-today) { background: var(--fill); }
+    .hd-grid { flex: 1; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); align-content: space-evenly; gap: 8px; } .hd-day { width: 54px; height: 54px; font-size: 18px; }
+    .days:not(.heat):not(.lines) .day { border-radius: 28px; padding: 18px 16px; } .day .muted { white-space: nowrap; letter-spacing: -.04em; }
+    .days:not(.heat):not(.lines) { grid-template-columns: repeat(5, minmax(0, 1fr)); } .day-wrap, .swipe-bg { border-radius: 28px; }
+    .word-card .qw { font-size: calc(84px * var(--fz)); }
+    #settings .set-tabs button.on { background: var(--deep); color: var(--on-primary); box-shadow: none; border-radius: 18px; }
+    #quiz .choice { border-radius: 26px; }
+  }
+  @media (min-width: 1000px) { .days:not(.heat):not(.lines) { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+  @media (max-width: 999.98px) and (min-width: 700px) {
+    &:not(.sweep-on) #home .home-main { grid-template-rows: auto 1fr 1fr auto; }
+    .hd-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .hd-day { width: 62px; height: 62px; }
+    &:not(.sweep-on) #home .home-main > #card-today { height: 48dvh; }
+  }
+  @media (min-width: 700px) { .today:not(.sweep-mode) > #stage-extra, .today .today-resume { max-width: 460px; } }
+}

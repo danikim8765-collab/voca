@@ -433,6 +433,7 @@ function fillTo(fill, r, width) {
   const prev = fill.dataset.r === undefined ? null : Number(fill.dataset.r);
   fill.dataset.r = String(r);
   fill.style.width = width;
+  fill.style.setProperty('--v', r); // 시안 '차오름'은 폭 대신 높이로 채움
   if (prev === null || Math.abs(prev - r) < 0.002 || r <= 0 || !canAnimate(fill)) return;
   const m = mv();
   if (m.reduce) return;
@@ -1320,6 +1321,8 @@ function renderHome() {
   $('#prog-total').textContent = ` / ${num(rw.length)}`;
   $('#range-sum').textContent = `${num(rw.length)}단어 중 ${num(seen)}개 배움`;
   barTo($('#range-bar'), rw.length ? mastered / rw.length : 0);
+  $('#home-pet').innerHTML = coachSvg('normal');
+  document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인 시안이 씀 (차오름의 수면)
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
   const lo = Math.min(settings.from, settings.to), hi = Math.max(settings.from, settings.to);
   const sumBox = $('#plan-sum');
@@ -1363,6 +1366,7 @@ function renderHome() {
     barTo(f, m / dw.length);
     bar.append(fs, f);
     b.appendChild(bar);
+    if (!seen) b.classList.add('none'); // 아직 안 배운 DAY
     if (d === soloDay) b.classList.add('solo');
     // 누르면 그 DAY 단어장 · 왼쪽으로 밀면 유반의어 테스트 · 오른쪽으로 밀면 그 DAY 학습
     const study = el('div', 'swipe-bg study'), synBg = el('div', 'swipe-bg syn');
@@ -1387,6 +1391,7 @@ function renderHomeDays(from, to) {
   const box = $('#home-days-grid');
   if (!box) return;
   box.innerHTML = '';
+  let now = false; // 지금 배우는 DAY = 범위에서 다 안 배운 첫 DAY
   for (const d of days) {
     if (d < from || d > to) continue;
     const dw = dayWords(d);
@@ -1396,6 +1401,7 @@ function renderHomeDays(from, to) {
     const b = el('button', 'hd-day' + (p > .55 ? ' dense' : '') + (d === soloDay ? ' solo' : ''), String(d));
     b.type = 'button';
     b.style.setProperty('--p', p.toFixed(3));
+    if (seen >= dw.length) b.classList.add('full'); else if (!now) { now = true; b.classList.add('now'); }
     b.title = `DAY ${d} · 학습 ${seen}/${dw.length} · 암기 완료 ${m}`;
     b.setAttribute('aria-label', `DAY ${d} 단어장 (학습 ${seen}/${dw.length})`);
     b.addEventListener('click', () => openDayBook(d));
@@ -4788,6 +4794,7 @@ function quizProgress() {
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
   barTo($('#quiz-bar'), fill);
+  $('#quiz').style.setProperty('--q', fill.toFixed(4)); // 디자인 시안이 씀
   showBackBtn();
   const again = againLeft();
   const box = $('#quiz-count');
@@ -6382,7 +6389,9 @@ function fitFbWord() {
   // 글자 폭은 소수점까지 재서 비교 (반올림한 scrollWidth로 재면 1px 모자란 것도 맞는 걸로 보고 줄이 바뀜)
   const range = document.createRange();
   range.selectNodeContents(w);
-  const over = () => range.getBoundingClientRect().width > w.getBoundingClientRect().width - 1;
+  // 단어 칸은 글자만큼만 넓은 칸(안쪽 여백 · 테두리 있음)이라, 부모 폭에서 그 여백을 뺀 만큼이 쓸 수 있는 폭
+  const cs = getComputedStyle(w), pad = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + (parseFloat(cs[k]) || 0), 0);
+  const over = () => range.getBoundingClientRect().width > w.parentElement.getBoundingClientRect().width - pad - 1;
   const shrink = () => {
     let size = 30;
     w.style.removeProperty('--w-fit');
@@ -7810,6 +7819,18 @@ function previewReact() {
 }
 function renderLook() {
   const lk = LOOK.get(), neon = lk.skin === 'neon';
+  // 디자인 시안 (js/look.js DESIGNS): 오리지널 테마에서만 고름
+  const dp = $('#design-pick');
+  if (!dp.children.length) for (const [id, d] of Object.entries(LOOK.DESIGNS)) {
+    const b = el('button', null), t = el('span', 'design-thumb ' + id);
+    b.type = 'button'; b.dataset.v = id; b.setAttribute('role', 'radio');
+    t.setAttribute('aria-hidden', 'true');
+    t.append(el('i'), el('i'), el('i'));
+    b.append(t, d.name);
+    b.addEventListener('click', () => { if (LOOK.get().skin !== 'orig') LOOK.set({ skin: 'orig' }); LOOK.setDesign(id); renderLook(); });
+    dp.appendChild(b);
+  }
+  for (const b of dp.children) { const on = lk.skin === 'orig' && b.dataset.v === LOOK.design(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
   setSeg('#seg-skin', lk.skin);
   for (const b of $('#seg-skin').querySelectorAll('button')) b.setAttribute('aria-checked', b.dataset.v === lk.skin);
   // 네온은 늘 어두워서 밝기는 오리지널·글라스에서만
