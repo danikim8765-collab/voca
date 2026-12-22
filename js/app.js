@@ -433,7 +433,9 @@ function fillTo(fill, r, width) {
   const prev = fill.dataset.r === undefined ? null : Number(fill.dataset.r);
   fill.dataset.r = String(r);
   fill.style.width = width;
+  fill.style.setProperty('--v', r); // 디자인 '사전'은 폭 대신 각도로 채움
   if (prev === null || Math.abs(prev - r) < 0.002 || r <= 0 || !canAnimate(fill)) return;
+  if (getComputedStyle(fill).getPropertyValue('--arc')) return; // 디자인 '사전'의 반원은 각도로 채워서 CSS(transform: rotate)가 움직임
   const m = mv();
   if (m.reduce) return;
   fill.animate([{ transform: `scaleX(${Math.max(0, prev / r)})` }, { transform: 'none' }], { duration: m.move, easing: m.ease });
@@ -573,6 +575,7 @@ function show(id, push = true) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   if (was !== id) enterAnim(document.getElementById(id)); // 화면이 뚝 바뀌지 않게 옅게 시작 (옮겨 가며 움직이면 화면 안 고정된 것들이 흔들려서 투명도만)
   document.body.dataset.screen = id; // 화면별 CSS (style.css body[data-screen])
+  LOOK.bar(); // 상태 표시줄 색: 폰 홈은 오늘 칸 색, 다른 화면은 바탕색
   document.documentElement.classList.toggle('no-ptr', id === 'quiz'); // 퀴즈 중엔 당겨서 새로고침 막기 (정답 시트를 끌어내리다 홈으로 가지 않게)
   if (id !== 'settings') stopKeyCapture();
   if (push && id !== 'home' && current === 'home') history.pushState({ s: id }, '');
@@ -1319,6 +1322,8 @@ function renderHome() {
   $('#prog-total').textContent = ` / ${num(rw.length)}`;
   $('#range-sum').textContent = `${num(rw.length)}단어 중 ${num(seen)}개 배움`;
   barTo($('#range-bar'), rw.length ? mastered / rw.length : 0);
+  $('#home-pet').innerHTML = coachSvg('normal');
+  document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인이 씀 (단어 카드)
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
   const lo = Math.min(settings.from, settings.to), hi = Math.max(settings.from, settings.to);
   const sumBox = $('#plan-sum');
@@ -1354,6 +1359,7 @@ function renderHome() {
     if (view === 'heat') { const p = (seen + m) / (2 * dw.length || 1); b.style.setProperty('--p', p.toFixed(3)); b.classList.toggle('dense', p > .55); }
     b.append(el('b', null, view === 'heat' ? String(d) : `DAY ${d}`), el('span', 'muted', `${seen}/${dw.length}` + (wr ? ` · 다시 ${wr}` : '')));
     b.title = `학습 ${seen} · 암기 완료 ${m} · 다시 볼 것 ${wr}`;
+    b.dataset.guide = guideWords(dw);
     // 막대: 학습한 단어는 연하게, 암기 완료(14일 간격까지 올라간 단어)는 진하게
     const bar = el('div', 'bar two');
     const fs = el('div', 'bar-fill seen');
@@ -1362,6 +1368,7 @@ function renderHome() {
     barTo(f, m / dw.length);
     bar.append(fs, f);
     b.appendChild(bar);
+    if (!seen) b.classList.add('none'); // 아직 안 배운 DAY
     if (d === soloDay) b.classList.add('solo');
     // 누르면 그 DAY 단어장 · 왼쪽으로 밀면 유반의어 테스트 · 오른쪽으로 밀면 그 DAY 학습
     const study = el('div', 'swipe-bg study'), synBg = el('div', 'swipe-bg syn');
@@ -1382,10 +1389,14 @@ function renderHome() {
 
 // 아이패드·넓은 화면 홈의 DAY별 진도 (폰은 CSS로 숨김): 학습 범위 DAY만 잔디 칸으로. 진할수록 많이 외움 (진도 탭 잔디와 같은 셈)
 // 폰 배치를 그대로 늘리면 아이패드 홈 아래 절반이 비어서 넣음 (2026-12-16 사용자 요청)
+// 안내어: 사전 쪽 위에 적힌 그 쪽의 첫 낱말 – 끝 낱말 (디자인 '사전'이 data-guide로 보여 줌)
+const guideWords = ws => (ws.length ? `${ws[0].word} – ${ws[ws.length - 1].word}` : '');
 function renderHomeDays(from, to) {
   const box = $('#home-days-grid');
   if (!box) return;
   box.innerHTML = '';
+  $('#card-today .today-head').dataset.guide = '';
+  let now = false; // 지금 배우는 DAY = 범위에서 다 안 배운 첫 DAY
   for (const d of days) {
     if (d < from || d > to) continue;
     const dw = dayWords(d);
@@ -1395,6 +1406,13 @@ function renderHomeDays(from, to) {
     const b = el('button', 'hd-day' + (p > .55 ? ' dense' : '') + (d === soloDay ? ' solo' : ''), String(d));
     b.type = 'button';
     b.style.setProperty('--p', p.toFixed(3));
+    if (seen >= dw.length) b.classList.add('full'); else if (!now) { now = true; b.classList.add('now'); $('#card-today .today-head').dataset.guide = guideWords(dw); }
+    // 디자인 '사전'에서만 보이는 반원: 본 만큼(결) · 외운 만큼(먹)을 각도로
+    const arc = el('span', 'hd-arc'), as = el('i', 'seen'), am = el('i');
+    as.style.setProperty('--v', (seen / (dw.length || 1)).toFixed(3));
+    am.style.setProperty('--v', (m / (dw.length || 1)).toFixed(3));
+    arc.append(as, am);
+    b.appendChild(arc);
     b.title = `DAY ${d} · 학습 ${seen}/${dw.length} · 암기 완료 ${m}`;
     b.setAttribute('aria-label', `DAY ${d} 단어장 (학습 ${seen}/${dw.length})`);
     b.addEventListener('click', () => openDayBook(d));
@@ -4787,6 +4805,7 @@ function quizProgress() {
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
   barTo($('#quiz-bar'), fill);
+  $('#quiz').style.setProperty('--q', fill.toFixed(4)); // 디자인이 씀
   showBackBtn();
   const again = againLeft();
   const box = $('#quiz-count');
@@ -5032,7 +5051,10 @@ function unpinChoices() {
 }
 // 읽기 중심 문제 화면: 보기를 화면 아래(엄지가 닿는 곳)에 (기본 화면은 예전처럼 예문 바로 아래).
 // 그땐 힌트·신고 버튼도 보기 위 줄에 (예문 아래 멀리 떨어져 있지 않게). 다 안 들어가면 기본처럼 화면 아래에 고정
-const choicesLow = () => !DESK && LOOK.get().quiz === 'read';
+// 아이패드(700px~)는 기본 화면도 아래에: 패드를 쥔 손이 닿는 곳 (2026-12-22 디자인 '빈칸')
+const choicesLow = () => !DESK && (LOOK.get().quiz === 'read' || window.innerWidth >= 700);
+// 아이패드 가로: 왼쪽 예문 | 오른쪽 보기·정답 시트 (style.css '아이패드 가로 문제'와 같은 조건). 앱 키보드로 쓰는 문제는 한 기둥
+const padSide = () => !DESK && window.innerWidth >= 1000 && window.innerWidth > window.innerHeight && !$('#quiz').classList.contains('kb-mode');
 function placeChoices() {
   const quiz = $('#quiz'), actions = $('#q-actions'), row = actions.querySelector('.pin-row');
   if (!quiz.classList.contains('phone-choices') || !row || !$('#feedback').hidden || (q && q.answered)) return;
@@ -5041,6 +5063,7 @@ function placeChoices() {
   quiz.classList.toggle('low-choices', low);
   row.hidden = !row.dataset.lean && !low;
   if (low) row.firstChild.appendChild(qTools);
+  if (padSide()) return; // 보기는 오른쪽 기둥에 늘 다 보임
   const bottom = actions.getBoundingClientRect().bottom + window.scrollY;
   if (bottom > window.innerHeight - 4) {
     quiz.classList.add('pin-choices');
@@ -6377,7 +6400,9 @@ function fitFbWord() {
   // 글자 폭은 소수점까지 재서 비교 (반올림한 scrollWidth로 재면 1px 모자란 것도 맞는 걸로 보고 줄이 바뀜)
   const range = document.createRange();
   range.selectNodeContents(w);
-  const over = () => range.getBoundingClientRect().width > w.getBoundingClientRect().width - 1;
+  // 단어 칸은 글자만큼만 넓은 칸(안쪽 여백 · 테두리 있음)이라, 부모 폭에서 그 여백을 뺀 만큼이 쓸 수 있는 폭
+  const cs = getComputedStyle(w), pad = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + (parseFloat(cs[k]) || 0), 0);
+  const over = () => range.getBoundingClientRect().width > w.parentElement.getBoundingClientRect().width - pad - 1;
   const shrink = () => {
     let size = 30;
     w.style.removeProperty('--w-fit');
@@ -6392,7 +6417,7 @@ function fitFbWord() {
 // 바꿀 때 높이가 툭 바뀌지 않게 지금 높이에서 새 높이로 미끄러지듯 (높이 대신 위치(transform)를 움직임: 매 장면 배치를 다시 하지 않게)
 const calmMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function sheetPad() {
-  if (wideDesk() || $('#feedback').hidden) return;
+  if (wideDesk() || padSide() || $('#feedback').hidden) return;
   $('.quiz-body').style.paddingBottom = `${$('#feedback .sheet-inner').offsetHeight + 16}px`;
 }
 // change()로 시트 안을 바꾸고, 높이가 바뀌었으면 위 가장자리가 전 자리에서 새 자리로 미끄러지듯.
@@ -6768,6 +6793,7 @@ function wordItem(w, view = bookView(), onMark, { book = '', date = '', dates = 
   // 상태: 새 단어 · 틀림 n(다시 볼 단어) · 암기 완료 · n단계 (예전의 점 네 개 대신 글자로)
   const [stTxt, stCls] = !s.seen ? [w.my && w.note ? '노트에만' : '새 단어', ''] : s.wrong ? [`틀림 ${s.w || 1}`, 'bad'] : s.g ? ['졸업', 'ok'] : s.st >= maxStage() ? ['암기 완료', 'ok'] : [`${s.st}단계`, ''];
   const stEl = el('span', 'w-state' + (stCls ? ' ' + stCls : ''), stTxt);
+  stEl.style.setProperty('--v', s.seen ? Math.min(1, (s.g ? 1 : s.st / maxStage()) || 0).toFixed(3) : 0); // 디자인 '사전'의 작은 반원
   if (s.seen) stEl.title = `복습 단계 ${s.st}/${maxStage()}` + (s.w ? ` · 틀린 횟수 ${s.w}` : '');
   head.append(main, stEl, markBtn(w.id, onMark), speakBtn(w.word));
   item.appendChild(head);
@@ -7324,6 +7350,7 @@ function renderList(scrollToSel) {
     }
     if (k !== lastKey && !(myb && qy)) {
       const h = el('div', 'day-head');
+      if (!myb) h.dataset.guide = guideWords(filtered.filter(x => gkey(x) === k).map(x => x.w));
       if (unitb) h.append(el('b', null, r.u ? dayPairLabel(unitParts(r.u).d) : fmtDay(r.d) || '날짜 없음'), el('span', null, `${count[k]}단어`));
       else if (myb) h.append(el('b', null, fmtDay(k) || '날짜 없음'), el('span', null, `${count[k]}단어`));
       else {
@@ -7805,6 +7832,18 @@ function previewReact() {
 }
 function renderLook() {
   const lk = LOOK.get(), neon = lk.skin === 'neon';
+  // 디자인 (js/look.js DESIGNS): 오리지널 테마에서만 고름
+  const dp = $('#design-pick');
+  if (!dp.children.length) for (const [id, d] of Object.entries(LOOK.DESIGNS)) {
+    const b = el('button', null), t = el('span', 'design-thumb ' + id);
+    b.type = 'button'; b.dataset.v = id; b.setAttribute('role', 'radio');
+    t.setAttribute('aria-hidden', 'true');
+    t.append(el('i'), el('i'), el('i'));
+    b.append(t, d.name);
+    b.addEventListener('click', () => { if (LOOK.get().skin !== 'orig') LOOK.set({ skin: 'orig' }); LOOK.setDesign(id); renderLook(); });
+    dp.appendChild(b);
+  }
+  for (const b of dp.children) { const on = lk.skin === 'orig' && b.dataset.v === LOOK.design(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
   setSeg('#seg-skin', lk.skin);
   for (const b of $('#seg-skin').querySelectorAll('button')) b.setAttribute('aria-checked', b.dataset.v === lk.skin);
   // 네온은 늘 어두워서 밝기는 오리지널·글라스에서만

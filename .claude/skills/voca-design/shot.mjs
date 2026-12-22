@@ -24,6 +24,7 @@ if (flag('help')) {
   --devices  galaxy,ipad (기본) | galaxy-wide, ipad-land, desk 도 있음
   --screens  home,days,list,settings (기본) | coach, quiz, account 도 있음
   --skin     orig (기본) | neon | glass | all
+  --design   slot (기본) | route | lexicon | pixel | blocks | ring | all  (오리지널 테마의 디자인)
   --theme    both (기본) | light | dark
   --mode     ex (기본) | word
   --before   "css선택자;css선택자"  화면에 간 다음 차례로 누를 것 (창·시트 같은 화면을 찍을 때)
@@ -51,6 +52,7 @@ const list = (s, all) => (s === 'all' ? all : s.split(',').map(x => x.trim()).fi
 const devices = list(opt('devices', 'galaxy,ipad'), Object.keys(DEVICES));
 const screens = list(opt('screens', 'home,days,list,settings'), ['home', 'days', 'list', 'coach', 'settings', 'quiz']);
 const skins = list(opt('skin', 'orig'), ['orig', 'neon', 'glass']);
+const designs = list(opt('design', 'slot'), ['slot', 'route', 'lexicon', 'pixel', 'blocks', 'ring']);
 const themeOpt = opt('theme', 'both');
 const mode = opt('mode', 'ex') === 'word' ? 'word' : 'ex';
 const before = (opt('before', '') || '').split(';').map(s => s.trim()).filter(Boolean);
@@ -165,19 +167,21 @@ async function goScreen(page, s) {
     if (!browser) { notes.push(`${d}: 브라우저를 못 띄워서 못 찍음`); continue; }
     const { engine: _e, ...ctxOpt } = dev;
     if (engine === 'chromium' && dev.engine === 'webkit') ctxOpt.isMobile = true;
-    for (const skin of skins) {
+    for (const [skin, design] of skins.flatMap(k => (k === 'orig' ? designs : ['slot']).map(x => [k, x]))) { // 디자인은 오리지널에서만 바뀜
       const themes = skin === 'neon' ? ['dark'] : (themeOpt === 'both' ? ['light', 'dark'] : [themeOpt]);
       for (const theme of themes) {
         const ctx = await browser.newContext({ ...ctxOpt, colorScheme: theme, serviceWorkers: 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
-        await ctx.addInitScript(({ skin, theme }) => {
+        await ctx.addInitScript(({ skin, theme, design }) => {
           try {
             if (!sessionStorage.getItem('voca-shot')) {
               sessionStorage.setItem('voca-shot', '1');
               localStorage.setItem('voca.look.v1', JSON.stringify({ skin, theme, at: Date.now(), share: false }));
+              localStorage.setItem('voca.design.v1', design);
               localStorage.setItem('voca.account.skip', 'true');
+              localStorage.setItem('voca.ui.v1', JSON.stringify({ tourDone: 1 })); // 첫 실행 안내 창이 늦게 떠서 탭을 가리지 않게
             }
           } catch {}
-        }, { skin, theme });
+        }, { skin, theme, design });
         const page = await ctx.newPage();
         const errors = [];
         page.on('pageerror', e => errors.push(String(e.message || e).split('\n')[0]));
@@ -191,7 +195,7 @@ async function goScreen(page, s) {
           await goScreen(page, s);
           for (const sel of before) { if (!(await clickIfShown(page, sel))) notes.push(`${d}/${s}: '${sel}'이 안 보여서 못 누름`); }
           await clickIfShown(page, '#tour-skip');
-          const tag = [prefix, s, d + (engine !== dev.engine ? '-chromium' : ''), skin, theme, mode === 'word' ? 'word' : ''].filter(Boolean).join('_');
+          const tag = [prefix, s, d + (engine !== dev.engine ? '-chromium' : ''), skin, design === 'slot' ? '' : design, theme, mode === 'word' ? 'word' : ''].filter(Boolean).join('_');
           const file = path.join(OUT, tag + '.png');
           await page.screenshot({ path: file, fullPage: flag('full') });
           files.push(file);
@@ -199,7 +203,7 @@ async function goScreen(page, s) {
           if (of.page || of.items.length) report.push(`${tag}: 가로 넘침${of.page ? ` (문서 폭 ${of.page}px)` : ''} ${of.items.join(', ')}`);
           if (before.length) { await page.keyboard.press('Escape').catch(() => {}); await wait(250); }
         }
-        if (errors.length) report.push(`${d}/${skin}/${theme}: 콘솔 오류 ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
+        if (errors.length) report.push(`${d}/${skin}/${design}/${theme}: 콘솔 오류 ${[...new Set(errors)].slice(0, 5).join(' | ')}`);
         await ctx.close();
       }
     }
