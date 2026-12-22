@@ -35,7 +35,6 @@
     lexicon: { name: '사전', bar: ['#eceff1', '#14171a', '#eceff1', '#14171a'] },
     pixel: { name: '픽셀', bar: ['#cfeaf2', '#12162b', '#f6d9c4', '#22142b'] },
     blocks: { name: '색종이', bar: ['#ff7a45', '#a8431c', '#35a876', '#1d6d4a'], page: ['#ffffff', '#15111f', '#ffffff', '#15111f'] },
-    tide: { name: '차오름', bar: ['#f3f7f6', '#0c1716', '#f8f5f6', '#191115'] },
     ring: { name: '단어 카드', bar: ['#2b50c8', '#101a3d', '#c23b4e', '#33101a'] },
   };
 

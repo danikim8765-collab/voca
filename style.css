@@ -3290,7 +3290,6 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .design-thumb.lexicon { --d-bg: #eceff1; --d-a: #eceff1; --d-b: #14171a; --d-ink: #14171a; }
 .design-thumb.pixel { --d-bg: #cfeaf2; --d-a: #7cc576; --d-b: #ffffff; --d-ink: #2b2d42; }
 .design-thumb.blocks { --d-bg: #ffd23f; --d-a: #ff7a45; --d-b: #f7a8c4; --d-ink: #2f6fdb; }
-.design-thumb.tide { --d-bg: #f3f7f6; --d-a: #f3f7f6; --d-b: #7fc4ba; --d-ink: #2b8a7e; }
 .design-thumb.ring { --d-bg: #2b50c8; --d-a: #ffffff; --d-b: #ffffff; --d-ink: #ffcf33; }
 
 /* 시안이 무엇이든 총정리 카드는 같은 모습: 그라데이션 위 흰 버튼 · 흰 글자 (시안의 버튼 색이 불 색 위에서 안 읽혀서) */

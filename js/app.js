@@ -433,7 +433,7 @@ function fillTo(fill, r, width) {
   const prev = fill.dataset.r === undefined ? null : Number(fill.dataset.r);
   fill.dataset.r = String(r);
   fill.style.width = width;
-  fill.style.setProperty('--v', r); // 시안 '차오름'은 폭 대신 높이로 채움
+  fill.style.setProperty('--v', r); // 시안 '사전'은 폭 대신 각도로 채움
   if (prev === null || Math.abs(prev - r) < 0.002 || r <= 0 || !canAnimate(fill)) return;
   if (getComputedStyle(fill).getPropertyValue('--arc')) return; // 시안 '사전'의 반원은 각도로 채워서 CSS(transform: rotate)가 움직임
   const m = mv();
@@ -1323,7 +1323,7 @@ function renderHome() {
   $('#range-sum').textContent = `${num(rw.length)}단어 중 ${num(seen)}개 배움`;
   barTo($('#range-bar'), rw.length ? mastered / rw.length : 0);
   $('#home-pet').innerHTML = coachSvg('normal');
-  document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인 시안이 씀 (차오름의 수면)
+  document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인 시안이 씀 (단어 카드)
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
   const lo = Math.min(settings.from, settings.to), hi = Math.max(settings.from, settings.to);
   const sumBox = $('#plan-sum');
