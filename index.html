@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#f2f4f7">
+  <meta name="theme-color" content="#8ccbff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -27,7 +27,7 @@
       } catch (e) {}
       if (word) {
         document.title = 'VOCA 단어 암기';
-        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f7f6f1');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffd640');
       }
     })();
   </script>
@@ -48,6 +48,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="favicon-32.png?v=5" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=5" sizes="180x180">
+  <link rel="preload" href="fonts/wanted-sans-kr.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <!-- 화면을 다 그릴 준비가 될 때까지 첫 화면을 미룸 → 모드 전환 때 "불러오는 중"이 깜빡이지 않음 -->
   <script type="module" src="js/app.js" blocking="render"></script>
@@ -56,7 +57,7 @@
   <!-- 홈 -->
   <section id="home" class="screen active">
     <header class="top">
-      <h1>VOCA <span class="sub" data-only="ex">빈칸 암기</span><span class="sub" data-only="word">단어 암기</span><span class="sub sw-title">총정리</span></h1>
+      <h1>VO<i class="logo-c">C</i>A <span class="sub" data-only="ex">빈칸 암기</span><span class="sub" data-only="word">단어 암기</span><span class="sub sw-title">총정리</span></h1>
       <span class="head-right"><span id="sync-badge" class="sync-badge" hidden></span><button class="acct-btn sched-btn" id="btn-sched" type="button" aria-label="내 일정표" title="내 일정표" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.2h2M11 17.2h2"/></svg></button><button class="acct-btn" id="btn-account" type="button" aria-label="계정" title="계정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg><b id="acct-initial" hidden></b></button><nav class="mode-switch" aria-label="학습 모드"><span class="mode-thumb" aria-hidden="true"></span><a href="./" data-m="ex" aria-label="예문 (빈칸 암기)" title="예문"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5H21M3 12H7M16.5 12H21M3 17.5H13"/><path d="M9.5 13.2H14.5" stroke-dasharray="1.5 2"/></svg></a><a href="./?m=word" data-m="wd" aria-label="단어 (뜻 암기)" title="단어"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18L7.5 6L12 18M4.7 13.5H10.3"/><circle cx="17" cy="15" r="3"/><path d="M20 12V18"/></svg></a></nav></span>
     </header>
 

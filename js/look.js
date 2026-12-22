@@ -20,8 +20,9 @@
   var DEFAULT = { skin: 'orig', theme: 'auto', size: 'm', font: 'sans', react: 'mid', kb: 'm', days: 'grid', quiz: 'card', sound: false, buzz: false, kbSound: false, hide: [], at: 0, share: true };
   // 꾸미기 저장 형식 판: 3부터 모드마다 따로 고르던 색·카드·바탕이 없음
   var VER = 3;
-  // 상태 표시줄 색 = 바탕색
-  var BAR = { ex: { light: '#f2f4f7', dark: '#0f121c' }, word: { light: '#f7f6f1', dark: '#17171a' }, neon: '#07080f',
+  // 상태 표시줄 색 = 바탕색. 폰 홈은 화면 맨 위가 오늘 칸이라 그 색 (style.css --field)
+  var BAR = { ex: { light: '#ffffff', dark: '#0b1226' }, word: { light: '#ffffff', dark: '#16130a' }, neon: '#07080f',
+    home: { ex: { light: '#8ccbff', dark: '#1e4d7c' }, word: { light: '#ffd640', dark: '#6b5510' } },
     glass: { light: '#eef0f6', dark: '#050608' } };
 
   var pick = function (v, list, def) { return list.indexOf(v) >= 0 ? v : def; };
@@ -60,7 +61,7 @@
   try { cur = clean(JSON.parse(root.localStorage.getItem(KEY) || '{}')); } catch (e) { cur = clean({}); }
 
   function apply() {
-    var m = mode(), neon = cur.skin === 'neon';
+    var neon = cur.skin === 'neon';
     var dark = neon || cur.theme === 'dark' || (cur.theme === 'auto' && !!(mq && mq.matches)); // 네온은 늘 어둡게
     var attrs = {
       'data-skin': cur.skin, 'data-theme': dark ? 'dark' : 'light', 'data-size': cur.size, 'data-font': cur.font,
@@ -68,8 +69,15 @@
     };
     for (var k in attrs) doc.setAttribute(k, attrs[k]);
     doc.style.colorScheme = dark ? 'dark' : 'light'; // 날짜 칸·스크롤바도 같이
+    bar();
+  }
+  // 상태 표시줄 색 (화면을 바꿀 때도 app.js show()가 부름). 총정리 기간엔 오늘 칸 색이 달라서 바탕색 그대로
+  function bar() {
+    var m = mode(), dark = doc.getAttribute('data-theme') === 'dark';
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', neon ? BAR.neon : (cur.skin === 'glass' ? BAR.glass : BAR[m])[dark ? 'dark' : 'light']);
+    if (!meta) return;
+    var home = cur.skin === 'orig' && root.innerWidth < 700 && !doc.classList.contains('sweep-on') && (!document.body || document.body.getAttribute('data-screen') === 'home');
+    meta.setAttribute('content', cur.skin === 'neon' ? BAR.neon : (cur.skin === 'glass' ? BAR.glass : home ? BAR.home[m] : BAR[m])[dark ? 'dark' : 'light']);
   }
   // 폰 설정을 따를 때 폰이 밝기를 바꾸면 바로
   if (mq) {
@@ -112,6 +120,7 @@
     return cur;
   };
   api.apply = apply;
+  api.bar = bar;
   root.VocaLook = api;
   apply();
 })(typeof window !== 'undefined' ? window : this);

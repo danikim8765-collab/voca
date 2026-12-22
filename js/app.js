@@ -573,6 +573,7 @@ function show(id, push = true) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   if (was !== id) enterAnim(document.getElementById(id)); // 화면이 뚝 바뀌지 않게 옅게 시작 (옮겨 가며 움직이면 화면 안 고정된 것들이 흔들려서 투명도만)
   document.body.dataset.screen = id; // 화면별 CSS (style.css body[data-screen])
+  LOOK.bar(); // 상태 표시줄 색: 폰 홈은 오늘 칸 색, 다른 화면은 바탕색
   document.documentElement.classList.toggle('no-ptr', id === 'quiz'); // 퀴즈 중엔 당겨서 새로고침 막기 (정답 시트를 끌어내리다 홈으로 가지 않게)
   if (id !== 'settings') stopKeyCapture();
   if (push && id !== 'home' && current === 'home') history.pushState({ s: id }, '');
@@ -5032,7 +5033,10 @@ function unpinChoices() {
 }
 // 읽기 중심 문제 화면: 보기를 화면 아래(엄지가 닿는 곳)에 (기본 화면은 예전처럼 예문 바로 아래).
 // 그땐 힌트·신고 버튼도 보기 위 줄에 (예문 아래 멀리 떨어져 있지 않게). 다 안 들어가면 기본처럼 화면 아래에 고정
-const choicesLow = () => !DESK && LOOK.get().quiz === 'read';
+// 아이패드(700px~)는 기본 화면도 아래에: 패드를 쥔 손이 닿는 곳 (2026-12-22 디자인 '빈칸')
+const choicesLow = () => !DESK && (LOOK.get().quiz === 'read' || window.innerWidth >= 700);
+// 아이패드 가로: 왼쪽 예문 | 오른쪽 보기·정답 시트 (style.css '아이패드 가로 문제'와 같은 조건). 앱 키보드로 쓰는 문제는 한 기둥
+const padSide = () => !DESK && window.innerWidth >= 1000 && window.innerWidth > window.innerHeight && !$('#quiz').classList.contains('kb-mode');
 function placeChoices() {
   const quiz = $('#quiz'), actions = $('#q-actions'), row = actions.querySelector('.pin-row');
   if (!quiz.classList.contains('phone-choices') || !row || !$('#feedback').hidden || (q && q.answered)) return;
@@ -5041,6 +5045,7 @@ function placeChoices() {
   quiz.classList.toggle('low-choices', low);
   row.hidden = !row.dataset.lean && !low;
   if (low) row.firstChild.appendChild(qTools);
+  if (padSide()) return; // 보기는 오른쪽 기둥에 늘 다 보임
   const bottom = actions.getBoundingClientRect().bottom + window.scrollY;
   if (bottom > window.innerHeight - 4) {
     quiz.classList.add('pin-choices');
@@ -6392,7 +6397,7 @@ function fitFbWord() {
 // 바꿀 때 높이가 툭 바뀌지 않게 지금 높이에서 새 높이로 미끄러지듯 (높이 대신 위치(transform)를 움직임: 매 장면 배치를 다시 하지 않게)
 const calmMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function sheetPad() {
-  if (wideDesk() || $('#feedback').hidden) return;
+  if (wideDesk() || padSide() || $('#feedback').hidden) return;
   $('.quiz-body').style.paddingBottom = `${$('#feedback .sheet-inner').offsetHeight + 16}px`;
 }
 // change()로 시트 안을 바꾸고, 높이가 바뀌었으면 위 가장자리가 전 자리에서 새 자리로 미끄러지듯.
