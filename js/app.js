@@ -353,7 +353,7 @@ const sync = createSync({
       if (p.from != null && p.to != null) Object.assign(settings, { from: p.from, to: p.to });
       saveSettings();
     }
-    if (current === 'home') renderHome();
+    renderSynced();
   },
   onStatus: () => renderSyncStatus(),
   marks: {
@@ -396,7 +396,7 @@ const sync = createSync({
   // 내 단어 (voca-mywords.json): 단어마다 더 최근에 고친 쪽으로
   mine: {
     get: () => myStore,
-    set: m => { saveMy(m, { quiet: true }); if (current === 'list') renderList(); if (current === 'home') renderHome(); if (current === 'plan') renderMySettings(); },
+    set: m => { saveMy(m, { quiet: true }); if (current === 'list') renderList(); else renderSynced(); },
     merge: (l, r) => mergeMy(l, r, { pruneBefore: Date.now() - MY_PRUNE }),
     same: sameMy,
   },
@@ -1095,9 +1095,10 @@ function renderOtherDue() {
 }
 // 주 단어장 바꾸기. from(앞날이면 그날부터) · until(그날부터 원래 그날의 주 단어장으로 돌아감)이 없으면 지금부터 계속(앞으로 정해 둔 바뀜은 지움)
 function setMainBook(id, { quiet = false, from = '', until = '' } = {}) {
-  const today = dateStr();
+  const today = dateStr(), was = mainBook();
   setMyCfg(mainPeriod(cfg(), { id: id === BOOK_CSV ? '' : id, from, until, today }));
   ui.lastMain = mainBook(); save(UI_KEY, ui);
+  if (was !== mainBook()) { const day = loadDay(); if (day.newTarget != null) { delete day.newTarget; save(KEY.day, day); } } // '오늘만' 정한 단어책 개수는 앞 단어장 기준이라 지움
   if (coachActive()) planCoach(true);
   if (!quiet) toast(from > today ? `${shortDay(from)}부터 주 단어장이 '${bookName(id)}'(으)로 바뀌어요` : `주 단어장을 '${bookName(id)}'(으)로 바꿨어요${until ? ` · ${shortDay(addDays(until, -1))}까지` : ''} · 오늘의 학습·복습은 이 단어장 것만 나와요`, 3400);
   renderHome();
@@ -1300,9 +1301,18 @@ const reviewKeys = (limit = 0) => {
 // 총정리에서 몫과 안 겹치는 복습 문제 (몫을 다 하면 '더 하기'에서 골라서 하는 '남은 복습')
 const sweepDueKeys = () => (sweepPick() || { items: [] }).items.filter(x => x.due).map(x => sweepKey(x.m, x.id));
 // 오늘 목록을 고정: 총정리면 복습 문제도 따로 적어 둠 (day.due)
+// 오늘의 학습·복습을 고른 바탕 (주 단어장 + 그 범위). 오늘 목록을 고정한 뒤 이게 바뀌면 옛 단어장 것이 남지 않게 새로 고름
+function scopeKey() {
+  const b = scopeBook(), r = b === BOOK_CSV ? null : cfg().rg[b];
+  return `${b}|${b === BOOK_CSV ? csvRangeLabel() : r ? `${r.from}~${r.to}` : ''}`;
+}
+const sameScope = k => !k || k === scopeKey(); // 예전 기록(k 없음)은 그대로 둠
+// 오늘의 복습 목록을 고정해 뒀고 아직 쓸 수 있는지. 총정리는 하루 몫이 정해져 있어 범위가 바뀌어도 그대로
+const reviewFixed = day => Array.isArray(day.review) && !!day.both === inSweep() && (inSweep() || sameScope(day.scope));
 function fixReview(day, keys) {
   const both = inSweep();
   day.review = keys;
+  day.scope = scopeKey();
   if (both) { const due = new Set(sweepDueKeys()); day.both = true; day.due = keys.filter(k => due.has(k)); } else { delete day.both; delete day.due; }
   save(KEY.day, day);
 }
@@ -1316,7 +1326,7 @@ function reviewState() {
   const day = loadDay();
   const both = inSweep();
   // 고정해 둔 목록이 총정리인지가 지금과 다르면(목표일·시험일을 바꿈) 새로 고름
-  const started = Array.isArray(day.review) && !!day.both === both;
+  const started = reviewFixed(day);
   // 총정리(감 유지 말고)는 오늘 몫만 하면 그날 끝. 몫과 안 겹치는 복습일 된 문제는 몫을 다 하면 '더 하기'에서 골라서 해요(dueLeft, 사용자와 정함).
   // 예전 앱이 고정해 둔 목록에 섞인 복습 문제(day.due)는 몫에서 뺌
   const sweepOnly = both && !inKeep();
@@ -1370,8 +1380,13 @@ function barTo(fill, ratio) {
 }
 let homeDay = ''; // 홈을 마지막으로 그린 날 (새벽 4시에 바뀜)
 // 앱을 켜 둔 채 날이 바뀌면 어제의 할 일·복습 개수·D-n이 남아 있어서 다시 그림 (앱으로 돌아올 때 · 1분마다 · 탭을 누를 때)
+// 다른 기기에서 받은 뒤: 홈·학습 계획·진도를 보고 있으면 바로 새로. 칸에 쓰는 중이면 두고 (나갈 때 그려짐)
+function renderSynced() {
+  const a = document.activeElement;
+  if (['home', 'plan', 'days'].includes(current) && !(a && a.closest('#plan') && a.matches('input, select'))) renderHome();
+}
 function checkNewDay() {
-  if (homeDay && homeDay !== dateStr() && (current === 'home' || current === 'days')) renderHome();
+  if (homeDay && homeDay !== dateStr() && ['home', 'days', 'plan'].includes(current)) renderHome();
 }
 function renderHome() {
   checkMainSwitch();
@@ -1533,9 +1548,11 @@ function renderResume() {
   const rc = $('#resume-card'), card = $('#card-today');
   const live = !!(saved && saved.queue && saved.pos < saved.queue.length && saved.date === dateStr());
   const stage = card.dataset.stage;
-  const same = live && saved.pos > 0 && card.classList.contains('go')
+  const scoped = live && (saved.mode === 'today' || (saved.mode === 'review' && !saved.both)); // 주 단어장·범위를 따라 고른 학습
+  const other = scoped && !sameScope(saved.scope); // 그 뒤에 주 단어장·범위를 바꿈: 오늘 카드는 새 단어장 것, 하던 건 따로 이어하기
+  const same = live && !other && saved.pos > 0 && card.classList.contains('go')
     && ((saved.mode === 'today' && stage === 'learn') || (saved.mode === 'review' && stage === 'review' && !inSweep() && !saved.part));
-  rc.hidden = !live || same;
+  rc.hidden = !live || same || (other && !saved.pos);
   card.classList.toggle('resuming', same);
   const box = $(`#stage-${stage === 'review' ? 'review' : 'learn'}`);
   $('#today-resume')?.remove();
@@ -2134,10 +2151,10 @@ function recentText(since = 0) {
 
 // 약한 단어: 틀린 적이 있는 단어를 많이 틀린 순으로 (지금 0단계면 앞으로). 에이전트가 짚어 주려고
 // 에이전트는 두 모드가 하나라 예문·단어 기록을 합쳐서 봄 (틀린·맞힌 횟수는 더하고, 마지막에 틀렸는지는 더 최근에 푼 쪽)
-function weakWords(n = 12) {
+function weakWords(n = 12, pool = scopeWords()) {
   const os = load(OTHER_P + 'stats.v1', {});
   const live = x => (x && !x.del ? x : null);
-  return rangeWords().map(w => {
+  return pool.map(w => {
     const a = live(stats[w.id]), b = live(os[w.id]);
     if (!a && !b) return null;
     const last = !b || (a && (a.s || 0) >= (b.s || 0)) ? a : b;
@@ -2150,9 +2167,15 @@ function weakWords(n = 12) {
 function weakText() {
   const today = dateStr();
   const where = s => (s.here && s.there ? ` (${MODE_NAME.slice(0, 2)} ${s.here} · ${OTHER_NAME.slice(0, 2)} ${s.there})` : s.there ? ` (${OTHER_NAME}에서)` : ` (${MODE_NAME}에서)`);
-  const lines = weakWords().map(({ w, s }) => `- ${w.word}: ${String(w.meaning || '').slice(0, 60)} (틀림 ${s.w}번${where(s)}, 맞힘 ${s.c || 0}번${s.st === 0 ? ', 마지막에도 틀림' : ''})`);
+  const line = ({ w, s }) => `- ${w.word}: ${String(w.meaning || '').slice(0, 60)} (틀림 ${s.w}번${where(s)}, 맞힘 ${s.c || 0}번${s.st === 0 ? ', 마지막에도 틀림' : ''})`;
+  const lines = weakWords().map(line);
+  if (scopeBook() !== BOOK_CSV) { // 주 단어장이 내 단어장: 그 단어 먼저, 단어책 것은 따로
+    if (lines.length) lines.unshift(`주 단어장 '${bookName(scopeBook())}':`);
+    const csv = weakWords(6, rangeWords().filter(w => !inMain(w.id))).map(line);
+    if (csv.length) lines.push('단어책:', ...csv);
+  }
   // 복습일이 지났는데 오래 안 본 단어
-  const late = rangeWords().filter(w => { const s = stats[w.id]; return s && s.due && s.due < today; })
+  const late = scopeWords().filter(w => { const s = stats[w.id]; return s && s.due && s.due < today; })
     .sort((a, b) => stats[a.id].due.localeCompare(stats[b.id].due)).slice(0, 5);
   if (late.length) lines.push(`${MODE_NAME}에서 복습일이 지났는데 아직 안 본 단어: ${late.map(w => `${w.word}(${daysBetween(stats[w.id].due, today)}일 지남)`).join(', ')}`);
   return lines.join('\n');
@@ -4561,7 +4584,7 @@ async function editReviewToday() {
   // 오늘 이미 복습한 단어는 두고, 남은 단어를 n개(전부면 다)로 다시 고름
   const day = loadDay();
   const both = inSweep();
-  const done = Array.isArray(day.review) && !!day.both === both ? day.review.filter(k => byId.has(itemOf(k).id) && seenKey(k)) : [];
+  const done = reviewFixed(day) ? day.review.filter(k => byId.has(itemOf(k).id) && seenKey(k)) : [];
   const want = n < 0 ? 0 : n;
   const rest = reviewKeys(want).filter(k => !done.includes(k) && !seenKey(k));
   fixReview(day, [...done, ...(n < 0 ? rest : rest.slice(0, want))]);
@@ -4675,7 +4698,7 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
   // 하던 학습이 있으면: 같은 학습이면 이어서, 다른 학습이면 물어보고 (말없이 덮어쓰지 않게)
   const saved = mode === 'retry' ? null : load(KEY.session, null);
   if (saved && saved.date === dateStr() && saved.pos > 0 && saved.pos < saved.queue.length) {
-    if (saved.mode === mode && (mode === 'today' || (mode === 'review' && (!part || (saved.part || '') === part)))) { resumeSession(); return; }
+    if (sameScope(saved.scope) && saved.mode === mode && (mode === 'today' || (mode === 'review' && (!part || (saved.part || '') === part)))) { resumeSession(); return; }
     if (!(await ask({
       title: '하던 학습을 그만두고 새로 시작할까요?',
       body: `${saved.label} · ${saved.done.length}/${saved.total}까지 했어요.\n맞히고 틀린 기록은 그대로 남고, 이어하기만 사라져요.`,
@@ -4703,7 +4726,7 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
     // 처음 시작할 때 오늘의 복습 목록을 고정 → 중간에 그만둬도 남은 단어만 이어서
     const day = loadDay();
     both = inSweep();
-    if (!Array.isArray(day.review) || !!day.both !== both) fixReview(day, reviewKeys());
+    if (!reviewFixed(day)) fixReview(day, reviewKeys());
     // 총정리를 시작하면 그 첫날을 고정 (나중에 일정이 다시 짜여도 총정리 첫날이 밀려 한 게 안 쳐지는 일이 없게)
     if (both && !inKeep()) pinSweepStart();
     // 총정리: 오늘 몫(part 'sweep'). 몫을 다 한 뒤 '더 하기'의 '남은 복습'은 part 'due'로 그때 복습일 된 문제(몫과 안 겹침)
@@ -4752,7 +4775,7 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
     ids = (list || rw).map(w => w.id);
     label = `${range} 순서대로`;
   }
-  session = { label, mode, queue: ids, pos: 0, total: ids.length, done: [], wrong: [], hinted: [], again: {}, date: dateStr(), sid: Date.now() };
+  session = { label, mode, scope: scopeKey(), queue: ids, pos: 0, total: ids.length, done: [], wrong: [], hinted: [], again: {}, date: dateStr(), sid: Date.now() };
   logStart(session);
   if (startedFrom === 'list') session.from = 'list';
   if (mixed) session.mixed = true; // 복습에서 틀린 단어 다시 풀기도 복습처럼 ('복습은 외운 단어만 4지선다')
@@ -8701,7 +8724,7 @@ function bind() {
   $('#btn-my-save').addEventListener('click', saveMyDraft);
   $('#toast').addEventListener('click', () => { clearTimeout(toast.timer); $('#toast').hidden = true; }); // 알림은 누르면 닫힘
   $('#btn-my-export').addEventListener('click', () => { if (!myWords.length && !Object.keys(myStore.hit || {}).length) { toast('내보낼 내 단어가 없어요'); return; } exportMy(); });
-  onSeg('#seg-my-per', v => setMyCfg({ per: v === 'all' ? 'all' : +v }));
+  onSeg('#seg-my-per', v => { setMyCfg({ per: v === 'all' ? 'all' : +v }); renderHome(); }); // 홈의 오늘 숫자도 바로
   $('#btn-book-restart').addEventListener('click', restartBook);
   $('#plan-sum-card').addEventListener('click', () => { planFrom = null; show('plan'); });
   $('#btn-swp-more').addEventListener('click', () => { planFrom = null; show('plan'); });
