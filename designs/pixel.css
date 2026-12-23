@@ -113,7 +113,7 @@
   #q-sentences.answered.ok .sent { box-shadow: var(--pix), inset 0 -6px 0 var(--ok); } #q-sentences.answered.bad .sent { box-shadow: var(--pix), inset 0 -6px 0 var(--bad); }
   .quiz-actions { gap: 14px !important; }
   .choice { background: var(--card); border: 0; box-shadow: var(--pix), inset 0 -5px 0 var(--fill); padding-bottom: 14px; }
-  .choice:active:not(:disabled) { box-shadow: var(--pix), inset 0 5px 0 var(--fill); }
+  .choice:active:not(:disabled) { box-shadow: var(--pix), inset 0 5px 0 var(--fill); transform: none; }
   .choice.correct { background: var(--ok-soft); box-shadow: 0 -3px 0 var(--ok), 0 3px 0 var(--ok), -3px 0 0 var(--ok), 3px 0 0 var(--ok); }
   .choice.wrong { background: var(--bad-soft); box-shadow: 0 -3px 0 var(--bad), 0 3px 0 var(--bad), -3px 0 0 var(--bad), 3px 0 0 var(--bad); }
   #quiz .word-card { color: var(--text); box-shadow: var(--pix); background: linear-gradient(var(--grass) 0 0) 0 100% / 100% 26px no-repeat, linear-gradient(var(--o) 0 0) 0 calc(100% - 26px) / 100% 3px no-repeat, var(--sky); }
