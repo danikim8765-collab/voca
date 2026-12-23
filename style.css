@@ -2133,7 +2133,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   :where(.lay-new) .tabbar [data-tab="home"] { order: -1; }
   :where(.lay-new) .tab-name { display: block; font-size: 12px; font-weight: 600; }
   :where(.lay-new) body[data-screen="home"], :where(.lay-new) body[data-screen="days"], :where(.lay-new) body[data-screen="list"], :where(.lay-new) body[data-screen="settings"] { padding-left: var(--rail-w); }
-  :where(.lay-new) #coach.screen.active { left: var(--rail-w); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  :where(.lay-new) #coach.screen.active { left: var(--rail-w); padding-bottom: 0; } /* 색 칸은 홈처럼 화면 끝까지. 홈 막대 자리는 입력 줄만 비움 */
   /* 에이전트: 홈처럼 왼쪽에 색 칸(이름 · 오늘 몫 · 자주 하는 말 · 줄 위에 선 에이전트), 오른쪽에 이야기 */
   :where(.lay-new) .chat-card { display: grid; grid-template: minmax(0, 1fr) auto auto / min(38%, 340px) minmax(0, 1fr); max-width: none; --pad: max(var(--gut), (100% - 760px) / 2); }
   :where(.lay-new) .chat-head {
@@ -2141,6 +2141,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
     padding: calc(env(safe-area-inset-top, 0px) + 20px) var(--gut) 0; border-bottom-width: 10px;
   }
   :where(.lay-new) .chat-head .chat-ic-btn { margin-left: -9px; } /* 아이콘 그림의 왼쪽 끝을 글자에 맞춤 */
+  :where(.lay-new) #cc-sched-btn[hidden] + #cc-menu { grid-area: sched; } /* 달력이 없으면 메모가 첫 자리로 */
   :where(.lay-new) button.chat-who { margin: 12px 0 0; }
   :where(.lay-new) .chat-who b { font-size: 24px; }
   :where(.lay-new) .chat-today { flex-direction: column; gap: 6px; margin: 14px 0 0; font-size: 16px; line-height: 1.4; }
@@ -2152,8 +2153,8 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   :where(.lay-new) body.kb-up .chat-chips { display: none; } /* 키보드가 올라오면 자리가 모자람 */
   :where(.lay-new) :is(.chat-body, .chat-noai, .chat-ask) { grid-column: 2; }
   :where(.lay-new) .chat-log { gap: 14px; padding: 24px var(--pad); }
-  :where(.lay-new) .chat-noai { padding: 10px var(--gut) 24px; }
-  :where(.lay-new) .chat-ask { padding: 8px var(--pad) 20px; }
+  :where(.lay-new) .chat-noai { padding: 10px var(--gut) calc(env(safe-area-inset-bottom, 0px) + 24px); }
+  :where(.lay-new) .chat-ask { padding: 8px var(--pad) calc(env(safe-area-inset-bottom, 0px) + 20px); }
   :where(.lay-new) body[data-screen="list"] .sticky-bottom { left: var(--rail-w); }
   :where(.lay-new) body[data-screen="home"] .screen.active, :where(.lay-new) body[data-screen="days"] .screen.active, :where(.lay-new) body[data-screen="list"] .screen.active, :where(.lay-new) body[data-screen="settings"] .screen.active { padding-bottom: 32px; }
   :where(.lay-new) .screen, :where(.lay-new) #home.screen { padding-top: calc(env(safe-area-inset-top) + 24px); }
@@ -3564,6 +3565,10 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 }
 :root[data-skin="glass"] #settings .set-tabs button { flex: 1; padding: 8px 0; border-radius: var(--r-pill); font-size: 15px; color: var(--text2); }
 :root[data-skin="glass"] #settings .set-tabs button.on { color: var(--text); background: var(--gl-lens); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .85), inset -1px -1px 0 -.5px rgba(255, 255, 255, .4), 0 2px 8px -2px rgba(30, 20, 90, .2); }
+@media (min-width: 700px) { /* 패드: 왼쪽에 세로로 서는 메뉴라 알약 대신 둥근 판 */
+  :root[data-skin="glass"] #settings .set-tabs { gap: 4px; padding: 6px; border-radius: var(--r-2xl); }
+  :root[data-skin="glass"] #settings .set-tabs button { flex: none; padding: 0 16px; border-radius: calc(var(--r-2xl) - 6px); font-size: 17px; }
+}
 /* 단어장 위 거르기(전체 · 오답 …): 알약 버튼 줄이라 바탕 칸 없이, 칩마다 유리 */
 :root[data-skin="glass"] #list .book-filters .seg { background: none; padding: 0 16px; box-shadow: none; } /* 폰: 화면 끝까지 밀리는 줄이라 16px 안쪽에서 시작 */
 @media (min-width: 700px) { :root[data-skin="glass"] #list .book-filters .seg { padding: 0; } }
