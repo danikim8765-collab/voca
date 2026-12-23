@@ -13,10 +13,12 @@
     --primary: #f5f0ff; --primary-soft: #4a3a08; --on-primary: #211a36; --field-soft: #4a3a08; --on-field: #fff6da; --ink-line: #f5f0ff; --sheet: #221c31; --rail: #15111f; --marker: rgba(80, 190, 140, .45); --thumb: #15111f;
   }
   &[data-mode="word"][data-theme="dark"] { --t1: #1d6d4a; --t1b: #2d835d; --t2: #8d3f60; --t3: #8a6a00; --t4: #523aa0; --t5: #9a5524; --primary-soft: #4b2436; --field-soft: #4b2436; --on-field: #ffeaf2; }
+  &[data-theme="dark"] { --key-bg: color-mix(in srgb, var(--fill) 88%, var(--text)); --key-fn: var(--fill); } /* 앱 키보드도 이 디자인의 색으로 (안 정하면 빈칸의 남색이 나옴) */
 
   .top h1, .label, .hd-day, .day b, .plan b, .prog-num b, .plan-sum-range, .day-head b, .res-stats b, .word-card .qw, .fb-word .w, .today-go, .btn.big { font-family: "Voca Fat", "Wanted Sans", sans-serif; font-weight: 400 !important; letter-spacing: -.01em; }
   .logo-c, #home .logo-c { background: none; border: 0; color: inherit; padding: 0; margin: 0; }
   #home > .top h1 { color: var(--ink); }
+  &[data-phase="keep"][data-view="sweep"] #home > .top h1 { color: #ffffff; } /* 시험 주간: 남색 칸 위 */
   .top h1 { font-size: 27px; }
 
   /* ---- 오늘: 큰 색종이 + 오려 붙인 동그라미 ---- */
@@ -32,6 +34,8 @@
   .today.go .today-go { position: absolute; right: -6px; bottom: -2px; width: 118px; height: 118px; min-height: 0; margin: 0; padding: 0; justify-content: center; border-radius: 50%; background: var(--ink); color: var(--t1); font-size: 27px; }
   .today .go-row { padding-right: 124px; min-height: 116px; }
   .today .plan { flex-wrap: nowrap; white-space: nowrap; }
+  /* 총정리: 예문 · 단어 개수는 숫자 아래 줄로 (옆에 두면 동그란 버튼에 가림) */
+  #card-today.sweep-mode .plan { flex-wrap: wrap; gap: 4px 14px; } #card-today.sweep-mode .plan > .sw-split { flex: 1 1 100%; white-space: nowrap; }
   .today #today-note { opacity: 1; font-weight: 500; }
   .today .btn.primary:not(.stretch) { background: var(--ink); color: var(--bg); }
 
@@ -122,7 +126,7 @@
     &:not(.sweep-on) #home .home-main > #card-today { grid-column: 1 / span 7; grid-row: 1; align-self: stretch; position: relative; height: auto; min-height: 62dvh; margin: 0; padding: calc(env(safe-area-inset-top) + 92px) var(--gut) 34px; overflow: hidden; }
     .today::before { right: -20%; top: -10%; width: 90%; }
     .today .plan b, .today.go .plan b { font-size: var(--num, clamp(230px, 32vw, 380px)); margin-bottom: 26px; }
-    .today .plan:has(> :nth-child(2)) { --num: clamp(110px, 14vw, 170px); }
+    .today .plan:has(> :nth-child(2)) { --num: clamp(110px, 12vw, 150px); } .today .plan:has(> :nth-child(3)) { --num: 84px; }
     #card-today.sweep-mode .plan b { font-size: 104px !important; } #card-today.sweep-mode.go .today-go { width: 132px; height: 132px; font-size: 30px; }
     .today.go .today-go { width: 172px; height: 172px; right: -8px; bottom: -8px; font-size: 38px; flex: none; }
     .today .go-row { padding-right: 180px; min-height: 164px; }
@@ -131,6 +135,10 @@
     .hd-grid { flex: 1; grid-auto-rows: minmax(0, 1fr); } .hd-day { aspect-ratio: auto; min-height: 60px; font-size: 26px; }
     &:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / span 6; grid-row: 2; } &:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 7 / span 3; grid-row: 2; } &:not(.sweep-on) #home .home-main > #prog-card { grid-column: 10 / -1; grid-row: 2; }
     &:not(.sweep-on) #home .home-main:has(> #resume-card:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto; padding-top: 0; }
+    /* '홈 간단히 보기'를 끄거나 계획 카드를 숨기면 계획 · 외운 수 두 칸이 없음: 빈자리를 남은 칸이 채우고, 학습 범위 · 문제 카드는 아래에 한 줄씩 */
+    &:not(.sweep-on) #home .home-main > :is(#card-range, #card-kind, #regular-opts) { grid-column: 1 / -1; }
+    &:not(.sweep-on) #home .home-main:has(> #card-range) > #home-menu, &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / -1; }
+    &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #card-today { grid-column: 1 / -1; } &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 1 / span 6; } &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #prog-card { grid-column: 7 / -1; }
     #range-practice { grid-template-columns: 1fr 1fr; height: 100%; } .menu-row { min-height: clamp(150px, 20vh, 220px); padding: 22px; font-size: 20px; }
     #plan-sum-card, #prog-card { padding: 22px; } #wrong-count { font-size: 72px; } .prog-num b { font-size: 52px; } .plan-sum-range { font-size: 30px; }
     .days:not(.heat):not(.lines) { margin: 0 calc(-1 * var(--gut)) -32px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -147,10 +155,15 @@
   }
   @media (max-width: 999.98px) and (min-width: 700px) {
     /* 세로: 오늘(위 왼쪽) · 계획과 외운 수(위 오른쪽) · DAY 조각보 · 바로가기 */
+    .today .plan:has(> :nth-child(2)) { --num: 84px; } .today .plan:has(> :nth-child(3)) { --num: 60px; }
+    /* 총정리 홈은 오늘 칸이 좁게 서 있어서 버튼을 숫자 옆이 아니라 아래에 */
+    #card-today.sweep-mode.go .go-row { flex-wrap: wrap; padding-right: 0; } #card-today.sweep-mode.go .today-go { position: static; margin: 10px -8px 0 auto; }
     &:not(.sweep-on) #home .home-main { grid-template-rows: 44dvh minmax(0, 1fr) auto; }
     &:not(.sweep-on) #home .home-main > #card-today { grid-column: 1 / span 8; min-height: 0; grid-row: 1; }
     &:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 9 / -1; grid-row: 1; height: 50%; min-height: 0; padding-top: calc(env(safe-area-inset-top) + 76px); }
     &:not(.sweep-on) #home .home-main > #prog-card { grid-column: 9 / -1; grid-row: 1; margin-top: 22dvh; height: 22dvh; }
+    &:not(.sweep-on) #home .home-main:has(> #card-range) > #card-today, &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #card-today { grid-column: 1 / -1; } &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #card-today { grid-row: 1 / span 2; }
+    &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #plan-sum-card, &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #prog-card { grid-column: 9 / -1; }
     &:not(.sweep-on) #home .home-main > #home-days { grid-column: 1 / -1; grid-row: 2; padding-top: 22px; } &:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / -1; grid-row: 3; }
     .menu-row { min-height: 130px; }
   }

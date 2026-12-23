@@ -13,6 +13,7 @@
   &[data-mode="word"] { --o: #3d2440; --sky: #ffdcc2; --sky2: #ffbf9a; --cloud: #fff4e8; --grass: #e58a4e; --grass2: #c06a34; --dirt: #8a5a7c; --dirt2: #6f4464; --bg: #fdf0e8; --text: #3d2440; --text2: #5b3f5e; --muted: #7d6480; --line: #ecd5c9; --fill: #f9e3d6; --track: #f1d9cb; --primary: #3d2440; --primary-soft: #fbd9c1; --field-soft: #fbd9c1; --blank: #fbd9c1; --on-field: #3a1a08; --rail: #3d2440; --on-rail: #d3bdd6; --marker: #a5e0f0; }
   &[data-theme="dark"] { --o: #060813; --sky: #1b2350; --sky2: #2a3570; --cloud: #3a4687; --grass: #3f8a57; --grass2: #2f6a45; --dirt: #4a3a55; --dirt2: #392c43; --bg: #12162b; --card: #1f2543; --text: #eef0ff; --text2: #c3c8e8; --muted: #959cc4; --line: #2e3560; --fill: #2a3158; --track: #2e3560; --primary: #ffcb3d; --primary-soft: #26463a; --on-primary: #2b1f00; --field-soft: #26463a; --blank: #26463a; --on-field: #eafff0; --ink-line: #ffcb3d; --sheet: #1f2543; --rail: #0b0e1e; --thumb: #3a4687; --marker: rgba(255, 203, 61, .45); }
   &[data-mode="word"][data-theme="dark"] { --sky: #3d2248; --sky2: #5a305a; --cloud: #74406a; --grass: #b5623a; --grass2: #8f4b2b; --dirt: #452b4d; --dirt2: #35203c; --bg: #22142b; --card: #33203f; --text: #ffeef4; --text2: #dcc0d6; --muted: #b394b0; --line: #4a2f57; --fill: #44294f; --track: #4a2f57; --primary-soft: #5a3226; --field-soft: #5a3226; --blank: #5a3226; --on-field: #fff1e6; --sheet: #33203f; --rail: #150b1c; }
+  &[data-theme="dark"] { --key-bg: color-mix(in srgb, var(--fill) 88%, var(--text)); --key-fn: var(--fill); } /* 앱 키보드도 이 디자인의 색으로 (안 정하면 빈칸의 남색이 나옴) */
 
   :is(body, button, input, select, textarea) { font-family: "Voca Pixel", "Wanted Sans", sans-serif; }
   .sent .en, .sent .ko, .fb-card, .item .m, .chat-msg, .ask-msg { font-family: "Wanted Sans", sans-serif; }
@@ -21,6 +22,7 @@
   .logo-c, #home .logo-c { background: var(--gold); color: #2b2d42; border: 0; box-shadow: 0 -2px 0 var(--o), 0 2px 0 var(--o), -2px 0 0 var(--o), 2px 0 0 var(--o); margin: 0 .16em; padding: .08em .12em; border-radius: 0; }
   #home > .top, #home:has(> #home-body:not([hidden])) > .top { color: var(--text) !important; }
   #home > .top h1 { color: var(--text); }
+  &[data-phase="keep"][data-view="sweep"] #home > .top h1 { color: #ffffff; } /* 시험 주간: 남색 칸 위 */
   #home .acct-btn, #home .mode-switch { background: var(--card); box-shadow: var(--pix); }
   #home .mode-thumb { background: var(--gold); }
   #home .mode-switch a.on { color: #2b2d42; }
@@ -32,6 +34,7 @@
   .card.menu, .home-main > .home-days { box-shadow: none; } #range-practice { gap: 16px; }
   :is(#settings, #plan) .card { margin-top: 44px; }
   .btn { box-shadow: var(--pix); margin: 3px; } .btn.ghost, .btn.stretch { box-shadow: none; margin: 0; }
+  #settings .reset-card .reset-row { box-shadow: none; margin: 0; } /* 목록 줄이라 버튼 테두리 없음 */
   .btn.big { width: calc(100% - 6px); }
   .btn.primary:not(.stretch), .today.go .today-go { background: var(--gold); color: #2b1f00; box-shadow: var(--pix), inset 0 -5px 0 var(--gold2); }
   .btn.primary:not(.stretch):active { box-shadow: var(--pix), inset 0 5px 0 var(--gold2); transform: none; }
@@ -64,6 +67,7 @@
   .today .seg button.on, .today input[type=range] { background: var(--gold); color: #2b1f00; }
   .today .btn.secondary { background: var(--card); }
   #card-today.sweep-mode.go { --go-fg: #ffffff; background: var(--go-bg) !important; } #card-today.sweep-mode #home-pet { display: none; }
+  @media (max-width: 699.98px) { #card-today.sweep-mode { padding-bottom: 30px !important; } } /* 총정리 카드엔 땅 · 고양이가 없어서 그 자리를 안 비움 */
 
   .plan-sum-range { font-size: 19px; letter-spacing: 0; } .prog-num b { letter-spacing: 0; font-size: 28px; }
   /* 막대 = 체력 칸 */
@@ -139,6 +143,10 @@
     .hd-grid { flex: 1; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); grid-auto-rows: minmax(52px, 1fr); gap: 12px; }
     .hd-day { height: auto; font-size: 20px; }
     &:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 1; } &:not(.sweep-on) #home .home-main > #prog-card { grid-column: 2; } &:not(.sweep-on) #home .home-main > #home-menu { grid-column: 3 / -1; }
+    /* '홈 간단히 보기'를 끄거나 계획 카드를 숨기면 계획 · 외운 수 두 칸이 없음: 빈자리를 남은 칸이 채우고, 학습 범위 · 문제 카드는 아래에 한 줄씩 */
+    &:not(.sweep-on) #home .home-main > :is(#card-range, #card-kind, #regular-opts) { grid-column: 1 / -1; }
+    &:not(.sweep-on) #home .home-main:has(> #card-range) > #home-menu, &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / -1; }
+    &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #home-menu { align-self: start; } &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 1 / span 2; } &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #prog-card { grid-column: 3 / -1; }
     #plan-sum-card, #prog-card { min-height: 124px; padding: 16px; } .prog-num b { font-size: 30px; }
     #range-practice { grid-template-columns: 1fr; height: 100%; } .menu-row { min-height: 52px; }
     .days:not(.heat):not(.lines) { gap: 18px; }
@@ -155,6 +163,8 @@
   @media (max-width: 999.98px) and (min-width: 700px) {
     &:not(.sweep-on) #home .home-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     &:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / -1; } #range-practice { grid-template-columns: 1fr 1fr; }
+    &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 1; } &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #prog-card { grid-column: 2; }
+    &.sweep-on #range-practice { grid-template-columns: 1fr; } /* 총정리 기간의 모드 홈: 오른쪽 칸이 좁아서 위아래로 */
     .hd-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   }
   @media (min-width: 1000px) and (orientation: landscape) { &:not(.desk) #quiz.active:not(.kb-mode) .sheet-inner { box-shadow: 0 0 0 5px var(--o); } }

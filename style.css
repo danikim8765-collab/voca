@@ -1868,6 +1868,16 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   :where(.lay-new) .today[data-stage="extra"], :where(.lay-new) .today.sweep-mode { min-height: 0 !important; }
   :where(.lay-new) .today[data-stage="extra"] > [id^="stage-"]:not([hidden]) { margin-top: 22px; }
 }
+/* 아이패드 세로의 총정리 기간: 오늘 칸이 좁게 서서 '더 하기' 버튼 두 개는 위아래로, D-day · 바퀴 숫자는 한 줄로 (글자가 두 줄로 꺾였음) */
+@media (min-width: 700px) and (max-width: 999.98px) {
+  :root:where(.lay-new).sweep-on #stage-extra .row.two { display: grid; grid-template-columns: minmax(0, 1fr); }
+  :root:where(.lay-new).sweep-on :is(#exam-dday, .sr-head b) { white-space: nowrap; }
+}
+/* 폰 단어 모드의 앱 키보드: 단어 칸을 키보드 위에 남는 만큼만 높게 (낮은 폰에선 신고 · 힌트 · 모르겠어요 버튼이 키보드에 가렸음).
+   316px = 위 줄 102 + 버튼 줄 66 + 키보드의 키 말고 부분, 184px = 키 네 줄 */
+@media (max-width: 699.98px) {
+  :root:where(.lay-new):not(.desk) #quiz.kb-mode .word-card { min-height: min(38vh, 320px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 324px - 184px * var(--key-k))); }
+}
 /* 머리의 버튼은 오늘 칸 색 위에 */
 :where(.lay-new) #home .top h1 .sub { color: inherit; opacity: .75; }
 :where(.lay-new) #home .acct-btn, :where(.lay-new) #home .mode-switch { background: color-mix(in srgb, currentColor 11%, transparent); color: inherit; }
@@ -2172,6 +2182,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   :where(.lay-old) .home-main > #card-today { grid-column: 1; grid-row: span 4; align-self: stretch; min-height: 360px; display: flex; flex-direction: column; padding: 28px; }
   :where(.lay-old) #card-today > [id^="stage-"]:not([hidden]) { margin-top: auto; }
   :root:where(.lay-old)[data-view="sweep"] .home-main > #card-today { align-self: start; position: sticky; top: 24px; }
+  :where(.lay-old) .home-main:has(> #card-range) > #card-today { align-self: start; position: sticky; top: 24px; } /* '홈 간단히 보기'를 끄면 오른쪽이 아주 길어서, 거기 맞춰 늘이면 시작이 화면 밖으로 나감 */
   :where(.lay-old) #card-today .plan b { font-size: 64px; letter-spacing: -2px; }
   :where(.lay-old) .home-main > #card-today[data-stage="extra"] { align-self: start; min-height: 0; }
   :where(.lay-old) #card-today[data-stage="extra"] > [id^="stage-"]:not([hidden]) { margin-top: 16px; }
@@ -2866,6 +2877,10 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-skin="neon"] .tag.fb-head.ok { color: var(--ok); background: rgba(var(--ok-glow), .08); box-shadow: inset 0 0 0 1px rgba(var(--ok-glow), .8), 0 0 14px rgba(var(--ok-glow), .45); text-shadow: 0 0 8px rgba(var(--ok-glow), .9); }
 :root[data-skin="neon"] .tag.fb-head.bad { color: var(--bad); background: rgba(255, 77, 109, .08); box-shadow: inset 0 0 0 1px rgba(255, 77, 109, .8), 0 0 14px rgba(255, 77, 109, .4); text-shadow: 0 0 8px rgba(255, 77, 109, .9); }
 :root[data-skin="neon"] .tag { background: var(--primary-soft); }
+/* 위 줄이 유의어 · 반의어 · 힌트 사용 표시의 바탕까지 덮어서 어두운 글자가 안 보였음: 채점 띠처럼 옅은 바탕 + 빛나는 글자로 */
+:root[data-skin="neon"] .tag.kind-tag.syn { color: var(--syn-c); background: var(--syn-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--syn-c) 55%, transparent); }
+:root[data-skin="neon"] .tag.kind-tag.ant { color: var(--ant-c); background: var(--ant-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ant-c) 55%, transparent); }
+:root[data-skin="neon"] .tag.fb-head:is(.hint, .copied) { color: var(--warn); background: var(--warn-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 80%, transparent), 0 0 14px color-mix(in srgb, var(--warn) 40%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--warn) 90%, transparent); }
 
 /* ---------- 형광펜(내가 칠한 단어만): 블랙라이트 아래 형광 잉크처럼 빛남. 해석 속 뜻 강조(.ko-mark)는 읽는 글이라 빛 없이 그대로 ---------- */
 :root[data-skin="neon"] .item.hl .w {
@@ -3032,9 +3047,11 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 
 /* ---------- 내 일정표 (app.js openSched · renderSched · dayEditor) ---------- */
 /* 때마다 색: 새 단어 = 강조 색, 총정리 = 불 색, 시험 주간 · 감 유지 = 남색 (총정리 홈·감 유지 홈과 같은 색) */
-.p-learn { --ph: var(--primary); }
-.p-sweep { --ph: #f76707; }
-.p-keep { --ph: #1f3a8a; } /* 시험 주간: 홈 남은 날 칸과 같은 남색 (사용자 요청) */
+/* --on-ph = 진한 칸(data-lvl 3) 위 글자색. 총정리 주황 · 밝은 강조 색 위에선 흰 글자가 안 읽혀서 본문 글자색 */
+.p-learn { --ph: var(--primary); --on-ph: var(--on-primary); }
+:is(:root[data-skin="glass"][data-theme="light"], :root[data-design="route"], :root.lay-old[data-theme="light"]) .p-learn { --on-ph: var(--text); }
+.p-sweep { --ph: #f76707; --on-ph: var(--text); }
+.p-keep { --ph: #1f3a8a; --on-ph: #ffffff; } /* 시험 주간: 홈 남은 날 칸과 같은 남색 (사용자 요청) */
 :root[data-theme="dark"] .p-keep { --ph: #3b5bdb; }
 :root[data-skin="neon"] .p-keep { --ph: #6f86ff; }
 .p-exam { --ph: var(--text); }
@@ -3059,12 +3076,13 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .sd-day[data-lvl="1"] { background: color-mix(in srgb, var(--ph, var(--primary)) 14%, var(--card)); }
 .sd-day[data-lvl="2"] { background: color-mix(in srgb, var(--ph, var(--primary)) 30%, var(--card)); }
 .sd-day[data-lvl="3"] { background: color-mix(in srgb, var(--ph, var(--primary)) 58%, var(--card)); }
-.sd-day[data-lvl="3"] :is(.sd-date, .sd-n, .sd-unit) { color: var(--on-primary); }
+.sd-day:is([data-lvl="1"], [data-lvl="2"]) .sd-date { color: var(--text2); }
+.sd-day[data-lvl="3"] :is(.sd-date, .sd-n, .sd-unit) { color: var(--on-ph, var(--on-primary)); }
 .sd-day.k-exam { background: var(--text); border-bottom-color: var(--text); }
 .sd-day.k-exam :is(.sd-date, .sd-n, .sd-unit) { color: var(--bg); }
 .sd-day.k-rest .sd-n { color: var(--muted); font-weight: 700; }
-.sd-day.today .sd-date { font-weight: 800; color: var(--text); }
-.sd-day.today[data-lvl="3"] .sd-date { color: var(--on-primary); }
+.sd-day.is-today .sd-date { font-weight: 800; color: var(--text); }
+.sd-day.is-today[data-lvl="3"] .sd-date { color: var(--on-ph, var(--on-primary)); }
 /* 개수를 딱 정한 날: 진한 테두리 + '정함' */
 .sd-day { border-bottom: 3px solid color-mix(in srgb, var(--ph, transparent) 70%, transparent); }
 .sd-day .sd-unit { color: color-mix(in srgb, var(--ph, var(--muted)) 75%, var(--text)); font-weight: 700; }
@@ -3074,7 +3092,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .opt-day.pinned[data-lvl="3"] .od-unit { color: var(--on-primary); }
 .sd-day.pinned .sd-unit { font-weight: 800; }
 .sd-day.pinned[data-lvl="3"] { box-shadow: inset 0 0 0 2px var(--text); }
-.sd-day.pinned[data-lvl="3"] .sd-unit { color: var(--on-primary); }
+.sd-day.pinned[data-lvl="3"] .sd-unit { color: var(--on-ph, var(--on-primary)); }
 .sd-day.editing { box-shadow: inset 0 0 0 3px var(--text); }
 .sched-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
 /* 하루 공부량 고르기 (카드 · 일정표 같이) */
@@ -3412,7 +3430,8 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-skin="glass"] #settings .set-tabs button { flex: 1; padding: 8px 0; border-radius: var(--r-pill); font-size: 15px; color: var(--text2); }
 :root[data-skin="glass"] #settings .set-tabs button.on { color: var(--text); background: var(--gl-lens); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .85), inset -1px -1px 0 -.5px rgba(255, 255, 255, .4), 0 2px 8px -2px rgba(30, 20, 90, .2); }
 /* 단어장 위 거르기(전체 · 오답 …): 알약 버튼 줄이라 바탕 칸 없이, 칩마다 유리 */
-:root[data-skin="glass"] #list .book-filters .seg { background: none; padding: 0; box-shadow: none; }
+:root[data-skin="glass"] #list .book-filters .seg { background: none; padding: 0 16px; box-shadow: none; } /* 폰: 화면 끝까지 밀리는 줄이라 16px 안쪽에서 시작 */
+@media (min-width: 700px) { :root[data-skin="glass"] #list .book-filters .seg { padding: 0; } }
 :root[data-skin="glass"] #list .book-filters .seg button { background: var(--card); box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .8), inset 0 0 0 .5px rgba(255, 255, 255, .35); }
 :root[data-skin="glass"] #list .book-filters .seg button.on { background: var(--text); color: var(--bg); box-shadow: none; }
 
@@ -3437,7 +3456,12 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 }
 /* 화면 아래 고정 보기 줄: 줄엔 바탕·흐림 없이 유리 보기만 떠 있게 (줄을 흐리게 하면 그 안의 유리 보기가 뒤를 못 비춤).
    보기 사이로 지나가는 예문 글자는 아래로 갈수록 옅어지게 가림 */
-:root[data-skin="glass"] body:not([data-tint]) .pin-choices .quiz-actions { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--wall-base) 55%, transparent) 40%); -webkit-mask-image: none; mask-image: none; }
+:root[data-skin="glass"] body:not([data-tint]) .pin-choices .quiz-actions { background: none; -webkit-mask-image: none; mask-image: none; }
+/* 가리는 건 화면 바탕과 똑같은 그림 한 장(화면 크기로 깔고 아래를 맞춤). 반만 가리면 글자가 클 때 예문이 보기와 겹쳐 읽힘 */
+:root[data-skin="glass"] body:not([data-tint]) .pin-choices .quiz-actions::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: var(--page-grad); background-size: 100% 100dvh; background-position: 0 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 44px); mask-image: linear-gradient(to bottom, transparent, #000 44px);
+}
 /* 단어장 아래 버튼: 띠 없이 버튼만 떠 있게 */
 :root[data-skin="glass"] body:not([data-tint]) .sticky-bottom { background: none; -webkit-mask-image: none; mask-image: none; pointer-events: none; }
 :root[data-skin="glass"] .sticky-bottom > * { pointer-events: auto; }
@@ -3501,6 +3525,9 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-skin="glass"] .tabbar button.on::before { content: none; }
 :root[data-skin="glass"] .tabbar button.on { color: var(--primary); }
 :root[data-skin="glass"] #card-today.go:not(.sweep-mode) .today-go { background: var(--primary); color: var(--on-primary); }
+/* 글라스는 칸 색(--field)이 반투명이라, 그 색을 글자색으로 쓰는 자리(더 하기의 주 버튼 · D-day · 로그인한 계정)는 따로 정함 */
+:root[data-skin="glass"] .today .btn.primary:not(.stretch) { background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 55%), var(--primary); color: var(--on-primary); }
+:root[data-skin="glass"] .today:not(.sweep-mode) .tag.dday, :root[data-skin="glass"] #home .acct-btn.on { color: var(--wall-base); }
 :root[data-skin="glass"] #home .logo-c { background: rgba(255, 255, 255, .6); color: var(--primary); }
 :root[data-skin="glass"][data-theme="dark"] #home .logo-c { background: rgba(255, 255, 255, .12); }
 @media (min-width: 700px) {
@@ -3532,7 +3559,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .design-thumb.ring { --d-bg: #2b50c8; --d-a: #ffffff; --d-b: #ffffff; --d-ink: #ffcf33; }
 
 /* 디자인이 무엇이든 총정리 카드는 같은 모습: 그라데이션 위 흰 버튼 · 흰 글자 (디자인의 버튼 색이 불 색 위에서 안 읽혀서) */
-:root[data-design] #card-today.sweep-mode.go .today-go { background: #ffffff; color: color-mix(in srgb, var(--heat) 78%, #000000); }
+:is(:root[data-design], :root[data-skin="glass"]) #card-today.sweep-mode.go .today-go { background: #ffffff; color: color-mix(in srgb, var(--heat) 78%, #000000); }
 :root[data-design] #card-today.sweep-mode.go :is(.flow span, .flow span.on, .today-head .label, #today-note) { color: #ffffff; }
 @media (max-width: 699.98px) { :root:where(.lay-new):not([data-design="blocks"]) :is(#card-today.sweep-mode.go .today-go, .today.go .go-row:has(.plan > :nth-child(2)) .today-go) { margin-top: 10px; } } /* 숫자가 둘이면 이름표가 버튼 자리까지 와서 버튼을 아래로 */
 :where(.lay-new) #result .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
