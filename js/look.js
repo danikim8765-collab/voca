@@ -98,6 +98,7 @@
     if (cur.skin === 'orig' && design !== 'slot' && design !== 'classic') doc.setAttribute('data-design', design); else doc.removeAttribute('data-design');
     var old = neon || (cur.skin === 'orig' && design === 'classic');
     doc.classList.toggle('lay-old', old); doc.classList.toggle('lay-new', !old);
+    doc.classList.toggle('drop-on', cur.skin === 'orig' && design === 'slot'); // '빈칸'의 에이전트는 방울 (js/agent-drop.js). 나머지는 고른 동물
     doc.style.colorScheme = dark ? 'dark' : 'light'; // 날짜 칸·스크롤바도 같이
     bar();
   }

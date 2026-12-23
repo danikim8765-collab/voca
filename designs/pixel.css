@@ -124,7 +124,7 @@
   .mark-btn, .speak, .mark-btn.speak-ic { background: var(--fill); }
   .fb-card { background: var(--fill); }
   .card.res-cheer { background: var(--sky); color: var(--text); border: 0; box-shadow: var(--pix); }
-  .chat-msg, .chat-msg.me { border-radius: 0; box-shadow: var(--pix); margin: 5px 3px; background: var(--card); } .chat-msg.me { background: var(--field-soft); color: var(--text); }
+  .chat-msg, .chat-msg.me { border-radius: 0; box-shadow: var(--pix); margin: 5px 3px; background: var(--card); } .chat-msg.me { background: var(--field-soft); color: var(--text); border: 0; padding: 9px 13px; } .chat-msg:not(.me) { max-width: 92%; padding: 9px 13px; }
 
   @media (min-width: 700px) {
     .tabbar { background: var(--rail); box-shadow: none; }

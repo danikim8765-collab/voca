@@ -53,6 +53,7 @@ const ICON = {
   speak: svgIcon('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
   gear: svgIcon('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),
   back: svgIcon('<path d="M19 12H5M12 19l-7-7 7-7"/>'),
+  up: svgIcon('<path d="m6 15 6-6 6 6"/>'),
   close: svgIcon('<path d="M18 6 6 18M6 6l12 12"/>'),
   bulb: svgIcon('<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/>'),
   help: svgIcon('<circle cx="12" cy="12" r="9.5"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>'),
@@ -469,6 +470,7 @@ function ghostOut(el) {
   g.setAttribute('aria-hidden', 'true');
   g.removeAttribute('role');
   g.inert = true;
+  if (dropMod) dropMod.copy(g); // 방울은 복사본에 그림이 안 따라가서 따로 옮김
   el.after(g); // 원본 바로 뒤: 같은 CSS를 받고, 같은 id여도 $()는 원본을 먼저 찾음
   if (scrolls.length) { const gk = [g, ...g.querySelectorAll('*')]; for (const [i, t] of scrolls) if (gk[i]) gk[i].scrollTop = t; }
   ghosts.set(el, g);
@@ -585,6 +587,8 @@ function setTint(t) { if (t) document.body.dataset.tint = t; else delete documen
 function show(id, push = true) {
   if (id === 'home') setTint(null);
   if (current === 'coach' && id !== 'coach' && coachLeave) { const f = coachLeave; coachLeave = null; f(); }
+  if (current === 'coach' && id !== 'coach' && dropMod) dropMod.close();
+  if (id === 'quiz' && current !== 'quiz' && dropOn() && settings.coach) setTimeout(() => loadDrop().then(m => m && m.warm()), 700); // 첫 정답 시트에서 안 멈칫하게 미리
   const was = current;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
   if (was !== id) enterAnim(document.getElementById(id)); // 화면이 뚝 바뀌지 않게 옅게 시작 (옮겨 가며 움직이면 화면 안 고정된 것들이 흔들려서 투명도만)
@@ -695,7 +699,7 @@ function startTour() {
   };
   const draw = () => {
     const st = steps[i];
-    $('#tour-char').innerHTML = coachSvg(st.mood || 'normal');
+    putCoach($('#tour-char'), st.mood || 'normal');
     $('#tour-step').textContent = `${i + 1} / ${steps.length}`;
     $('#tour-title').textContent = st.t;
     $('#tour-text').textContent = st.d;
@@ -1445,7 +1449,7 @@ function renderHome() {
   renderRangeCard();
   $('#home-days-t').textContent = scopeBook() === BOOK_CSV ? 'DAY별 진도' : '단어책 DAY별 진도'; // 지도는 늘 책의 DAY
   barTo($('#range-bar'), rw.length ? mastered / rw.length : 0);
-  $('#home-pet').innerHTML = coachSvg('normal');
+  $('#home-pet').innerHTML = dropOn() ? '' : coachSvg('normal'); // 픽셀 디자인만 보임
   document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인이 씀 (단어 카드)
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
   const sumBox = $('#plan-sum');
@@ -1845,9 +1849,40 @@ function setCoach(on) {
 // 동기화를 켰으면 더 최근에 고른 쪽으로 다른 기기와 맞춰짐(Gist의 voca-marks.json)
 // 기분: normal 기본 · happy 기쁨(정답) · worry 걱정(오답) · sleep 졸림 · cheer 응원
 const COACH_MOOD = { normal: 'idle', happy: 'correct', worry: 'wrong', sleep: 'sleepy', cheer: 'cheer' };
-const coachChar = () => (COACH_NAMES[ui.coachChar] ? ui.coachChar : 'cat');
+// '빈칸' 디자인에서는 고른 동물 대신 방울 하나 (js/agent-drop.js). 고른 동물(ui.coachChar)은 그대로 남아서 다른 디자인으로 바꾸면 다시 나옴
+const dropOn = () => document.documentElement.classList.contains('drop-on');
+const coachChar = () => (dropOn() ? 'drop' : COACH_NAMES[ui.coachChar] ? ui.coachChar : 'cat');
+const coachTitle = () => (dropOn() ? '방울' : `${COACH_NAMES[coachChar()]} 에이전트`);
+// 방울 파일은 '빈칸'일 때만 불러옴. 못 불러오면(오프라인 첫 실행 등) 그림(dropSvg) 그대로
+let dropMod = null, dropLoading = null;
+function loadDrop() {
+  dropLoading = dropLoading || import('./agent-drop.js').then(m => (dropMod = m)).catch(e => { console.warn(e); dropLoading = null; return null; });
+  return dropLoading;
+}
+// 에이전트 탭의 방울에게 시킴. 이 탭을 보고 있고 다 불러왔을 때만
+const drop = () => (dropOn() && current === 'coach' ? dropMod : null);
+// 작은 자리(정답 시트 · 결과 · 상의 창 · 사용법): 그림을 넣고, 준비되면 같은 자리에 진짜 방울
+function putCoach(host, mood = 'normal', act = '') {
+  host.innerHTML = coachSvg(mood);
+  if (!dropOn()) return;
+  const pic = host.firstChild;
+  // 화면이 다 열린 다음 장면에 (칸 크기를 재야 함)
+  const go = m => { if (m) requestAnimationFrame(() => { if (pic.isConnected) m.small(host, mood, act); }); };
+  if (dropMod) go(dropMod); else loadDrop().then(go);
+}
+// 방울 그림: 방울을 불러오는 동안, 3D를 못 그리는 기기에서
+let dropSvgN = 0;
+function dropSvg(mood) {
+  const id = `dr${++dropSvgN}`, ink = 'fill="none" stroke="#0e1836" stroke-width="2" stroke-linecap="round"';
+  const eye = x => (mood === 'happy' ? `<path d="M${x - 3} 30q3-4 6 0" ${ink}/>` : mood === 'sleep' ? `<path d="M${x - 3} 29q3 3 6 0" ${ink}/>`
+    : `<ellipse cx="${x}" cy="29" rx="${mood === 'cheer' ? 3 : 2.6}" ry="${mood === 'cheer' ? 4.2 : 3.6}" fill="#0e1836"/><circle cx="${x - .9}" cy="27.6" r="1" fill="#fff"/>`);
+  const brow = mood === 'worry' ? `<path d="M15 24.5l5-2M33 24.5l-5-2" ${ink}/>` : '';
+  const body = mood === 'sleep' ? 'M4 35c0-10 9-17 20-17s20 7 20 17c0 6-8 9-20 9S4 41 4 35z' : 'M5 28C5 16 13 8 24 8s19 8 19 20c0 11-7 16-19 16S5 39 5 28z';
+  return `<svg class="buddy-svg drop-svg" viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="${id}" cx=".62" cy=".78" r=".85"><stop offset="0" class="d1"/><stop offset=".55" class="d2"/><stop offset="1" class="d3"/></radialGradient></defs><path d="${body}" fill="url(#${id})"/><path d="M14 ${mood === 'sleep' ? 23 : 18}q3-5 9-5.5-1 4-5 6z" fill="#fff" opacity=".92"/>${eye(18)}${eye(30)}${brow}</svg>`;
+}
 const coachSvgCache = new Map();
 function coachSvg(mood = 'normal', char = coachChar()) {
+  if (char === 'drop') return dropSvg(mood);
   // 네온 테마면 옷을 입음(고양이 후드·헤드폰 · 햄스터 야구 점퍼·머리띠 · 부엉이 안경·가디건 · 슬라임 속빛·담요).
   // 빛나는 칸은 n1(모드 주색) · n2(모드 보조색) 클래스라 CSS가 예문·단어 모드 색으로 칠함 (style.css .buddy-svg .n1)
   const neon = document.documentElement.dataset.skin === 'neon';
@@ -1898,6 +1933,7 @@ function pickCoach({ change = false } = {}) {
   });
 }
 async function changeCoach() {
+  if (dropOn()) return; // 방울은 하나뿐
   const c = await pickCoach({ change: true });
   if (c && c !== coachChar()) { setCoachChar(c); toast(`${COACH_NAMES[c]} 에이전트로 바꿨어요`); }
 }
@@ -1907,12 +1943,12 @@ function setCoachChar(c) {
   save(UI_KEY, ui);
   sync.soon();
   if (current === 'settings') renderSrs();
-  $('#cc-name').textContent = `${COACH_NAMES[c]} 에이전트`; // 이야기하다가 바꿨을 때도 바로
+  $('#cc-name').textContent = coachTitle(); // 이야기하다가 바꿨을 때도 바로
   renderCoach();
 }
 // 스위치·'켜기' 버튼: 처음 켤 땐 에이전트부터 고름 (취소하면 안 켬)
 async function toggleCoach(on) {
-  if (on && !COACH_NAMES[ui.coachChar]) {
+  if (on && !dropOn() && !COACH_NAMES[ui.coachChar]) {
     const c = await pickCoach();
     if (!c) { renderPlan(); if (current === 'settings') renderSrs(); return; } // 스위치를 원래대로
     ui.coachChar = c;
@@ -1925,7 +1961,7 @@ async function toggleCoach(on) {
 function setFbCoach(state) {
   const box = $('#fb-coach');
   box.hidden = !settings.coach;
-  if (settings.coach) box.innerHTML = coachSvg(state === 'ok' ? 'happy' : state === 'bad' ? 'worry' : 'normal');
+  if (settings.coach) putCoach(box, state === 'ok' ? 'happy' : state === 'bad' ? 'worry' : 'normal', state === 'ok' ? 'hop' : state === 'bad' ? 'sink' : '');
 }
 
 // 에이전트가 지금 할 말: { mood, text, acts: [[버튼 글자, 할 일]] }
@@ -2044,7 +2080,7 @@ function pickSchedule() {
   let cur = (!settings.coachFix && opts.find(o => o.r === (settings.coachReview || a))) || recOpt || opts[0];
   const draw = () => {
     const [mood, say] = optionSay(cur, a);
-    $('#ct-char').innerHTML = coachSvg(mood);
+    putCoach($('#ct-char'), mood, 'hop');
     $('#ct-text').textContent = say;
     box.innerHTML = '';
     for (const o of opts) {
@@ -2191,6 +2227,7 @@ function coachGreeting() {
     hamster: '왔다! 오늘도 같이 차곡차곡 모아 봐요!',
     owl: '어서 와요. 오늘은 무슨 이야기를 해 볼까요?',
     slime: '어서 와요~ 천천히 이야기해요.',
+    drop: '왔네요. 오늘 할 것부터 또렷하게 볼까요?',
   }[coachChar()];
   const weak = weakWords(2).map(x => `'${x.w.word}'`);
   return `${hello} ${weak.length ? `요즘 ${weak.join(', ')}에서 자주 걸리던데, 같이 볼까요? 일정 얘기도 좋아요.` : '일정이든 단어든 공부 고민이든 편하게 말해 줘요.'}`;
@@ -2777,7 +2814,7 @@ const CTRL = [
   { k: 'lookReset', name: '꾸미기', note: '디자인·밝기·글자 크기·홈 보이기를 모두', kind: 'pick', once: true, only: /꾸미기|처음|원래|초기화/, vals: () => [['none', '안 함'], ['go', '처음대로']], get: () => 'none',
     set: () => { const { share, at, ...look } = LOOK.get(), was = { look: { ...look }, design: LOOK.design() }; LOOK.reset(); renderLook(); renderHome(); return was; },
     undo: was => { LOOK.set(was.look); LOOK.setDesign(was.design); renderLook(); renderHome(); } },
-  { k: 'char', name: '에이전트 캐릭터', kind: 'pick', only: /에이전트|캐릭터|고양이|햄스터|부엉이|슬라임|너 말고|다른 (애|친구)/, vals: () => COACH_LIST.map(c => [c, COACH_NAMES[c]]), get: coachChar, set: setCoachChar },
+  { k: 'char', name: '에이전트 캐릭터', kind: 'pick', only: /에이전트|캐릭터|고양이|햄스터|부엉이|슬라임|너 말고|다른 (애|친구)/, vals: () => COACH_LIST.map(c => [c, COACH_NAMES[c]]), get: coachChar, set: setCoachChar, when: () => !dropOn() },
   swCtl('ai', '#opt-ai', 'AI 사용하기', aiSwitch, { note: '끄면 에이전트와 이야기도 못 함', only: /AI|에이아이|인공지능/i }),
   // 진도 초기화: 한 번 하는 일이라 지금 값은 늘 '안 함'. set이 되돌릴 번호를 돌려주고, 되돌리기는 undo로 (설정과 같은 카드·같은 줄)
   { k: 'reset', name: '진도 초기화', kind: 'pick', once: true, only: /초기화|리셋|처음|새로|진도|기록|지우|지워|없애|날려/, get note() { return `모드를 말 안 하면 ${ME === 'w' ? 'word' : 'ex'}`; }, vals: () => RESET_VALS, get: () => 'none', set: v => resetProgress(v), undo: id => undoReset(id),
@@ -3215,8 +3252,9 @@ function openCoachChat() {
   if (sweepTalkPending()) openSweepTalk();
   else openMainAsk();
   offerMarks();
-  $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 에이전트`;
+  $('#cc-name').textContent = coachTitle();
   $('#cc-sub').textContent = `${aiCoachName()} · 예문·단어 같이 · ${sync.enabled ? '기기끼리 맞춤' : '이 기기에만 저장'}`;
+  $('#cc-mem-info').textContent = `${sync.enabled ? '동기화를 켜 둬서 다른 기기에서도 이어져요.' : '이 기기에만 저장돼요. 다른 기기로 옮겨지지 않아요.'} 에이전트의 AI는 ${aiCoachName()}예요.`;
   $('#cc-menu').hidden = false;
   $('#cc-ask').hidden = false;
   $('#cc-noai').hidden = true;
@@ -3273,7 +3311,8 @@ function openCoachChat() {
     return box;
   };
   const draw = () => {
-    $('#cc-char').innerHTML = coachSvg(mood);
+    if (!dropOn()) $('#cc-char').innerHTML = coachSvg(mood);
+    drawCoachToday();
     renderSched(); // 에이전트 말로 일정을 바꾸거나 되돌리면 열린 일정표도 같이
     log.innerHTML = '';
     let day = '';
@@ -3322,6 +3361,7 @@ function openCoachChat() {
       if (m.who === 'app' && m.kind === 'set') { log.appendChild(setCard(m, m === lastSet() && !m.done && dateStr(m.t) === today)); continue; }
       if (m.who === 'app') { log.appendChild(card && card.item === m ? cardBox(card.data, true) : cardBox(m.card || { title: '에이전트 계산', lines: m.text.split('\n') }, false)); continue; }
       const b = el('div', `chat-msg ${m.who === 'me' ? 'me' : 'bot'}` + (m.err ? ' err' : ''), m.text);
+      if (m.who === 'me') b.dataset.t = m.t; // 방울이 올라앉을 칸을 찾게
       if (m.err && m.retry) {
         const r = el('button', 'chat-retry');
         r.type = 'button';
@@ -3341,6 +3381,7 @@ function openCoachChat() {
     else if (busy) { const t = el('div', 'chat-msg bot typing'); t.setAttribute('aria-label', '에이전트가 생각하고 있어요'); t.append(el('i'), el('i'), el('i')); log.appendChild(t); }
     log.scrollTop = log.scrollHeight;
     send.disabled = busy || !inp.value.trim();
+    drop()?.drawn();
   };
   // 한 화면(1/60초)마다 남은 글의 1/14쯤, 적어도 2글자씩. 밀린 글이 많으면 빨리, 따라잡으면 받는 속도대로
   const liveTick = () => {
@@ -3353,6 +3394,7 @@ function openCoachChat() {
       const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60; // 위로 올려 읽는 중이면 안 끌어내림
       live.el.textContent = t.slice(0, live.n);
       if (atEnd) log.scrollTop = log.scrollHeight;
+      drop()?.drawn();
     }
     if (live.n < t.length) live.raf = requestAnimationFrame(liveTick);
     else if (live.done) { const f = live.done; live.done = null; f(); }
@@ -3495,6 +3537,7 @@ function openCoachChat() {
     document.addEventListener('visibilitychange', onVis);
     saveChat(chat);
     mood = 'normal';
+    drop()?.think();
     draw();
     // 다른 기기에서 방금 한 학습·이야기까지 알고 답하게, 보내기 전에 한 번 받아 옴 (늦으면 4초까지만 기다림)
     if (sync.enabled) await Promise.race([sync.now(), new Promise(r => setTimeout(r, 4000))]);
@@ -3505,8 +3548,9 @@ function openCoachChat() {
     const prevCoach = [...history].reverse().find(h => h.who === 'coach');
     const prevMe = [...before].reverse().find(m => m.who === 'me');
     const said = aiCoachName() !== 'Groq' ? null : /^(응|ㅇ|네|넵|예|그래|좋아|그걸로|그렇게|그거|맞아)/.test(msg) && prevCoach ? `${msg} ${prevCoach.text}` : msg; // '응 그걸로'면 바로 앞 에이전트 말까지
-    const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', controls: controlsText(ctrlTable(said)), resetMode: CTRL_BY.reset.when() ? (WORD ? 'word' : 'ex') : '', data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: liveSet }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
+    const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', controls: controlsText(ctrlTable(said)), resetMode: CTRL_BY.reset.when() ? (WORD ? 'word' : 'ex') : '', data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: (t, m) => { if (m && t) drop()?.speak(m, msg, mine.t); liveSet(t); } }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
     document.removeEventListener('visibilitychange', onVis);
+    if (res && res.text) drop()?.speak(res.mood, msg, mine.t); // 받는 도중에 기분을 못 읽었으면 지금
     // 받은 말을 끝까지 보여 준 뒤에 이야기에 넣음 (실패면 받다 만 말은 지움)
     await liveEnd(res ? res.text : '');
     if (!res && away && tries < 2 && navigator.onLine !== false) {
@@ -3566,7 +3610,7 @@ function openCoachChat() {
     }
     saveChat(chat);
     sync.soon();
-    if (open) draw();
+    if (open) { draw(); drop()?.finish(mood); }
     // 답을 받는 동안 미룬 새 버전: 앱을 나가 있으면 지금 (답은 저장됨), 아니면 홈으로 갈 때
     if (document.hidden && canReload()) location.reload();
   };
@@ -3639,7 +3683,7 @@ function openCoachChat() {
     wipe.textContent = '이야기와 기억 모두 지우기';
     wipe.dataset.sure = '';
   };
-  $('#cc-menu').onclick = () => { mem.hidden = !mem.hidden; if (!mem.hidden) drawMem(); };
+  $('#cc-menu').onclick = () => { mem.hidden = !mem.hidden; if (!mem.hidden) { drop()?.away(); drawMem(); } };
   $('#cc-mem-close').onclick = () => { mem.hidden = true; };
   $('#cc-wipe').onclick = e => {
     const b = e.currentTarget;
@@ -3679,6 +3723,7 @@ function openCoachChat() {
   saveChat(chat);
   draw();
   grow();
+  openDrop(mood);
   // 동기화로 다른 기기의 이야기가 오면 합쳐서 다시 그림 (받는 중이면 그리기만 미룸)
   liveChat = () => { saveChat(chat); if (open && !busy) draw(); };
   // '내 일정표'에서 바꾸면 에이전트도 알게 이야기에 숨은 줄로 (다음 말에 같이 넘어감)
@@ -3709,6 +3754,7 @@ function openCoachChat() {
     document.addEventListener('keydown', key, true);
     if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
     draw();
+    openDrop('normal');
     return true;
   };
   document.addEventListener('keydown', key, true);
@@ -4059,12 +4105,36 @@ function setSchedDay(day, v) {
   if (schedHook) schedHook(`학생이 '내 일정표'에서 ${fmtDay(day)}(${weekday(day)})을 바꿈: ${said}. 바뀐 달력:\n${calendarText()}`);
   renderSched();
 }
+// 에이전트 화면 머리(새 배치): 시험까지 남은 날 · 오늘 남은 몫. 숫자는 홈의 오늘 카드와 같은 셈(flowState)
+function drawCoachToday() {
+  const box = $('#cc-today'), today = dateStr(), ex = settings.exam, n = ex && ex >= today ? daysBetween(today, ex) : -1;
+  box.replaceChildren();
+  if (n >= 0) box.append(el('b', null, n ? `D-${n}` : 'D-day'));
+  // 방울 디자인: D와 숫자 사이가 방울 자리. 시험일이 없으면 방울 자리만
+  const dd = $('#dday'), [d, num] = dd.querySelectorAll('b');
+  d.textContent = n >= 0 ? 'D' : ''; num.textContent = n > 0 ? n : n === 0 ? 'DAY' : '';
+  dd.dataset.len = num.textContent.length;
+  dd.setAttribute('aria-label', n > 0 ? `시험까지 ${n}일` : n === 0 ? '오늘 시험' : '시험일을 아직 안 정했어요');
+  if (!words.length || n <= 0) return;
+  const f = flowState(), rv = f.rv.left.length;
+  const todo = [f.plan.fresh.length ? `새 단어 ${f.plan.fresh.length}` : '', f.plan.mine.length ? `내 단어 ${f.plan.mine.length}` : '', rv ? `복습 ${rv}` : ''].filter(Boolean);
+  box.append(el('span', null, todo.length ? `오늘 ${todo.join(', ')}` : '오늘 몫 끝'));
+}
+// 에이전트 탭을 열 때 방울도 (이야기를 다 그린 다음 장면에). '빈칸'이 아니면 아무것도 안 함
+function openDrop(mood = 'normal') {
+  $('#cc-who').disabled = dropOn();
+  if (!dropOn()) { if (dropMod) dropMod.close(); return; }
+  $('#dday-pic').innerHTML = dropSvg(mood);
+  loadDrop().then(m => { if (m && current === 'coach' && dropOn()) m.open(mood); else if (!m) document.documentElement.classList.add('drop-flat'); });
+}
 function drawCoachPlain() {
   coachBack = null; // 이야기 화면을 지웠으니 답하는 중이던 화면은 다시 열지 않음 (답은 저장됨)
   const say = coachSay();
-  $('#cc-char').innerHTML = coachSvg(say.mood);
-  $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 에이전트`;
+  if (!dropOn()) $('#cc-char').innerHTML = coachSvg(say.mood);
+  openDrop(say.mood);
+  $('#cc-name').textContent = coachTitle();
   $('#cc-sub').textContent = '';
+  drawCoachToday();
   $('#cc-menu').hidden = true;
   $('#cc-mem').hidden = true;
   $('#cc-ask').hidden = true;
@@ -4075,7 +4145,7 @@ function drawCoachPlain() {
   // 총정리 상의 (AI가 꺼져 있어도 카드로)
   const talkSweep = () => {
     log.append(el('div', 'chat-msg bot', sweepTalkSay()), sweepTalkCard(said => {
-      $('#cc-char').innerHTML = coachSvg('happy');
+      if (dropOn()) drop()?.mood('happy'); else $('#cc-char').innerHTML = coachSvg('happy');
       log.lastChild.remove();
       log.append(el('div', 'chat-note', `총정리 일정을 정했어요(두 모드 같이): ${said}`));
       log.scrollTop = log.scrollHeight;
@@ -4087,7 +4157,7 @@ function drawCoachPlain() {
   else {
     const a = mainAskNow();
     if (a) log.append(el('div', 'chat-msg bot', a.say), mainAskCard(a, (id, same) => {
-      $('#cc-char').innerHTML = coachSvg('happy');
+      if (dropOn()) drop()?.mood('happy'); else $('#cc-char').innerHTML = coachSvg('happy');
       log.lastChild.remove();
       log.append(el('div', 'chat-note', mainAskSaid(id, same)));
       log.scrollTop = log.scrollHeight;
@@ -6948,6 +7018,7 @@ const ALL_RIGHT = {
   hamster: '전부 맞혔어요! 오늘 씨앗 주머니가 꽉 찼어요!',
   owl: '모두 맞혔군요. 이렇게 떠오르는 단어는 복습 때도 잘 남아요.',
   slime: '다 맞혔어요~ 말랑말랑 기분 좋아요. 이대로 천천히 가요.',
+  drop: '하나도 안 틀렸어요! 와, 이건 튀어야 해요.',
 };
 let resultSeq = 0;
 function resultComment(s, wrong) {
@@ -6977,7 +7048,7 @@ function resultComment(s, wrong) {
     box.classList.remove('wait');
     if (!r) { box.hidden = true; return; }
     box.textContent = r.text;
-    $('#res-buddy').innerHTML = coachSvg(r.mood);
+    putCoach($('#res-buddy'), r.mood);
   });
 }
 
@@ -7005,7 +7076,7 @@ function finishSession() {
   $('#res-bad').textContent = wrongKeys.length;
   const rk = $('#res-buddy');
   rk.hidden = !settings.coach;
-  if (settings.coach) rk.innerHTML = coachSvg(wrong.length ? 'normal' : 'cheer');
+  if (settings.coach) putCoach(rk, wrong.length ? 'normal' : 'cheer', wrong.length ? '' : 'hops');
   resultComment(s, wrong);
   $('#res-wrong-label').textContent = wrong.length ? '한 번씩만 더 보고 가요' : '';
   const list = $('#res-wrong');
@@ -9121,7 +9192,7 @@ function bind() {
   $('#btn-coach-talk').addEventListener('click', () => talkCoach());
   $('#btn-coach-replan').addEventListener('click', () => { if (planCoach(true)) { coachMoved = false; renderHome(); toast('남은 날에 맞춰 일정을 다시 짰어요'); } });
   // 에이전트 얼굴을 누르면 한 번 폴짝 뛰고 에이전트 바꾸기, 이름을 눌러도 바꾸기
-  $('#cc-char').addEventListener('click', e => { const c = e.currentTarget; c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop'); setTimeout(changeCoach, 280); });
+  $('#cc-char').addEventListener('click', e => { if (dropOn()) return; const c = e.currentTarget; c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop'); setTimeout(changeCoach, 280); });
   $('#cc-who').addEventListener('click', changeCoach);
   // '새 버전 확인'을 빠르게(1.5초 안에 이어서) 7번 누르면 AI 고급 설정이 열림. 4번째부터 몇 번 남았는지 알려 줌
   let advTaps = 0, advAt = 0;

@@ -1501,6 +1501,7 @@ body.kb-up #coach.screen.active { padding-bottom: 0; }
 .chat-who { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
 .chat-who b { font-size: 16px; }
 .chat-who span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-today { display: none; } /* 새 배치에서만 ('에이전트 · 결과' 묶음) */
 .chat-body { flex: 1; min-height: 0; position: relative; display: flex; }
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
 .chat-day { align-self: center; font-size: 12px; color: var(--muted); margin: 4px 0; }
@@ -2007,14 +2008,110 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :where(.lay-new) .key.enter { background: var(--primary); }
 
 /* ---------- 에이전트 · 결과 ---------- */
-:where(.lay-new) .chat-msg { border-radius: var(--r-xl) var(--r-xl) var(--r-xl) 3px; }
-:where(.lay-new) .chat-msg.me { border-radius: var(--r-xl) var(--r-xl) 3px var(--r-xl); background: var(--field); color: var(--on-field); }
+/* 에이전트 탭 머리: 홈의 오늘 칸과 같은 모드 색 칸. 굵은 줄 위에 에이전트가 서 있음 (그림은 48칸이라 48의 배수 크기로) */
+:where(.lay-new) .chat-head {
+  display: grid; grid-template: "char . sched menu" 40px "char who who who" auto "char today today today" auto / 96px minmax(0, 1fr) 40px 40px;
+  gap: 0; padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 0 16px; background: var(--field); color: var(--on-field); border-bottom: 6px solid var(--ink-line);
+}
+:where(.lay-new) .chat-char { grid-area: char; align-self: end; width: 96px; height: 96px; }
+:where(.lay-new) button.chat-who { grid-area: who; margin-left: 12px; padding: 0; }
+:where(.lay-new) .chat-who b { font-size: 21px; font-weight: 800; line-height: 1.3; letter-spacing: -.02em; }
+:where(.lay-new) button.chat-who b::after { color: inherit; opacity: .6; }
+:where(.lay-new) .chat-who span { display: none; } /* AI 이름 · 저장 자리는 '기억하는 것' 안에 */
+:where(.lay-new) .chat-today { grid-area: today; display: flex; gap: 8px; min-width: 0; min-height: 20px; margin: 0 0 12px 12px; font-size: 14px; line-height: 20px; }
+:where(.lay-new) .chat-today b { flex: none; font-weight: 800; }
+:where(.lay-new) .chat-today span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.lay-new) .chat-head .chat-ic-btn { color: inherit; }
+:where(.lay-new) .chat-head .chat-ic-btn:active { background: color-mix(in srgb, var(--on-field) 12%, transparent); }
+:where(.lay-new) #cc-sched-btn { grid-area: sched; }
+:where(.lay-new) #cc-menu { grid-area: menu; }
+@media (max-width: 699.98px) { :where(.lay-new) #cc-sched-btn:has(+ #cc-menu[hidden]) { grid-area: menu; } } /* AI가 꺼져 있으면 달력 단추가 오른쪽 끝 */
+/* 이야기: 에이전트 말은 바탕에 그대로(긴 글도 읽기 편하게), 내 말은 채운 빈칸, 입력 칸은 아직 빈 빈칸 */
+:where(.lay-new) .chat-log { gap: 12px; padding: 16px; }
+:where(.lay-new) .chat-msg { max-width: 100%; padding: 2px 0; border-radius: 0; background: none; box-shadow: none; font-size: 16px; line-height: 1.6; text-wrap: pretty; }
+:where(.lay-new) .chat-msg.me { max-width: 86%; margin: 4px 0; padding: 8px 14px 7px; border-radius: var(--r-slot); background: var(--field); color: var(--on-field); border-bottom: var(--slot-w) solid var(--ink-line); }
+:where(.lay-new) .chat-msg.typing { padding: 10px 0; }
+:where(.lay-new) .chat-plan { margin: 0; border-radius: var(--r-xl); }
+:where(.lay-new) .chat-ask .type-input { padding: 10px 14px 8px; border: 0; border-bottom: var(--slot-w) solid var(--ink-line); border-radius: var(--r-slot); background: var(--card); }
+:where(.lay-new) .chat-ask .type-input:focus { background: var(--field-soft); }
+/* 일정 안의 날짜 칸: 먹색을 섞으면 탁한 회색이 돼서 모드 색으로. 제일 많이 하는 날은 꽉 찬 칸 */
+:where(.lay-new) .opt-strip .opt-day[data-lvl="1"] { background: color-mix(in srgb, var(--field) 30%, var(--card)); }
+:where(.lay-new) .opt-strip .opt-day[data-lvl="2"] { background: color-mix(in srgb, var(--field) 60%, var(--card)); }
+:where(.lay-new) .opt-strip .opt-day[data-lvl="3"] { background: var(--field); }
+:where(.lay-new) .opt-strip .opt-day[data-lvl="3"] :is(.od-wd, .od-date, .od-n, .od-unit) { color: var(--on-field); }
+/* 폰 키보드가 올라오면 머리를 한 줄로 (이야기 자리) */
+@media (max-width: 699.98px) {
+  :where(.lay-new) body.kb-up .chat-head { grid-template: "char who sched menu" 48px / 48px minmax(0, 1fr) 40px 40px; align-items: center; }
+  :where(.lay-new) body.kb-up .chat-char { width: 48px; height: 48px; }
+  :where(.lay-new) body.kb-up .chat-today { display: none; }
+}
 :where(.lay-new) .ask-msg.me { background: var(--field); color: var(--on-field); }
 :where(.lay-new) .card.res-cheer { background: var(--field); color: var(--on-field); border-radius: var(--r-xl) var(--r-xl) 0 0; border-bottom: 6px solid var(--ink-line); text-align: left; padding: 24px 20px; }
 :where(.lay-new) .res-cheer .cheer { color: inherit; font-size: 24px; }
 :where(.lay-new) .res-cheer .res-stats { gap: 12px; }
 :where(.lay-new) .res-cheer .res-stats b { color: inherit; font-size: 52px; letter-spacing: -.05em; line-height: 1; margin-bottom: 6px; }
 :where(.lay-new) .res-cheer :is(.res-stats span, .muted) { color: inherit; opacity: .8; }
+
+/* ---------- 방울 에이전트 ('빈칸' 디자인에서만, js/look.js가 <html>에 drop-on) ---------- */
+.dday, .head-ext, .head-tab, .drop-cv, .drop-hit { display: none; }
+.drop-svg .d1 { stop-color: color-mix(in srgb, var(--field) 25%, #ffffff); }
+.drop-svg .d2 { stop-color: var(--field); }
+.drop-svg .d3 { stop-color: color-mix(in srgb, var(--field) 55%, #0e1836); }
+.drop-on .chat-char { display: none; }
+.drop-on .chat-card { position: relative; isolation: isolate; }
+.drop-on .drop-cv { display: block; position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.drop-on .drop-hit { display: block; position: absolute; z-index: 5; left: 0; top: 0; padding: 0; border: 0; border-radius: 50%; background: none; touch-action: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
+.drop-on .drop-hit:active { cursor: grabbing; }
+/* D와 28이 굵은 선 위에 서 있고, 가운데 줄표 자리에 방울이 앉음. 방울이 나가 있으면 줄표가 보임 */
+.drop-on .dday { --rk: .58; --dd: 78px; --slot: 70px; position: relative; grid-area: dd; align-self: end; display: flex; align-items: flex-end; height: calc(var(--dd) * .80); font-size: var(--dd); line-height: 1; white-space: nowrap; }
+.dday > * { flex: none; }
+.dday b { font-weight: 900; letter-spacing: -.06em; line-height: 1; margin-bottom: calc(var(--dd) * -.15); }
+.dday b:last-child { padding-right: .06em; }
+.dday b:empty { display: none; }
+.dday i { position: relative; align-self: flex-end; width: calc(var(--slot) * .56); height: .145em; margin: 0 calc(var(--slot) * .19) calc(var(--dd) * .27) calc(var(--slot) * .19 + .06em); background: currentColor; transition: transform var(--t-in) var(--ease); }
+.dday.has i { transform: scaleX(0); }
+.dday[data-len="0"] i { background: none; }
+.drop-on .dday[data-len="0"] { padding: 0 8px 0 6px; } /* 시험일이 없으면 방울만: 옆이 안 붙게 */
+#dday-pic { display: none; }
+.drop-flat .dday i { background: none; transform: none; } /* 3D를 못 그리는 기기 */
+.drop-flat #dday-pic { display: block; position: absolute; left: 50%; bottom: calc(var(--dd) * -.27 - 3px); width: calc(var(--slot) * 1.1); height: calc(var(--slot) * 1.1); margin-left: calc(var(--slot) * -.55); }
+.drop-on button.chat-who b::after { content: none; } /* 방울은 하나라 바꿀 게 없음 */
+.drop-on button.chat-who:disabled { cursor: default; opacity: 1; }
+.drop-on .chat-head { grid-template: "dd . sched menu" 40px "dd who who who" auto "dd today today today" auto / auto minmax(0, 1fr) 40px 40px; }
+.drop-on .chat-today { margin-bottom: 14px; }
+.drop-on .chat-today b { display: none; } /* 남은 날은 큰 글자로 */
+.drop-on .chat-today span { white-space: normal; }
+.drop-on .chat-msg.me { margin-top: 18px; } /* 방울이 올라앉을 만큼만 */
+@media (max-width: 699.98px) {
+  .drop-on .dday[data-len="3"] { --dd: 58px; --slot: 58px; }
+  .drop-on .chat-head { position: relative; z-index: 2; touch-action: none; grid-template: "dd . sched menu tab" 40px "dd who who who who" auto "dd today today today today" auto / auto minmax(0, 1fr) 38px 38px 38px; padding-right: 10px; }
+  .drop-on .chat-head > :not(.head-ext, .chat-today) { position: relative; z-index: 1; }
+  .drop-on .chat-head > .chat-today { z-index: 1; }
+  .drop-on .chat-head > .chat-ic-btn { width: 38px; }
+  .drop-on .chat-head > .head-tab { display: grid; grid-area: tab; }
+  .head-tab svg { transition: transform var(--t-in) var(--ease); }
+  .head-tab.up svg { transform: rotate(180deg); }
+  .drop-on .chat-who b { line-height: 27px; } /* 머리 높이가 딱 떨어지게 */
+  /* 머리 접기: 머리를 밀거나 화살표를 누르면 한 줄로. 움직이는 동안은 transform만 (js/agent-drop.js) */
+  .drop-on .head-ext:not([hidden]) { display: block; position: absolute; z-index: 0; left: 0; right: 0; top: 100%; background: var(--field); border-bottom: 6px solid var(--ink-line); pointer-events: none; }
+  .drop-on body:is(.kb-up, .fold) .chat-head { grid-template: "dd who sched menu tab" 52px / auto minmax(0, 1fr) 38px 38px 38px; align-items: center; padding-top: env(safe-area-inset-top, 0px); }
+  .drop-on body:is(.kb-up, .fold) .dday { --dd: 40px; --slot: 36px; --rk: .68; }
+  .drop-on body.fold .chat-today { display: none; }
+  .drop-on body.kb-up .chat-head > .head-tab { visibility: hidden; }
+}
+@media (min-width: 700px) {
+  .drop-on .chat-head { grid-template: "sched menu ." 40px "who who who" auto "today today today" auto "dd dd dd" minmax(0, 1fr) / 40px 40px minmax(0, 1fr); }
+  .drop-on .dday { --col: min((100vw - var(--rail-w)) * .38, 340px); --dd: calc(var(--col) * .30); --slot: calc(var(--col) * .27); --rk: .66; margin-left: -4px; }
+  .drop-on .dday[data-len="3"] { --dd: calc(var(--col) * .23); --slot: calc(var(--col) * .23); }
+  .drop-on .dday[data-len="0"] { justify-self: center; }
+  .drop-on .chat-today { margin: 6px 0 0; }
+  .drop-on .chat-chips { margin-bottom: 150px; }
+}
+/* 작은 방울: 그림이 있던 칸보다 조금 크게 그려서 튀어도 안 잘림 */
+.drop-mini { position: absolute; z-index: 1; left: -25%; right: -25%; top: -60%; bottom: -16px; pointer-events: none; }
+.drop-on .drop-mini .drop-cv { z-index: auto; }
+.drop-on :is(.fb-coach, .res-buddy, .talk-char, #tour-char) { position: relative; }
+.drop-live > .buddy-svg { visibility: hidden; }
 
 /* ================= 아이패드 · 넓은 화면 (700px~): 폰을 늘리지 않고 칸을 나눔 ================= */
 @media (min-width: 700px) {
@@ -2033,6 +2130,26 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   :where(.lay-new) .tab-name { display: block; font-size: 12px; font-weight: 600; }
   :where(.lay-new) body[data-screen="home"], :where(.lay-new) body[data-screen="days"], :where(.lay-new) body[data-screen="list"], :where(.lay-new) body[data-screen="settings"] { padding-left: var(--rail-w); }
   :where(.lay-new) #coach.screen.active { left: var(--rail-w); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  /* 에이전트: 홈처럼 왼쪽에 색 칸(이름 · 오늘 몫 · 자주 하는 말 · 줄 위에 선 에이전트), 오른쪽에 이야기 */
+  :where(.lay-new) .chat-card { display: grid; grid-template: minmax(0, 1fr) auto auto / min(38%, 340px) minmax(0, 1fr); max-width: none; --pad: max(var(--gut), (100% - 760px) / 2); }
+  :where(.lay-new) .chat-head {
+    grid-area: 1 / 1 / -1 / 2; grid-template: "sched menu ." 40px "who who who" auto "today today today" auto "char char char" minmax(0, 1fr) / 40px 40px minmax(0, 1fr);
+    padding: calc(env(safe-area-inset-top, 0px) + 20px) var(--gut) 0; border-bottom-width: 10px;
+  }
+  :where(.lay-new) .chat-head .chat-ic-btn { margin-left: -9px; } /* 아이콘 그림의 왼쪽 끝을 글자에 맞춤 */
+  :where(.lay-new) button.chat-who { margin: 12px 0 0; }
+  :where(.lay-new) .chat-who b { font-size: 24px; }
+  :where(.lay-new) .chat-today { flex-direction: column; gap: 6px; margin: 14px 0 0; font-size: 16px; line-height: 1.4; }
+  :where(.lay-new) .chat-today b { font-size: 52px; line-height: 1; letter-spacing: -.05em; }
+  :where(.lay-new) .chat-today span { white-space: normal; }
+  :where(.lay-new) .chat-char { width: 192px; height: 192px; justify-self: center; }
+  :where(.lay-new) .chat-chips { grid-area: 1 / 1 / -1 / 2; align-self: end; z-index: 1; flex-direction: column; margin-bottom: 218px; padding: 0 var(--gut); }
+  :where(.lay-new) .chat-chips .chip { height: auto; min-height: 44px; justify-content: flex-start; padding: 0 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--on-field) 9%, transparent); color: var(--on-field); font-size: 15px; }
+  :where(.lay-new) body.kb-up .chat-chips { display: none; } /* 키보드가 올라오면 자리가 모자람 */
+  :where(.lay-new) :is(.chat-body, .chat-noai, .chat-ask) { grid-column: 2; }
+  :where(.lay-new) .chat-log { gap: 14px; padding: 24px var(--pad); }
+  :where(.lay-new) .chat-noai { padding: 10px var(--gut) 24px; }
+  :where(.lay-new) .chat-ask { padding: 8px var(--pad) 20px; }
   :where(.lay-new) body[data-screen="list"] .sticky-bottom { left: var(--rail-w); }
   :where(.lay-new) body[data-screen="home"] .screen.active, :where(.lay-new) body[data-screen="days"] .screen.active, :where(.lay-new) body[data-screen="list"] .screen.active, :where(.lay-new) body[data-screen="settings"] .screen.active { padding-bottom: 32px; }
   :where(.lay-new) .screen, :where(.lay-new) #home.screen { padding-top: calc(env(safe-area-inset-top) + 24px); }
@@ -3322,7 +3439,9 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :root[data-skin="glass"] .day.solo { border-color: transparent; background: color-mix(in srgb, var(--solo) 22%, transparent); box-shadow: var(--shadow), inset 0 0 0 2px var(--solo); }
 :root[data-skin="glass"] .days.heat .day::before { opacity: calc(.04 + var(--p, 0) * .8); }
 :root[data-skin="glass"] :is(.chat-msg:not(.me), .chat-plan, .res-say, .q-meaning) { box-shadow: var(--shadow); }
-:root[data-skin="glass"] .chat-msg:not(.me) { background: var(--card); }
+:root[data-skin="glass"] .chat-msg:not(.me) { max-width: 92%; padding: 10px 14px; border-radius: var(--r-xl); background: var(--card); }
+:root[data-skin="glass"] .chat-msg.me { border: 0; border-radius: var(--r-xl); color: var(--on-primary); }
+:root[data-skin="glass"] .chat-ask .type-input { border-radius: 22px; }
 :root[data-skin="glass"] .res-say { background: var(--card); }
 :root[data-skin="glass"] .choice.correct, :root[data-skin="glass"] .choice.wrong, :root[data-skin="glass"] .choice.picked:not(:disabled) { box-shadow: var(--gl-edge), inset 0 0 0 1.5px color-mix(in srgb, currentColor 55%, transparent); }
 :root[data-skin="glass"] #q-sentences.answered.ok .sent { box-shadow: inset 0 0 0 2px var(--ok); }
