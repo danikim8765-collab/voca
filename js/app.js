@@ -6,7 +6,7 @@ import {
   willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, dueBacklog, spreadBacklog, SPREAD_MIN, withPause, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, lapTwoStart, lapChoice, WEAK_STAGE, KEEP_SIZE,
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
   rankWrong, wrongCSV, restoreStats, reviveStats } from './core.js';
-import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, unitRange, packRange, unitIn, parseUnitRange, unitRangeLabel, waitsForRange, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
+import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, unitRange, packRange, unitIn, parseUnitRange, unitRangeFromText, unitRangeLabel, waitsForRange, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
 import { createSync } from './sync.js';
 import { hangulInput, DUBEOL_ROWS, DUBEOL_SHIFT, jamoOfCode } from './hangul.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
@@ -3539,6 +3539,9 @@ function openCoachChat() {
       if (res.quiz) chat.items.push({ who: 'app', kind: 'quiz', quiz: res.quiz, text: `[앱] 바로 풀기 카드: ${res.quiz.what}${res.quiz.words.length ? ` (${res.quiz.words.join(', ')})` : ''} ${res.quiz.n}개`, t: Date.now() });
       // 설정 바꾸기: 앱의 설정 표로 거름(없는 설정·고를 수 없는 값·지금과 같은 값은 버림). 분명히 시켰으면 바로 바꾸고 되돌리기
       // 형광펜·내 단어도 같은 카드로: 단어장에서 찾고(없는 단어·단어책 단어는 알려 줌) 같은 규칙으로 바로 하거나 카드
+      // 권·주차 범위는 학생 말에서 앱이 읽음 (무료 모델이 값을 가끔 틀리게 써서)
+      const ur = (res.set || []).some(x => x.k === 'unitRange' || x.k === 'range') && CTRL_BY.unitRange.when() ? unitRangeFromText(unitCodes(mainBook()), msg) : null;
+      if (ur) res.set = [...res.set.filter(x => x.k !== 'unitRange' && x.k !== 'range'), { k: 'unitRange', v: ur }];
       const sets = pickSets(res.set, ctrlTable(said));
       const { marks: mk, miss } = pickMarks(res.mark);
       const { adds, info } = pickAdds(res.add);

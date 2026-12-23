@@ -1207,3 +1207,10 @@ test('설정·학습 계획 화면의 모든 칸을 에이전트도 할 수 있�
   const miss = [...new Set(ids)].filter(id => id !== 'set-tabs' && !other[id] && !table.includes(`'#${id}'`) && !go.includes(`'#${id}'`));
   assert.deepEqual(miss, []);
 });
+
+test('권·주차 범위를 학생 말에서 읽음', async () => {
+  const { unitRangeFromText } = await import('../js/mywords.js');
+  const one = ['1-1-1', '1-1-2', '1-2-1', '1-2-2', '1-3-1', '1-3-2'], two = [...one, '2-1-1', '2-2-1'];
+  for (const [t, v] of [['범위 1권 2주차로 바꿔 줘', '1-2-1~1-2-2'], ['범위 2주차로', '1-2-1~1-2-2'], ['2~3주차만 할래', '1-2-1~1-3-2'], ['1권 1주차부터 2주차까지로 해 줘', '1-1-1~1-2-2'], ['1권 2주차 DAY 2부터 3주차 DAY 1까지', '1-2-2~1-3-1'], ['범위 DAY 3부터 10까지', null], ['1권 9주차로', null], ['1주차랑 3주차로 해 줘', null]]) assert.equal(unitRangeFromText(one, t), v, t);
+  for (const [t, v] of [['범위 2권 전체로', '2-1-1~2-2-1'], ['1~2권으로', '1-1-1~2-2-1'], ['1권 3주차부터 2권 1주차까지', '1-3-1~2-1-1'], ['2주차로', null], ['1권 2주차 DAY 1부터 DAY 2까지', '1-2-1~1-2-2']]) assert.equal(unitRangeFromText(two, t), v, t);
+});
