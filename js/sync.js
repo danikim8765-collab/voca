@@ -1,7 +1,7 @@
 // 기기 간 진도 동기화: 파일 몇 개(voca-progress.json 등)에 진도를 저장하고 합친다.
 // 저장하는 곳은 둘 중 하나(conf.kind): 'account' = VOCA 계정 서버(server/worker.js, 아이디로 로그인) · 'gist' = 내 GitHub 계정의 비밀 Gist(예전 방식, 토큰)
 // 합치는 방법은 어느 쪽이든 같음: 받아 와서 이 기기 것과 합치고(core.js), 달라진 파일만 올림
-import { mergeProgress, sameStats, samePrefs, mergeMarks, sameMarks, mergeCoach, sameCoach, TOMB_KEEP } from './core.js';
+import { mergeProgress, sameResets, sameStats, samePrefs, mergeMarks, sameMarks, mergeCoach, sameCoach, TOMB_KEEP } from './core.js';
 import { api as accountCall } from './account.js';
 
 const API = 'https://api.github.com';
@@ -134,7 +134,7 @@ export function createSync({ getLocal, applyMerged, onStatus, file = FILES[0], m
       const local = getLocal();
       const prune = { pruneBefore: Date.now() - TOMB_KEEP };
       const merged = mergeProgress(local, remote, prune);
-      const differs = x => !sameStats(merged.stats, x.stats || {}) || merged.resetAt !== (x.resetAt || 0) || (merged.bookResetAt || 0) !== (x.bookResetAt || 0) || !samePrefs(merged.prefs, x.prefs) || !samePrefs(merged.sess, x.sess);
+      const differs = x => !sameStats(merged.stats, x.stats || {}) || !sameResets(merged, x) || !samePrefs(merged.prefs, x.prefs) || !samePrefs(merged.sess, x.sess);
       const files = {};
       if (differs(local)) applyMerged(merged);
       if (differs(remote)) files[FILE] = { content: JSON.stringify(merged) };
@@ -184,9 +184,9 @@ export function createSync({ getLocal, applyMerged, onStatus, file = FILES[0], m
       if (other && g.files && (g.files[OTHER] || Object.keys((lo && lo.stats) || {}).length)) {
         const ro = await readFile(g, OTHER);
         const mo = mergeProgress(lo, ro, prune);
-        if (!sameStats(mo.stats, lo.stats || {}) || (mo.bookResetAt || 0) !== (lo.bookResetAt || 0)) other.set(mo.stats, mo);
+        if (!sameStats(mo.stats, lo.stats || {}) || !sameResets(mo, lo)) other.set(mo.stats, mo);
         // 이 기기에서 다른 모드 기록을 지웠으면(DAY 기록 지우기 · 독해에서 막혀 처음부터 · 단어책 새로 시작) 그 파일에도 바로 올림
-        if (!sameStats(mo.stats, ro.stats || {}) || (mo.bookResetAt || 0) !== (ro.bookResetAt || 0)) files[OTHER] = { content: JSON.stringify(mo) };
+        if (!sameStats(mo.stats, ro.stats || {}) || !sameResets(mo, ro)) files[OTHER] = { content: JSON.stringify(mo) };
       }
       if (Object.keys(files).length) await putRemote(files);
       conf.last = Date.now();

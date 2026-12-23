@@ -1152,3 +1152,16 @@ test('에이전트 바로 가기: 많이 틀린 단어 파일 (wrongFile)', asyn
   assert.deepEqual(cleanGo({ what: 'wrongFile', arg: '20' }), { what: 'wrongFile', arg: '20' });
   for (const t of ['내가 많이 틀린 거 정리해서 파일로 줘', '오답 엑셀로 뽑아 줘', '틀린 단어 내보내 줘']) assert.ok(NEEDS_CTRL.test(t), t);
 });
+
+test('진도 초기화는 학생이 직접 시켰을 때만 바로', async () => {
+  const { saysReset, NEEDS_CTRL } = await import('../js/ai.js');
+  for (const t of ['진도 초기화해 줘', '예문 모드 진도 초기화 해줘', '초기화해', '단어 모드 리셋해 줘', '단어책 새로 시작할래', '능률보카 처음부터 다시 시작하자', '진도 싹 다 지워 줘', '전부 초기화']) assert.ok(saysReset(t), t);
+  for (const t of ['초기화하면 어떻게 돼?', '진도 초기화할까', '초기화하지 마', '초기화 안 할래', '초기화 말고 복습할래', '설정 초기화해 줘', '형광펜 다 지워 줘', 'DAY 27 기록 지워 줘', '오늘 거 처음부터 다시 하자', '초기화 되돌려 줘', '글자 크게 해 줘', '초기화해도 될까']) assert.ok(!saysReset(t), t);
+  for (const t of ['진도 리셋', '단어책 처음부터 다시', '새로 시작할래']) assert.ok(NEEDS_CTRL.test(t), t);
+});
+
+test('진도 초기화: 무엇을 지울지 앱이 학생 말에서 정함', async () => {
+  const { resetTarget } = await import('../js/ai.js');
+  for (const [t, v, m] of [['진도 초기화해 줘', 'ex'], ['진도 초기화해 줘', 'word', 'word'], ['예문 모드 초기화해 줘', 'ex', 'word'], ['단어 모드 리셋해 줘', 'word'], ['두 모드 다 초기화해 줘', 'book'], ['예문이랑 단어 모드 초기화해', 'book'],
+    ['단어책 새로 시작할래', 'book'], ['내 단어까지 전부 초기화해 줘', 'all'], ['단어 모드 내 단어도 초기화해 줘', 'wordmy'], ['내 단어 말고 예문 모드 초기화', 'ex']]) assert.equal(resetTarget(t, m), v, t);
+});

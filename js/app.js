@@ -5,8 +5,7 @@ import {
   synAnt, mergeMarks, nearestKey, makeSynQuestion, hasSynAnt, shortMeaning, examAt, restAt, mergeChats, mergeCoachChat, mergeCoachData, sameCoachData, cleanLog, activityDigest, AGAIN_SLOTS, AGAIN_REC, AGAIN_OLD, AGAIN_FULL, cleanAgain, sameAgain, requeue, findMentioned, coachPlan, cleanRest, isRestDay, studyDays, questionKind,
   willGraduate, choicesFirst, GRAD_BOOK, GRAD_MY, isMyId, dueBacklog, spreadBacklog, SPREAD_MIN, withPause, pickBothSweep, sweepOrder, sweepKey, parseSweepKey, lapOneDays, lapTwoStart, lapChoice, WEAK_STAGE, KEEP_SIZE,
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
-  rankWrong, wrongCSV,
-} from './core.js';
+  rankWrong, wrongCSV, restoreStats } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, unitRange, packRange, unitIn, unitRangeLabel, waitsForRange, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
 import { createSync } from './sync.js';
 import { hangulInput, DUBEOL_ROWS, DUBEOL_SHIFT, jamoOfCode } from './hangul.js';
@@ -36,6 +35,7 @@ const KEY = {
   resetAt: P + 'resetAt.v1',
   marks: 'voca.marks.v1', // 단어장 형광펜 표시: 두 모드가 같이 씀
   day: P + 'day.v1', // 오늘의 복습 단어 목록 {date, review: [id]} (시작할 때 정해서 고정)
+  undone: P + 'resetUndone.v1', // 되돌린 초기화 (core.js mergeProgress의 undone)
   bookResetAt: P + 'bookResetAt.v1', // '단어책 새로 시작'한 시각: 그 전 단어책 기록은 버림(내 단어 기록은 그대로)
 };
 
@@ -176,6 +176,7 @@ const allStats = () => ({ ...stats, ...tombs });
 const saveStats = () => save(KEY.stats, allStats());
 let resetAt = load(KEY.resetAt, 0);
 let bookResetAt = load(KEY.bookResetAt, 0);
+let undone = load(KEY.undone, null);
 
 // ---------- 내 단어 (js/mywords.js): 노트에서 올린 단어 · 독해에서 막힌 단어책 단어. 두 모드가 같이 씀 ----------
 let myStore = load(MY_KEY, null) || emptyMy();
@@ -225,7 +226,8 @@ function toggleUnknown(id) {
 }
 // 다른 모드 진도: 단어장에서 두 모드 기록을 합쳐 보여 줌
 const OTHER_P = WORD ? 'voca.' : 'voca.word.';
-const otherProgress = () => ({ resetAt: load(OTHER_P + 'resetAt.v1', 0), bookResetAt: load(OTHER_P + 'bookResetAt.v1', 0), stats: load(OTHER_P + 'stats.v1', {}) });
+const undonePart = u => (u ? { undone: u } : {});
+const otherProgress = () => ({ resetAt: load(OTHER_P + 'resetAt.v1', 0), bookResetAt: load(OTHER_P + 'bookResetAt.v1', 0), ...undonePart(load(OTHER_P + 'resetUndone.v1', null)), stats: load(OTHER_P + 'stats.v1', {}) });
 
 // 시험일을 바꾼 시각 (예전 설정엔 없어서 설정 전체를 바꾼 시각으로 봄)
 const myExamAt = () => examAt({ examAt: settings.examAt, at: settings.prefsAt });
@@ -302,7 +304,7 @@ function setRest(v) {
 // ---------- 기기 간 동기화 ----------
 const sync = createSync({
   file: WORD ? 'voca-word-progress.json' : 'voca-progress.json',
-  getLocal: () => ({ v: 2, resetAt, bookResetAt, stats: allStats(), prefs: { reviewMix: !!settings.reviewMix, exam: settings.exam, examAt: myExamAt(), newPerDay: settings.newPerDay, srs: true, srsPreset: settings.srsPreset, goal: settings.goal, from: settings.from, to: settings.to, coach: !!settings.coach, coachGoal: settings.coachGoal || '', coachBase: settings.coachBase || 0, coachKey: settings.coachKey || '', coachReview: settings.coachReview || 0, coachRest: cleanRest(settings.coachRest), restAt: myRestAt(), again: cleanAgain(settings.again), againAt: settings.againAt || 0, coachFix: settings.coachFix || 0, coachTail: settings.coachTail || '', ...(settings.sweepKindAt ? { sweepKind: cleanSweepKind(settings.sweepKind), sweepKindAt: settings.sweepKindAt } : {}), ...(settings.loadsAt ? { loads: loadsNow(), loadsAt: settings.loadsAt } : {}), at: settings.prefsAt || 0 }, sess: { at: load(SESS_AT, 0), data: load(KEY.session, null) } }),
+  getLocal: () => ({ v: 2, resetAt, bookResetAt, ...undonePart(undone), stats: allStats(), prefs: { reviewMix: !!settings.reviewMix, exam: settings.exam, examAt: myExamAt(), newPerDay: settings.newPerDay, srs: true, srsPreset: settings.srsPreset, goal: settings.goal, from: settings.from, to: settings.to, coach: !!settings.coach, coachGoal: settings.coachGoal || '', coachBase: settings.coachBase || 0, coachKey: settings.coachKey || '', coachReview: settings.coachReview || 0, coachRest: cleanRest(settings.coachRest), restAt: myRestAt(), again: cleanAgain(settings.again), againAt: settings.againAt || 0, coachFix: settings.coachFix || 0, coachTail: settings.coachTail || '', ...(settings.sweepKindAt ? { sweepKind: cleanSweepKind(settings.sweepKind), sweepKindAt: settings.sweepKindAt } : {}), ...(settings.loadsAt ? { loads: loadsNow(), loadsAt: settings.loadsAt } : {}), at: settings.prefsAt || 0 }, sess: { at: load(SESS_AT, 0), data: load(KEY.session, null) } }),
   applyMerged: m => {
     setAllStats(m.stats);
     resetAt = m.resetAt;
@@ -310,6 +312,7 @@ const sync = createSync({
     saveStats();
     save(KEY.resetAt, resetAt);
     save(KEY.bookResetAt, bookResetAt);
+    undone = m.undone || null; save(KEY.undone, undone);
     // 시험일은 다른 설정과 따로: 더 최근에 바꾼 쪽으로. 두 모드가 같이 쓰니 다른 모드 설정에도 적어 둠
     if (m.prefs && examAt(m.prefs) > myExamAt()) {
       Object.assign(settings, { exam: m.prefs.exam || '', examAt: examAt(m.prefs) });
@@ -379,7 +382,7 @@ const sync = createSync({
     merge: (l, r) => LOOK.mergeLook(l, r),
     same: (x, y) => LOOK.sameLook(x, y),
   },
-  other: { get: otherProgress, set: (st, m) => { save(OTHER_P + 'stats.v1', st); dropOtherMemo(); if (m) save(OTHER_P + 'bookResetAt.v1', m.bookResetAt || 0); if (current === 'home') renderHome(); } },
+  other: { get: otherProgress, set: (st, m) => { save(OTHER_P + 'stats.v1', st); dropOtherMemo(); if (m) { save(OTHER_P + 'bookResetAt.v1', m.bookResetAt || 0); save(OTHER_P + 'resetAt.v1', m.resetAt || 0); save(OTHER_P + 'resetUndone.v1', m.undone || null); } if (current === 'home') renderHome(); } },
   // 에이전트 이야기·기억과 학습 기록 (voca-coach.json): 다른 기기에서 한 학습과 이야기도 에이전트가 알게. 두 모드가 같이 씀
   extra: [{
     file: 'voca-coach.json',
@@ -2755,8 +2758,81 @@ const CTRL = [
   segCtl('days', '#seg-days', '홈 DAY별 진도 보기', () => LOOK.get().days),
   segCtl('weekStart', '#seg-week', '내 일정표 첫 요일', () => ui.weekStart),
   ...LOOK.HIDE.map(homePart),
+  // 진도 초기화: 한 번 하는 일이라 지금 값은 늘 '안 함'. set이 되돌릴 번호를 돌려주고, 되돌리기는 undo로 (설정과 같은 카드·같은 줄)
+  { k: 'reset', name: '진도 초기화', kind: 'pick', once: true, get note() { return `모드를 말 안 하면 ${ME === 'w' ? 'word' : 'ex'}`; }, vals: () => RESET_VALS, get: () => 'none', set: v => resetProgress(v), undo: id => undoReset(id),
+    when: () => [stats, otherAll()].some(o => Object.values(o).some(x => x && !x.del)) },
 ];
 const CTRL_BY = Object.fromEntries(CTRL.map(c => [c.k, c]));
+// ---------- 진도 초기화와 되돌리기 (에이전트가 말로) ----------
+// 지우기 바로 전 기록을 이 기기에 남겨 두고(RESET_KEY, 세 번까지 · 30일) 되돌리기로 그대로 살림. 못 남기면(저장 공간 부족) 지우지 않음
+const RESET_VALS = [['none', '안 함'], ['ex', '예문 모드'], ['word', '단어 모드'], ['book', '단어책 새로 시작(두 모드, 내 단어는 그대로)'], ['exmy', '예문 모드(내 단어 진도까지)'], ['wordmy', '단어 모드(내 단어 진도까지)'], ['all', '두 모드 전부(내 단어 진도까지)']];
+const RESET_KEY = 'voca.resetSnap.v1', RESET_KEEP = 30 * 864e5;
+const resetSnaps = () => (load(RESET_KEY, null) || []).filter(x => x && Date.now() - x.id < RESET_KEEP);
+const canUndoReset = id => resetSnaps().some(x => x.id === id);
+// 반환: 되돌릴 번호, 지울 게 없거나 못 했으면 0 (까닭은 resetWhy)
+let resetWhy = '';
+function resetProgress(what) {
+  const ME_K = WORD ? 'word' : 'ex', keyOf = { [ME_K]: P, [WORD ? 'ex' : 'word']: OTHER_P };
+  const mine = /my$|^all$/.test(what), modes = what === 'book' || what === 'all' ? ['ex', 'word'] : [what.replace('my', '')];
+  if (!modes.every(m => keyOf[m])) return 0;
+  const get = (m, k) => load(keyOf[m] + k, null), all = m => (m === ME_K ? allStats() : get(m, 'stats.v1') || {});
+  const gone = ([id, s]) => s && !s.del && (mine || !isMyId(id));
+  if (!modes.some(m => Object.entries(all(m)).some(gone))) { toast(resetWhy = '지울 진도가 없어요'); return 0; }
+  const now = Date.now(), snap = { id: now, what, m: {}, ...(what === 'book' ? { round: myStore.round || null } : {}) };
+  for (const m of modes) snap.m[m] = { stats: all(m), resetAt: get(m, 'resetAt.v1') || 0, bookResetAt: get(m, 'bookResetAt.v1') || 0, day: get(m, 'day.v1'), session: get(m, 'session.v1') };
+  let snaps = [...resetSnaps(), snap].slice(-3);
+  while (!save(RESET_KEY, snaps)) { // 자리가 모자라면 오래된 것부터 버리고, 그래도 안 되면 지우지 않음
+    if (snaps.length < 2) { toast(resetWhy = '저장 공간이 부족해서 초기화하지 않았어요. 되돌릴 기록을 남길 수 없어서요', 4000); return 0; }
+    snaps = snaps.slice(1);
+  }
+  if (what === 'book') { // 지난 바퀴에 틀린 횟수는 단어마다 숫자 하나로 남김 (restartBook과 같음)
+    const n = {}, a = all('ex'), b = all('word');
+    for (const w of words) { const k = [a, b].reduce((t, o) => t + ((o[w.id] && !o[w.id].del && o[w.id].w) || 0), 0); if (k) n[w.id] = k; }
+    saveMy({ ...myStore, round: { n: ((myStore.round && myStore.round.n) || 1) + 1, at: now, w: n } }, { quiet: true });
+  }
+  for (const m of modes) {
+    const left = mine ? {} : Object.fromEntries(Object.entries(all(m)).filter(([id]) => isMyId(id)));
+    putReset(m === ME_K, keyOf[m], left, mine ? { resetAt: now } : { bookResetAt: now }, { day: null, session: null });
+  }
+  sync.soon();
+  return now;
+}
+// 한 모드의 진도를 통째로 바꿔 씀 (초기화 · 되돌리기). 오늘 고정해 둔 복습 목록과 하던 학습도 같이
+function putReset(me, p, all, at, { day, session: sess }) {
+  if (me) {
+    setAllStats(all); saveStats();
+    if (at.resetAt != null) resetAt = at.resetAt;
+    if (at.bookResetAt != null) bookResetAt = at.bookResetAt;
+    if (at.undone) undone = at.undone;
+    putSession(sess || null);
+  } else {
+    save(p + 'stats.v1', all);
+    if (sess) save(p + 'session.v1', sess); else localStorage.removeItem(p + 'session.v1');
+    save(p + 'sessionAt.v1', Date.now());
+    dropOtherMemo();
+  }
+  for (const [k, n] of [['resetAt', 'resetAt.v1'], ['bookResetAt', 'bookResetAt.v1'], ['undone', 'resetUndone.v1']]) if (at[k] != null) save(p + n, at[k]);
+  if (day && day.date === dateStr()) save(p + 'day.v1', day); else localStorage.removeItem(p + 'day.v1');
+}
+function undoReset(id) {
+  const snaps = resetSnaps(), snap = snaps.find(x => x.id === id);
+  if (!snap) return false;
+  const now = Date.now(), ME_K = WORD ? 'word' : 'ex';
+  for (const [m, x] of Object.entries(snap.m)) {
+    const me = m === ME_K, p = me ? P : OTHER_P, g = k => load(p + k, 0) || 0;
+    const prev = load(p + 'resetUndone.v1', null) || {};
+    // 앞서 되돌린 더 나중 초기화도 다른 기기에 남아 있을 수 있어서 같이 없던 것으로
+    const mark = (cur, was, u) => (cur > was ? { at: now, to: Math.max(cur, (u && u.to) || 0), was } : null);
+    const r = mark(g('resetAt.v1'), x.resetAt, prev.r), b = mark(g('bookResetAt.v1'), x.bookResetAt, prev.b);
+    putReset(me, p, restoreStats(x.stats, me ? allStats() : load(p + 'stats.v1', {})),
+      { resetAt: x.resetAt, bookResetAt: x.bookResetAt, undone: { ...prev, ...(r ? { r } : {}), ...(b ? { b } : {}) } }, x);
+  }
+  if ('round' in snap) saveMy({ ...myStore, round: { ...(snap.round || { n: 1, w: {} }), at: now } }, { quiet: true });
+  // 이 초기화와, 그 뒤에 같은 모드를 또 초기화한 것은 더 되돌릴 게 없음 (이미 그 전으로 돌아왔음)
+  save(RESET_KEY, snaps.filter(x => x.id < id || !Object.keys(x.m).some(m => snap.m[m])));
+  sync.soon();
+  return true;
+}
 // 지금 이 기기에서 에이전트가 바꿀 수 있는 설정과 지금 값 (ai.js pickSets · controlsText)
 function ctrlTable() {
   const val = x => (typeof x === 'function' ? x() : x);
@@ -2781,7 +2857,7 @@ function ctrlValName(k, v) {
   const hit = c.vals().find(([x]) => x === v);
   return hit ? hit[1] : v;
 }
-const setLine = s => `${CTRL_BY[s.k] ? CTRL_BY[s.k].name : s.k} ${ctrlValName(s.k, s.from)} → ${ctrlValName(s.k, s.v)}`;
+const setLine = s => (CTRL_BY[s.k] && CTRL_BY[s.k].once ? `${CTRL_BY[s.k].name}: ${ctrlValName(s.k, s.v)}` : `${CTRL_BY[s.k] ? CTRL_BY[s.k].name : s.k} ${ctrlValName(s.k, s.from)} → ${ctrlValName(s.k, s.v)}`);
 // 설정을 바꾸고 되돌릴 값을 돌려줌. 이미 그 값이면 건너뜀
 function applySets(sets) {
   const done = [];
@@ -2790,14 +2866,15 @@ function applySets(sets) {
     if (!c) continue;
     const from = String(c.get());
     if (from === s.v) continue;
-    c.set(s.v);
-    done.push({ k: s.k, v: s.v, from });
+    const id = c.set(s.v);
+    if (c.once && !id) continue; // 못 했음
+    done.push({ k: s.k, v: s.v, from, ...(c.once ? { id } : {}) });
   }
   return done;
 }
 // 되돌리기: 거꾸로 (테마 → 밝기처럼 서로 걸린 것도 원래대로)
 function undoSets(done) {
-  for (const s of [...done].reverse()) { const c = CTRL_BY[s.k]; if (c && String(c.get()) !== s.from) c.set(s.from); }
+  for (const s of [...done].reverse()) { const c = CTRL_BY[s.k]; if (c && c.once) c.undo(s.id); else if (c && String(c.get()) !== s.from) c.set(s.from); }
 }
 
 // ---------- 에이전트의 단어장 일: 형광펜 칠하기·지우기, 내 단어장에 넣기 ----------
@@ -3125,13 +3202,15 @@ function openCoachChat() {
           u.type = 'button';
           u.addEventListener('click', () => {
             if (busy) return;
+            const rs = m.undoSet && (Array.isArray(m.undoSet) ? m.undoSet : m.undoSet.s || []).find(x => x.k === 'reset');
+            if (rs && !canUndoReset(rs.id)) { toast('되돌릴 기록이 이 기기에 없어요. 초기화한 기기에서 30일 안에 되돌릴 수 있어요', 4000); return; }
             m.undone = true;
             if (m.undoSet) {
               const d = Array.isArray(m.undoSet) ? { s: m.undoSet } : m.undoSet; // 예전(설정만)은 배열
               undoSets(d.s || []);
               undoMarks(d.k || []);
               undoAdds(d.a);
-              const said = [...(d.s || []).map(x => `${CTRL_BY[x.k] ? CTRL_BY[x.k].name : x.k} ${ctrlValName(x.k, x.from)}`), ...((d.k || []).length ? ['형광펜'] : []), ...(d.a && d.a.words.length ? [`내 단어 ${d.a.words.join(', ')} 뺌`] : [])].join(' · ');
+              const said = [...(d.s || []).map(x => x.k === 'reset' ? `진도 (${ctrlValName(x.k, x.v)})` : `${CTRL_BY[x.k] ? CTRL_BY[x.k].name : x.k} ${ctrlValName(x.k, x.from)}`), ...((d.k || []).length ? ['형광펜'] : []), ...(d.a && d.a.words.length ? [`내 단어 ${d.a.words.join(', ')} 뺌`] : [])].join(' · ');
               chat.items.push({ who: 'note', text: `원래대로 돌렸어요: ${said}`, t: Date.now() });
               chat.items.push({ who: 'app', text: `학생이 방금 에이전트가 한 것을 되돌림: ${said}`, t: Date.now(), hide: true });
               saveChat(chat);
@@ -3256,7 +3335,7 @@ function openCoachChat() {
   const setCard = (m, liveCard) => {
     const box = el('div', 'chat-plan');
     const ch = m.done && m.changed ? (Array.isArray(m.changed) ? { s: m.changed } : m.changed) : null;
-    box.appendChild(el('div', 'cp-title', m.done ? m.done : ((m.marks || []).length || (m.adds || []).length) && !(m.sets || []).length ? '단어장' : '설정 바꾸기'));
+    box.appendChild(el('div', 'cp-title', m.done ? m.done : ((m.marks || []).length || (m.adds || []).length) && !(m.sets || []).length ? '단어장' : (m.sets || []).every(x => x.k === 'reset') ? '진도 초기화' : '설정 바꾸기'));
     const lines = ch ? [...(ch.s || []).map(setLine), ...bookLines(ch)] : setItemLines(m);
     for (const l of lines) box.appendChild(el('div', 'cp-line', l));
     if (liveCard) {
@@ -3276,12 +3355,13 @@ function openCoachChat() {
     m.changed = done;
     if (auto) m.hide = true; // 바로 한 건 카드 없이 '…했어요 · 되돌리기' 줄만 (AI에겐 그대로 넘어감)
     if (any) {
-      const said = [...done.s.map(setLine), ...bookLines(done)].join(' · ');
-      const what = !done.s.length ? '' : done.k.length || done.a ? '바꿨어요' : done.s.every(x => x.k === 'sweepDone') ? '진도를 맞췄어요' : '설정을 바꿨어요'; // 단어장 일만이면 '형광펜 칠함: …' 그대로
+      const only = done.s.length && !done.k.length && !done.a && done.s.every(x => x.k === 'reset'); // '초기화했어요: 예문 모드'
+      const said = [...done.s.map(x => (only ? ctrlValName(x.k, x.v) : setLine(x))), ...bookLines(done)].join(' · ');
+      const what = !done.s.length ? '' : done.k.length || done.a ? '바꿨어요' : done.s.every(x => x.k === 'sweepDone') ? '진도를 맞췄어요' : done.s.every(x => x.k === 'reset') ? '초기화했어요' : '설정을 바꿨어요'; // 단어장 일만이면 '형광펜 칠함: …' 그대로
       chat.items.push({ who: 'note', text: what ? `${what}: ${said}` : said, t: Date.now(), undoSet: done });
-      chat.items.push({ who: 'app', text: `${auto ? '학생이 시킨 대로 에이전트가 바로 함' : "학생이 카드에서 '이렇게 할게요'를 누름"}: ${said}`, t: Date.now(), hide: true });
+      chat.items.push({ who: 'app', text: `${auto ? '학생이 시킨 대로 에이전트가 바로 함' : "학생이 카드에서 '이렇게 할게요'를 누름"}: ${only ? '진도 초기화 ' : ''}${said}`, t: Date.now(), hide: true });
       mood = 'happy';
-      toast(done.s.length ? '설정을 바꿨어요' : '단어장에 했어요', 2500);
+      toast(done.s.some(x => x.k === 'reset') ? "초기화했어요 · '되돌리기'로 살릴 수 있어요" : done.s.length ? '설정을 바꿨어요' : '단어장에 했어요', 2500);
     }
     saveChat(chat);
     if (!auto) draw();
@@ -3338,7 +3418,7 @@ function openCoachChat() {
     // 학생 말과 바로 앞 에이전트 말에 나온 단어를 찾아 그 자료를 같이 (퀴즈를 내고 학생이 답할 때도 그 단어를 알게)
     const prevCoach = [...history].reverse().find(h => h.who === 'coach');
     const prevMe = [...before].reverse().find(m => m.who === 'me');
-    const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', controls: controlsText(ctrlTable()), data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: liveSet }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
+    const res = await aiCoachChat({ char: coachChar(), facts: coachFacts(true), calendar: settings.exam ? calendarText() : '', controls: controlsText(ctrlTable()), resetMode: CTRL_BY.reset.when() ? (WORD ? 'word' : 'ex') : '', data: coachData(), lookup: coachLookup([msg, prevCoach ? prevCoach.text : '']), recent: recentText(prevMe ? prevMe.t : 0), weak: weakText(), notes: chat.notes.map(n => n.text), summary: chat.sum ? chat.sum.text : '', history, message: msg, day: nowLabel(today), today, onText: liveSet }).catch(e => { console.error(e); return null; }); // 멈추면 받다 만 말이 저장 안 된 채 남고 '답하는 중'에서 못 벗어났음
     document.removeEventListener('visibilitychange', onVis);
     // 받은 말을 끝까지 보여 준 뒤에 이야기에 넣음 (실패면 받다 만 말은 지움)
     await liveEnd(res ? res.text : '');
@@ -3381,6 +3461,7 @@ function openCoachChat() {
         m.text = `[앱] 바꾸기 카드: ${setItemLines(m).join(' · ')}`;
         chat.items.push(m);
         if (res.setNow) applySetItem(m, true);
+        if (res.setNow && sets.some(x => x.k === 'reset') && !m.changed.s.some(x => x.k === 'reset')) notes.push(resetWhy); // 못 했으면 까닭을
       }
       // 에이전트가 바꾸자고 낸 게 다 걸러졌으면(지금은 없는 설정·이미 그 값) 바뀐 게 없다고 (에이전트가 '바꿨어요'라고 했어도)
       if (!sets.length && !mk.length && !adds.length && (res.set || []).length && !res.options.length) notes.push('바뀐 건 없어요 (지금은 바꿀 수 없거나 이미 그렇게 되어 있어요)');
@@ -8579,6 +8660,8 @@ async function restartBook() {
   save(OTHER_P + 'stats.v1', Object.fromEntries(Object.entries(o).filter(([id]) => isMyId(id))));
   save(OTHER_P + 'bookResetAt.v1', now);
   localStorage.removeItem(OTHER_P + 'session.v1');
+  localStorage.removeItem(OTHER_P + 'day.v1');
+  dropOtherMemo();
   const day = loadDay();
   if (Array.isArray(day.review)) { day.review = day.review.filter(isMyId); save(KEY.day, day); }
   dropSession();
@@ -8921,6 +9004,7 @@ function bind() {
     }
     saveStats();
     dropSession();
+    localStorage.removeItem(KEY.day); // 오늘 고정해 둔 복습 목록도 (안 배운 단어가 복습으로 남지 않게)
     sync.now();
     toast(`${WORD ? '단어' : '예문'} 모드 진도를 초기화했어요`);
   });

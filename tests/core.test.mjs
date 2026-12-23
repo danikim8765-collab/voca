@@ -1502,3 +1502,32 @@ test('많이 틀린 단어 정리: 두 모드 틀린 횟수를 더해 많이 틀
   assert.equal(csv[3], '3,fatal,,치명적인,3,3,50%,1,2,,DAY 26,,치명 / 운명,"a ""fatal"" mistake, really",');
   assert.equal(wrongCSV([]), WRONG_COLS.join(',') + '\n');
 });
+
+test('초기화 되돌리기: 다른 기기·서버에 남은 초기화 시각이 되살린 기록을 다시 지우지 않음', async () => {
+  const { mergeProgress, restoreStats, sameResets } = await import('../js/core.js');
+  const S = s => ({ st: 2, c: 1, w: 0, due: '2026-12-30', f: '2026-12-01', s });
+  const old = { a: S(100), b: S(110) };
+  const server = { resetAt: 500, stats: {} }; // 초기화가 올라간 뒤
+  const undone = { r: { at: 600, to: 500, was: 0 } };
+  const back = { resetAt: 0, undone, stats: old };
+  for (const m of [mergeProgress(back, server), mergeProgress(server, back)]) {
+    assert.deepEqual(Object.keys(m.stats).sort(), ['a', 'b']);
+    assert.equal(m.resetAt, 0);
+    assert.equal(m.stats.a.s, 100, '마지막에 본 날도 그대로');
+    assert.deepEqual(m.undone, undone);
+    // 초기화를 받아 간 셋째 기기도 되살아남
+    assert.deepEqual(Object.keys(mergeProgress({ resetAt: 500, stats: {} }, m).stats).sort(), ['a', 'b']);
+  }
+  // 되돌린 뒤 새로 초기화하면 지워짐. 되돌린 적 없으면 예전 그대로
+  assert.deepEqual(mergeProgress({ resetAt: 900, undone, stats: {} }, back).stats, {});
+  assert.deepEqual(mergeProgress(server, { stats: old }).stats, {});
+  assert.equal('undone' in mergeProgress(server, { stats: old }), false);
+  // 단어책만 초기화한 것도
+  const bk = mergeProgress({ bookResetAt: 0, undone: { b: { at: 7, to: 500, was: 0 } }, stats: old }, { bookResetAt: 500, stats: { 'my|x': S(50) } });
+  assert.deepEqual(Object.keys(bk.stats).sort(), ['a', 'b', 'my|x']);
+  assert.equal(sameResets(back, server), false);
+  assert.equal(sameResets(back, mergeProgress(back, server)), true);
+  // 초기화한 뒤 새로 푼 단어: 초기화 전 기록이 이기되 시각은 나중으로, 새로 배운 단어는 남음
+  const r = restoreStats(old, { a: { ...S(700), st: 0 }, c: S(710) });
+  assert.equal(r.a.st, 2); assert.equal(r.a.s, 701); assert.equal(r.b.s, 110); assert.ok(r.c);
+});

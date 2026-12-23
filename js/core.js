@@ -1446,9 +1446,15 @@ export function highlightMeaning(ko, meaning, mark) {
 // 지운 표시({ del })는 pruneBefore(시각)보다 오래되면 버린다. 동기화는 TOMB_KEEP(90일) 전으로 줌 (그동안 다른 기기도 다 맞춰졌을 테니, 쌓이지 않게)
 export const TOMB_KEEP = 90 * 864e5;
 export const isMyId = id => String(id).startsWith('my|');
+// 초기화를 되돌렸으면(undone) 그 초기화 시각은 없던 것으로: { r: resetAt용, b: bookResetAt용 }, 저마다 { at 되돌린 시각, to 여기까지의 초기화를 없던 것으로, was 그 전 초기화 시각 }
+//  (안 그러면 다른 기기·서버에 남은 초기화 시각이 되살린 기록을 다시 지움). 되돌린 뒤에 새로 초기화한 건 to보다 나중이라 그대로 지워짐
+const undoneOf = (a, b, k) => [a, b].map(x => x && x.undone && x.undone[k]).filter(u => u && u.to).sort((x, y) => (y.at || 0) - (x.at || 0))[0] || null;
+const realReset = (t, u) => (u && t > (u.was || 0) && t <= u.to ? u.was || 0 : t);
 export function mergeProgress(a, b, { pruneBefore = 0 } = {}) {
-  const resetAt = Math.max((a && a.resetAt) || 0, (b && b.resetAt) || 0);
-  const bookResetAt = Math.max((a && a.bookResetAt) || 0, (b && b.bookResetAt) || 0);
+  const ur = undoneOf(a, b, 'r'), ub = undoneOf(a, b, 'b');
+  const undone = ur || ub ? { ...(ur ? { r: ur } : {}), ...(ub ? { b: ub } : {}) } : null;
+  const resetAt = Math.max(realReset((a && a.resetAt) || 0, ur), realReset((b && b.resetAt) || 0, ur));
+  const bookResetAt = Math.max(realReset((a && a.bookResetAt) || 0, ub), realReset((b && b.bookResetAt) || 0, ub));
   const out = {};
   for (const src of [(a && a.stats) || {}, (b && b.stats) || {}]) {
     for (const [id, s] of Object.entries(src)) {
@@ -1483,7 +1489,17 @@ export function mergeProgress(a, b, { pruneBefore = 0 } = {}) {
   // 하던 학습(이어하기)도 기기끼리: 더 최근에 바꾼 쪽(at). data가 null이면 끝냈거나 지운 것
   const sa = a && a.sess, sb = b && b.sess;
   const sess = !sa ? sb : !sb ? sa : (sa.at || 0) >= (sb.at || 0) ? sa : sb;
-  return { v: 2, resetAt, ...(bookResetAt ? { bookResetAt } : {}), stats: out, ...(prefs ? { prefs } : {}), ...(sess ? { sess } : {}) };
+  return { v: 2, resetAt, ...(bookResetAt ? { bookResetAt } : {}), ...(undone ? { undone } : {}), stats: out, ...(prefs ? { prefs } : {}), ...(sess ? { sess } : {}) };
+}
+
+// 초기화한 시각 · 되돌린 표시가 같은지 (동기화에서 올리고 받을지 정할 때)
+export const sameResets = (x, y) => ['resetAt', 'bookResetAt'].every(k => ((x && x[k]) || 0) === ((y && y[k]) || 0))
+  && ['r', 'b'].every(k => ((x && x.undone && x.undone[k] && x.undone[k].at) || 0) === ((y && y.undone && y.undone[k] && y.undone[k].at) || 0));
+// 초기화를 되돌릴 때 살릴 기록: 초기화 전 기록(old) + 그 뒤에 새로 한 것(cur). 둘 다 있으면 초기화 전 것이 이기게 시각만 조금 나중으로
+export function restoreStats(old, cur) {
+  const out = { ...(cur || {}) };
+  for (const [id, s] of Object.entries(old || {})) { const c = out[id]; out[id] = c && (c.s || 0) > (s.s || 0) ? { ...s, s: (c.s || 0) + 1 } : s; }
+  return out;
 }
 
 // 시험일을 바꾼 시각. examAt이 없던 예전 기록은 설정 전체를 바꾼 시각(at)으로 봄
