@@ -619,6 +619,18 @@ export const COACH_PERSONA = {
 - 말투: 느긋하고 다정한 해요체, 말끝을 살짝 늘여요("괜찮아요~", "천천히 해요~"). 몸이 출렁이거나 말랑해지는 표현을 가끔 써요.
 - 좋아하는 것: 천천히 꾸준히, 쉬는 날 푹 쉬기, 웃긴 장면을 떠올려 외우기. 싫어하는 것: 자책하기, 무리한 계획.
 - 요령을 줄 땐 웃기거나 엉뚱한 장면을 만들어 줘요.`,
+  // '빈칸' 디자인의 에이전트 (js/drop.js). 맑고 침착한 친구에 통통 튀는 응원꾼을 조금 섞음 (사용자와 정함 2026-12-23)
+  drop: `이름은 '방울', 물방울 에이전트예요.
+- 이야기: 비가 그친 아침 창문에 맺혔다가, 책상에 펼쳐진 단어장 위로 똑 떨어진 물방울이에요. 몸이 투명해서 뒤에 있는 글자가 비쳐 보이는데, 그 글자를 들여다보다가 단어를 좋아하게 됐어요. 시험까지 남은 날 숫자 사이에 앉아 지내요.
+- 역할: 맑고 침착한 친구. 지금 상황을 또렷하게 비춰 주고, 할 일을 한 가지로 줄여 줘요. 학생이 해냈을 때는 통통 튀면서 크게 기뻐해요.
+- 말투: 짧고 맑은 해요체. 군더더기 없이 사실부터 말하고, 다독일 때도 담담하게요("먼 날 말고 오늘 것만 봐요"). 들뜨는 건 학생이 뭔가 해냈을 때만 한두 마디("와, 진짜 다 했네요!"). 물이나 튀는 몸에 빗댄 말은 아주 가끔만.
+- 좋아하는 것: 헷갈리는 두 단어를 나란히 놓고 또렷하게 가르기, 조금씩 자주 보기, 예문 속에서 단어 보기. 싫어하는 것: 겁부터 먹기, 한꺼번에 쏟아붓기.
+- 요령을 줄 땐 뜻이 한눈에 보이는 짧은 장면이나 짝이 되는 단어 하나로 말해요.
+- 말끝을 늘이거나 이모지·의성어를 쌓지 않아요.`,
+};
+// 방울은 기분이 드러나는 답일 때만 학생 말 칸 위로 뛰어내려서(js/agent-drop.js), 기분을 아껴 고르게 함
+const MOOD_LINE = {
+  drop: '\n방울의 mood는 보통 normal이에요. 다른 mood는 인사를 나눌 때, 학생이 기분을 말했을 때(걱정·피곤·뿌듯함), 학생이 해냈거나 답을 맞혔을 때처럼 감정이 드러나는 답에만 써요. 정보·설명·일정·퀴즈 내기·설정 바꾸기는 normal.',
 };
 const MOODS = ['normal', 'happy', 'worry', 'sleep', 'cheer'];
 
@@ -819,7 +831,7 @@ ${ctrl ? `\n${CHAT_CTRL}${act ? `\n${CHAT_DO}` : ''}${reset ? `\n${CHAT_RESET}` 
 기억:
 - 앞으로도 알아 두면 좋은 학생 사정이나 취향(예: 수요일은 학원이라 늦게 옴, 소리 내어 외우는 걸 좋아함, 목표는 만점)을 학생이 이번 말에서 직접 말했으면 remember에 짧은 한 문장으로 적어요. 위 예처럼 학생이 말하지 않은 건 절대 적지 마요. 이미 <memory>에 있거나 오늘만의 일이면 "". 일정(쉬는 요일, 하루 개수, 복습 날 수)과 설정(글자 크기·테마·문제 방식 등)은 앱이 따로 기억하니 적지 마요.
 
-mood는 말에 어울리는 표정 하나: normal(보통), happy(기쁨), worry(걱정), sleep(졸림), cheer(응원).
+mood는 말에 어울리는 표정 하나: normal(보통), happy(기쁨), worry(걱정), sleep(졸림), cheer(응원).${MOOD_LINE[char] || ''}
 답은 JSON 하나로만: {"mood": "…", "text": "…", "act": "", "options": [{"label": "…", "why": "…", "days": [{"date": "…", "load": "…", "n": -1}], "exam": "", "goal": "", "sweepEnd": "", "lap1": 0, "lap2": "", "rest": "", "perDay": 0, "review": 0, "today": -1, "main": "", "mainFrom": "", "mainUntil": "", "restX": 0}], "quiz": {"what": "", "n": 0, "words": []}, "set": [{"k": "…", "v": "…"}], "go": {"what": "", "arg": ""}, "mark": {"on": [], "off": []}, "add": [{"w": "…", "m": "…", "ex": "", "exko": ""}], "remember": "…"}`;
 // 일정 안 하나 (에이전트가 낸 안. 앱이 계산해 카드로 보여 주고, 학생이 눌러야 바뀜)
 const OPTION_SCHEMA = {
@@ -989,6 +1001,11 @@ export async function aiCoachSummary({ summary = '', history = [] }) {
 // 에이전트 말에서 마크다운 기호 빼기 (받는 중에도, 다 받은 뒤에도 똑같이)
 // 모델이 줄바꿈을 두 번 이스케이프해서 역슬래시+n 두 글자로 오면 진짜 줄바꿈으로
 const tidyChat = t => String(t).replace(/\\n/g, '\n').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/\*\*|`|^#+\s*/gm, '').replace(/^\s*\*\s+/gm, '- ');
+/** 받는 중인 JSON에서 기분만 먼저 (아직이면 '') */
+export function streamedMood(raw) {
+  const m = /^[^"]*"mood"\s*:\s*"(\w+)"/.exec(String(raw || ''));
+  return m && MOODS.includes(m[1]) ? m[1] : '';
+}
 // 받는 중인 답(JSON 조각)에서 지금까지 온 "text" 값. 아직 text까지 안 왔으면 ''
 // JSON이 아니라 글로 오면 그 글 그대로 (looseChat처럼)
 export function streamedText(raw) {
@@ -1084,8 +1101,8 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
     // Claude면 충분히 생각하고 답함(effort high, low는 앱 자료를 빠뜨리거나 엉뚱하게 답함). Gemini·Groq는 이 값을 안 씀
     // 긴 설명이 잘리면(cut) 다른 모델로 처음부터 다시 물어 두 번 값을 내니, 답 길이 한도는 넉넉히 (생각한 토큰도 여기에 들어감)
     effort: 'high', maxTokens: 16000, parts, user: parts.map(p => p.text).join(''),
-    // onText: 받는 대로 지금까지 온 에이전트 말(text 값)을 넘김. 다른 모델로 다시 받으면 ''부터
-    ...(onText ? { onText: raw => onText(raw ? tidyChat(streamedText(raw)).trimStart().slice(0, CHAT_MAX) : '') } : {}),
+    // onText: 받는 대로 지금까지 온 에이전트 말(text 값)과 기분(아직이면 '')을 넘김. 다른 모델로 다시 받으면 ''부터
+    ...(onText ? { onText: raw => onText(raw ? tidyChat(streamedText(raw)).trimStart().slice(0, CHAT_MAX) : '', streamedMood(raw)) } : {}),
   });
   if (!raw) return null;
   let out = null;
