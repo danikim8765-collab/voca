@@ -76,6 +76,71 @@ void main(){
   if(eyes(pe,hl)<px*.25){ col=uInk; if(uEye.w>.5 && uEyeA.x<.5 && hl.x<0. && hl.x>-.085-uEyeB.x*.03 && hl.y>.012) col=vec3(1.); }
   gl_FragColor=vec4(col,1.);
 }
+#elif defined(LOOK)
+// 디자인에 맞춘 방울: 모양과 출렁임은 똑같고 그리는 재료만 다름. 1 오린 색종이 · 2 펜 삽화 · 3 노선도의 역
+uniform vec3 uInk, uPaper; uniform float uCss;           // uCss: 화면 1px의 크기
+float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y); }
+float flat2(vec2 p){ return map(vec3(p,0.)); }
+float cut(float d,float px){ return 1.-smoothstep(-.6*px,.6*px,d); }
+float quad(vec2 p,vec2 c,vec2 b,float a,float r){ p-=c; p=vec2(p.x*cos(a)+p.y*sin(a),p.y*cos(a)-p.x*sin(a)); p.x+=p.y*.22; vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+#if LOOK==1
+// 가위로 오린 모양: 둥근 선이 살짝 각짐
+float snip(vec2 p,float k,float s){ float a=atan(p.y,p.x); return flat2(p/k)*k+.016*k*abs(sin(a*4.5+s)); }
+void main(){
+  vec2 p=(gl_FragCoord.xy-uC)/uR; float px=1./uR, up=smoothstep(uG-px,uG+px,p.y);
+  vec2 o=uEye.xy; // 겹친 종이는 눈처럼 조금 늦게 따라와서 어긋남
+  vec2 s0=vec2(.055,-.075), c1=vec2(.05,-.07)+o*.55, c2=vec2(.13,-.19)+o*1.05;
+  float d0=snip(p,1.,.4), d1=max(snip(p-c1,.80,1.7),d0+.07), d2=max(snip(p-c2,.52,2.9),d1+.07);
+  float gr=(noise(gl_FragCoord.xy*.45*uCss*uR)-.5)*.05+(noise(gl_FragCoord.xy*.09*uCss*uR+7.)-.5)*.04;
+  float sh=(1.-smoothstep(-.03,.10,snip(p-s0,1.,.4)))*.34*up;
+  vec3 a=uField, b=mix(uField,uPaper,.40), c=mix(uField,uPaper,.70), col=a;
+  #define SHADE(d) col*=1.-.30*(1.-smoothstep(-.02,.085,d))
+  col=mix(col,mix(a,vec3(1.),.35),(1.-smoothstep(0.,1.6*uCss,abs(d0+1.*uCss)))*step(0.,dot(p,vec2(-.5,.8)))*.7);
+  SHADE(max(snip(p-c1-s0*.8,.80,1.7),d0+.03)); col=mix(col,b,cut(d1,px));
+  if(d1<0.){ SHADE(max(snip(p-c2-s0*.7,.52,2.9),d1+.03)); col=mix(col,c,cut(d2,px)); }
+  float h=min(quad(p,vec2(-.36,.50)+o*.3,vec2(.25,.115),.55,.03),length(p-vec2(-.69,.16)-o*.3)-.065);
+  float hs=min(quad(p-s0*.5,vec2(-.36,.50)+o*.3,vec2(.25,.115),.55,.03),length(p-s0*.5-vec2(-.69,.16)-o*.3)-.065);
+  col*=1.-.24*(1.-smoothstep(-.01,.05,hs)); col=mix(col,uPaper,cut(h,px));
+  vec2 hl; float es=eyes(p-s0*.42,hl); col*=1.-.26*(1.-smoothstep(-.01,.05,es));
+  float e=eyes(p,hl); vec3 ink=uInk; if(uEyeA.x<.5){ float g=length((hl-vec2(-.030,.055*uEye.w))/vec2(1.,1.1))-.036; ink=mix(ink,uPaper,cut(g*uEye.z,px)*step(.5,uEye.w)); }
+  col=mix(col,ink,cut(e,px)); col+=gr;
+  float al=cut(d0,px)*up; vec4 bg=vec4(vec3(0.),sh);
+  gl_FragColor=mix(bg,vec4(clamp(col,0.,1.),1.),al);
+}
+#elif LOOK==2
+void main(){
+  vec2 p=(gl_FragCoord.xy-uC)/uR; float px=1./uR, up=smoothstep(uG-px,uG+px,p.y);
+  float wob=(noise(p*7.+3.)-.5)*.022, d0=flat2(p)+wob*.5;
+  vec2 lt=normalize(vec2(-.55,.8)); float a=dot(normalize(p+1e-4),lt), w=(1.15-.55*a)*uCss*min(1.5,.75+.012/uCss); // 빛 반대쪽 선이 굵음
+  float body=cut(d0,px)*up; if(body<=0.&&d0>px*2.){ gl_FragColor=vec4(0.); return; }
+  float t=0.,d; for(int i=0;i<36;i++){ d=map(vec3(p,1.45-t)); if(d<.004) break; t+=d*.82; }
+  vec3 N=normal(vec3(p,1.45-t)); N.z=max(N.z,.02); N=normalize(N); float len=length(N.xy); vec2 nd=N.xy/max(len,1e-3);
+  // 물방울은 공과 반대: 빛 드는 위쪽 안이 어둡고, 빛이 지나가 모이는 아래쪽이 밝음
+  float side=dot(nd,lt), tone=.92*smoothstep(.42,1.02,len)*smoothstep(-.55,.75,side)+.42*smoothstep(.90,.99,len);
+  tone+=.34*smoothstep(.55,.72,len)*(1.-smoothstep(.72,.90,len))*smoothstep(.15,-.35,side)*smoothstep(-1.,-.55,side);
+  float P=max(2.7*uCss,.045), aa=px/P*1.2;
+  float l1=d0+w, l2=dot(p,vec2(.80,.60))+dot(N.xy,vec2(.80,.60))*.12+wob;             // 둘레를 따라 도는 결 + 짙은 데만 엇갈린 빗금
+  float f1=abs(fract(l1/P)-.5)*2., f2=abs(fract(l2/P)-.5)*2.;
+  float k=(1.-smoothstep(tone-aa,tone+aa,f1))*smoothstep(.02,.10,tone); float t2=(tone-.50)*1.3; k=max(k,(1.-smoothstep(t2-aa,t2+aa,f2))*step(.02,t2));
+  vec2 o=uEye.xy*.3; float q=quad(p,vec2(-.38,.48)+o,vec2(.25,.125),.55,.05); k=mix(k,0.,cut(q-1.4*uCss,px)); k=max(k,cut(abs(q)-.38*uCss,px));
+  if(uCss<.035){ vec2 z=p-vec2(-.38,.48)-o; z=vec2(z.x*cos(.55)+z.y*sin(.55),z.y*cos(.55)-z.x*sin(.55)); z.x+=z.y*.22; if(q<0.) k=max(k,cut(min(abs(z.x),abs(z.y))-.34*uCss,px)); }
+  vec2 hl; float e=eyes(p,hl); k=mix(k,0.,cut(e-1.3*uCss,px));
+  float ek=cut(e,px); if(uEyeA.x<.5) ek*=1.-cut((length((hl-vec2(-.030,.055*uEye.w))/vec2(1.,1.1))-.034)*uEye.z,px)*step(.5,uEye.w);
+  k=max(k,ek); float hair=.9*uCss; k=max(k,cut(-(d0+w+hair),px)); k*=cut(d0+hair,px); // 검은 칸 앞에서도 모양이 보이게 맨 바깥은 종이색 한 줄
+  gl_FragColor=vec4(mix(uPaper,uInk,k),1.)*body;
+}
+#else
+void main(){
+  vec2 p=(gl_FragCoord.xy-uC)/uR; float px=1./uR, up=smoothstep(uG-px,uG+px,p.y), d0=flat2(p);
+  float w=max(.17,2.6*uCss); vec3 col=mix(uPaper,uField,cut(-(d0+w),px));
+  float g=max(abs(d0+w+max(.115,1.8*uCss))-max(.028,.55*uCss),0.); vec2 n=normalize(p-uEye.xy*.2+1e-4);
+  if(uCss<.05) col=mix(col,mix(uPaper,uField,.34),cut(g,px)*smoothstep(.90,.93,dot(n,normalize(vec2(-.62,.78)))));  // 물방울다운 빛 한 줄
+  vec2 hl; float e=eyes(p,hl); vec3 ink=uInk; if(uEyeA.x<.5) ink=mix(ink,uPaper,cut((length((hl-vec2(-.030,.055*uEye.w))/vec2(1.,1.1))-.034)*uEye.z,px)*step(.5,uEye.w));
+  col=mix(col,ink,cut(e,px));
+  gl_FragColor=vec4(col,1.)*cut(d0,px)*up;
+}
+#endif
 #else
 void main(){
   vec2 p=(gl_FragCoord.xy-uC)/uR; float px=1./uR;
@@ -248,11 +313,11 @@ export class Drop {
     if (!flat) this.bind(); this.resize();
   }
   init() {
-    this.dot = this.dotOf(); // 도트 한 칸의 크기(px). 0이면 부드러운 방울
+    this.look2 = this.lookOf(); this.dot = this.dotOf(); // 도트 한 칸의 크기(px). 0이면 부드러운 방울
     const gl = this.gl = this.cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
     if (!gl) return false;
     const mk = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
-    const pr = this.pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, (this.dot ? '#define DOT\n' : '') + FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
+    const pr = this.pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, (this.dot ? '#define DOT\n' : this.look2 ? `#define LOOK ${this.look2}\n` : '') + FRAG)); gl.linkProgram(pr); gl.useProgram(pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(pr, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(pr, 'a'), 2, gl.FLOAT, false, 0, 0);
     this.u = {}; const n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(pr, i).name; this.u[nm.replace('[0]', '')] = gl.getUniformLocation(pr, nm); }
@@ -260,9 +325,10 @@ export class Drop {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     return true;
   }
+  lookOf() { return { paper: 1, pen: 2, station: 3 }[getComputedStyle(this.cv).getPropertyValue('--drop-look').trim()] || 0; }
   dotOf() { return parseFloat(getComputedStyle(this.cv).getPropertyValue('--drop-dot')) || 0; }
   resize() {
-    const dot = this.dotOf(); if (this.ok && dot !== this.dot) { try { this.ok = this.init(); } catch (e) { console.warn(e); this.ok = false; } this.col = null; } // 디자인을 바꿨을 때
+    const dot = this.dotOf(); if (this.ok && (dot !== this.dot || this.lookOf() !== this.look2)) { try { this.ok = this.init(); } catch (e) { console.warn(e); this.ok = false; } this.col = null; } // 디자인을 바꿨을 때
     const r = this.root.getBoundingClientRect(); this.W = r.width; this.H = r.height; this.dpr = dot ? 1 / dot : Math.min(devicePixelRatio || 1, this.cap || 2.5);
     const cw = dot ? Math.ceil(r.width / dot) : Math.round(r.width * this.dpr), ch = dot ? Math.ceil(r.height / dot) : Math.round(r.height * this.dpr);
     this.cv.style.width = dot ? cw * dot + 'px' : ''; this.cv.style.height = dot ? ch * dot + 'px' : ''; if (this.cv.width !== cw || this.cv.height !== ch) { this.cv.width = cw; this.cv.height = ch; this.blank = true; }
@@ -276,7 +342,7 @@ export class Drop {
     const rgb = this.rgb = v => { p.clearRect(0, 0, 1, 1); p.fillStyle = v; p.fillRect(0, 0, 1, 1); return [...p.getImageData(0, 0, 1, 1).data].slice(0, 3).map(n => n / 255); };
     this.cBg = rgb(cs.getPropertyValue('--bg').trim() || '#fff'); p.fillStyle = cs.getPropertyValue('--field').trim() || '#9ad2ff'; p.fillRect(0, 0, 1, 1); this.cField = [...p.getImageData(0, 0, 1, 1).data].slice(0, 3).map(n => n / 255); // 글라스의 머리 칸은 반투명이라 바탕 위에 겹쳐서 읽음
     this.cDrop = rgb(getComputedStyle(this.cv).color); this.cInk = rgb(cs.getPropertyValue('--drop-ink').trim() || '#0e1836'); // 물빛은 디자인마다 (style.css --drop)
-    this.cOut = rgb(cs.getPropertyValue('--drop-out').trim() || '#fff'); this.hasOut = !!cs.getPropertyValue('--drop-out').trim();
+    this.cPaper = rgb(cs.getPropertyValue('--drop-paper').trim() || '#fff'); const out = getComputedStyle(this.cv).getPropertyValue('--drop-out').trim(); this.cOut = rgb(out || '#fff'); this.hasOut = !!out; // 놓인 칸에서 읽음: 칸마다 다르게 정할 수 있음
     const night = document.documentElement.dataset.theme === 'dark', lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
     this.dkHome = lum(this.cField) < (night ? .55 : .45) ? 1 : 0; this.dkOut = lum(this.cBg) < .42 ? 1 : 0; // 뒤가 어두우면 물이 스스로 밝아짐: 머리 칸과 이야기 칸을 따로 봄
     if (this.dark == null || !this.raf) this.dark = this.where === 'home' ? this.dkHome : this.dkOut;
@@ -402,7 +468,7 @@ export class Drop {
     let L = [...m.look]; if (this.glance) L = this.glance; if (this.gaze && this.mood !== 'sleepy') { const dx = this.gaze[0] - c.x, dy = -(this.gaze[1] - c.y), l = Math.hypot(dx, dy) || 1; L = [dx / l * .17, dy / l * .15]; }
     const ey = this.eye; if (dt > 0) { const tx = L[0] + this.q[1] * .35 + this.gx * .10, ty = L[1] + this.q[0] * .10; ey.vx += ((tx - ey.x) * 190 - ey.vx * 15 - clamp(wx, -14, 14) * 5.5) * dt; ey.vy += ((ty - ey.y) * 190 - ey.vy * 15 - clamp(wy, -14, 14) * 5.5) * dt; ey.x = clamp(ey.x + ey.vx * dt, -.36, .36); ey.y = clamp(ey.y + ey.vy * dt, -.34, .36); }
     // 색은 옮겨 간 자리에 맞춰 서서히
-    const inLog = this.out(), tc = !inLog || this.dot ? this.cDrop : this.hasOut ? this.cOut : this.cDrop.map((v, i) => mix(v, this.cBg[i], this.dkOut ? .25 : .30)); this.dark += ((inLog ? this.dkOut : this.dkHome) - this.dark) * lerpK(10, dt); this.col = this.col.map((v, i) => v + (tc[i] - v) * lerpK(10, dt));
+    const inLog = this.out(), tc = !inLog || this.dot || this.look2 && !this.hasOut ? this.cDrop : this.hasOut ? this.cOut : this.cDrop.map((v, i) => mix(v, this.cBg[i], this.dkOut ? .25 : .30)); this.dark += ((inLog ? this.dkOut : this.dkHome) - this.dark) * lerpK(10, dt); this.col = this.col.map((v, i) => v + (tc[i] - v) * lerpK(10, dt));
   }
   plunge(p, dt) {
     const b = this.b, h = this.homeOf(); if (!p.off) { p.off = 1; this.v[0] = 3.5; }
@@ -492,6 +558,7 @@ export class Drop {
     const img = this.behind.paint(tx, ty, w, h, this.dot ? 1.5 : Math.min(D * 1.2, 3)); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
     gl.viewport(0, 0, this.cv.width, H); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(x0 * D), Math.floor(H - y1 * D), Math.ceil((x1 - x0) * D), Math.ceil((y1 - y0) * D));
+    if (this.look2) { gl.uniform3f(u.uInk, ...this.cInk); gl.uniform3f(u.uPaper, ...this.cPaper); gl.uniform1f(u.uCss, 1 / r); }
     const m = this.matrix(), e = this.e, small = clamp((44 - r) / 26, 0, 1);
     // 도트 방울은 자리 · 크기 · 발판을 도트 칸에 맞춤 (칸 사이에 걸치면 모양이 지글거림)
     const dot = this.dot, X = dot ? Math.round(c.x * D) : c.x * D, Y = dot ? Math.round(c.y * D) : c.y * D, RR = dot ? Math.round(r * D * 2) / 2 : r * D;

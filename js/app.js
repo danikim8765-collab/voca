@@ -1874,11 +1874,19 @@ function putCoach(host, mood = 'normal', act = '') {
 let dropSvgN = 0;
 function dropSvg(mood) {
   if (document.documentElement.dataset.design === 'pixel') return `<svg class="buddy-svg drop-svg dot" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">${dropRects(mood)}</svg>`;
+  const look = getComputedStyle(document.documentElement).getPropertyValue('--drop-look').trim(); // 디자인에 맞춘 방울이면 그림도 같은 재료로
   const id = `dr${++dropSvgN}`, ink = 'fill="none" stroke="#0e1836" stroke-width="2" stroke-linecap="round"';
   const eye = x => (mood === 'happy' ? `<path d="M${x - 3} 30q3-4 6 0" ${ink}/>` : mood === 'sleep' ? `<path d="M${x - 3} 29q3 3 6 0" ${ink}/>`
     : `<ellipse cx="${x}" cy="29" rx="${mood === 'cheer' ? 3 : 2.6}" ry="${mood === 'cheer' ? 4.2 : 3.6}" fill="#0e1836"/><circle cx="${x - .9}" cy="27.6" r="1" fill="#fff"/>`);
   const brow = mood === 'worry' ? `<path d="M15 24.5l5-2M33 24.5l-5-2" ${ink}/>` : '';
   const body = mood === 'sleep' ? 'M4 35c0-10 9-17 20-17s20 7 20 17c0 6-8 9-20 9S4 41 4 35z' : 'M5 28C5 16 13 8 24 8s19 8 19 20c0 11-7 16-19 16S5 39 5 28z';
+  const at = (k, x, y) => `transform="translate(${x} ${y}) scale(${k})"`, low = mood === 'sleep' ? 6 : 0;
+  const art = {
+    paper: () => `<path class="a" d="${body}"/><path class="b" d="${body}" ${at(.8, 5.6, 5)}/><path class="c" d="${body}" ${at(.52, 14, 16 + low * .4)}/><path class="w" d="M11 ${17 + low}l8-5 2.6 4-8 5z"/>`,
+    pen: () => `<path class="w" d="${body}" stroke="var(--drop-ink)" stroke-width="1.8"/><g fill="none" stroke="var(--drop-ink)" stroke-width=".9" stroke-linecap="round">${low ? '<path d="M8 33c1-7 8-11.5 16-11.5M11 32c1.5-5 7-7.5 13-7.5M34 40c4-1 6-3 6-5"/>' : '<path d="M8.5 31C7.5 19 15 11.5 25 11.5M11.5 30C11 21 16.5 14.5 25 14.5M14.5 28.5C14.5 22 19 17.5 25 17.5M34 39.5c4-2 6-6 6-11"/>'}</g>`,
+    station: () => `<path class="w" d="${body}" stroke="var(--drop-out)" stroke-width="5" ${at(.88, 2.9, 3.4)}/>`,
+  }[look];
+  if (art) return `<svg class="buddy-svg drop-svg ${look}" viewBox="0 0 48 48" aria-hidden="true">${art()}${eye(18)}${eye(30)}${brow}</svg>`;
   return `<svg class="buddy-svg drop-svg" viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="${id}" cx=".62" cy=".78" r=".85"><stop offset="0" class="d1"/><stop offset=".55" class="d2"/><stop offset="1" class="d3"/></radialGradient></defs><path d="${body}" fill="url(#${id})"/><path d="M14 ${mood === 'sleep' ? 23 : 18}q3-5 9-5.5-1 4-5 6z" fill="#fff" opacity=".92"/>${eye(18)}${eye(30)}${brow}</svg>`;
 }
 const coachSvgCache = new Map();

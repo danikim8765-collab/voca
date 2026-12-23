@@ -2053,10 +2053,11 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :where(.lay-new) .res-cheer :is(.res-stats span, .muted) { color: inherit; opacity: .8; }
 
 /* ---------- 방울 에이전트 (새 디자인 · 글라스, js/look.js가 <html>에 drop-on). 일반 · 네온은 동물 ----------
-   디자인마다 다른 값: --drop 물빛 · --dd-fix 글꼴마다 숫자 밑이 뜬 만큼 · --dd-k 글자 크기 · --drop-dot 도트 한 칸(px, 픽셀만) · --seat 말 칸 윗선의 두께 */
+   디자인마다 다른 값: --drop 물빛 · --dd-fix 글꼴마다 숫자 밑이 뜬 만큼 · --dd-k 글자 크기 · --drop-dot 도트 한 칸(px, 픽셀만) · --drop-look 재료(paper 색종이 · pen 사전 · station 노선도) · --drop-paper 종이색 · --drop-ink 눈과 잉크색 · --seat 말 칸 윗선의 두께 */
 :root { --drop: var(--field); --dd-fix: -.15; --dd-k: 1; }
 .dday, .head-ext, .head-tab, .drop-cv, .drop-hit { display: none; }
 .drop-svg .d1 { stop-color: color-mix(in srgb, var(--drop) 25%, #ffffff); }
+.drop-svg { .w { fill: var(--drop-paper, #ffffff); } .a { fill: var(--drop); } .b { fill: color-mix(in srgb, var(--drop) 60%, var(--drop-paper, #ffffff)); } .c { fill: color-mix(in srgb, var(--drop) 30%, var(--drop-paper, #ffffff)); } } /* 색종이 · 사전 · 노선도 */
 .drop-svg.dot { .o { fill: var(--drop-ink); } .b { fill: var(--drop); } .s { fill: color-mix(in srgb, var(--drop) 78%, var(--drop-ink)); } .l { fill: color-mix(in srgb, var(--drop) 48%, #ffffff); } .w { fill: #ffffff; } }
 .drop-svg .d2 { stop-color: var(--drop); }
 .drop-svg .d3 { stop-color: color-mix(in srgb, var(--drop) 55%, #0e1836); }
