@@ -1,9 +1,10 @@
-// 방울 에이전트('빈칸' 디자인): 언제 말 칸으로 뛰어내리는지, 받는 중인 답에서 기분 읽기, 파일이 빠지지 않았는지
+// 방울 에이전트: 언제 말 칸으로 뛰어내리는지, 받는 중인 답에서 기분 읽기, 파일이 빠지지 않았는지
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dropRises } from '../js/agent-drop.js';
 import { streamedMood } from '../js/ai.js';
+import { dropRects } from '../js/coach-art.js';
 
 test('방울: 인사하거나 감정이 드러날 때만 뛰어내림', () => {
   assert.equal(dropRises('happy', '안녕'), true);
@@ -35,4 +36,10 @@ test('받는 중인 답에서 기분만 먼저 읽음', () => {
 test('방울 파일이 오프라인 저장 목록에 있음', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const f of ['js/drop.js', 'js/agent-drop.js']) assert.ok(sw.includes(`'${f}'`), f);
+});
+
+test('도트 방울: 기분마다 그림이 다르고 칸 밖으로 안 나감', () => {
+  const all = ['normal', 'cheer', 'happy', 'sleep', 'worry'].map(m => dropRects(m));
+  assert.equal(new Set(all).size, 5);
+  for (const s of all) for (const [, x, y, w] of s.matchAll(/x="(\d+)" y="(\d+)" width="(\d+)"/g)) assert.ok(+x + +w <= 32 && +y < 32);
 });

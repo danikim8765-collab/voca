@@ -232,4 +232,8 @@
     &:not(.desk) #quiz.active:not(.kb-mode) .choice { isolation: isolate; }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice::before { width: 20px; height: 20px; left: 17px; margin-top: -14px; }
   }
+
+  /* ---- 방울 에이전트: 머리가 노선 색이라 앉는 선은 한 단계 짙은 노선 ---- */
+  --drop: #35b08c; .chat-head, .head-ext { border-color: color-mix(in srgb, var(--route) 45%, #04140f); }
+  &[data-mode="word"] { --drop: #f08a45; } &[data-theme="dark"] { --drop: #2fae88; } &[data-mode="word"][data-theme="dark"] { --drop: #d97a3c; }
 }

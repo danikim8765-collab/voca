@@ -2052,20 +2052,23 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :where(.lay-new) .res-cheer .res-stats b { color: inherit; font-size: 52px; letter-spacing: -.05em; line-height: 1; margin-bottom: 6px; }
 :where(.lay-new) .res-cheer :is(.res-stats span, .muted) { color: inherit; opacity: .8; }
 
-/* ---------- 방울 에이전트 ('빈칸' 디자인에서만, js/look.js가 <html>에 drop-on) ---------- */
+/* ---------- 방울 에이전트 (새 디자인 · 글라스, js/look.js가 <html>에 drop-on). 일반 · 네온은 동물 ----------
+   디자인마다 다른 값: --drop 물빛 · --dd-fix 글꼴마다 숫자 밑이 뜬 만큼 · --dd-k 글자 크기 · --drop-dot 도트 한 칸(px, 픽셀만) · --seat 말 칸 윗선의 두께 */
+:root { --drop: var(--field); --dd-fix: -.15; --dd-k: 1; }
 .dday, .head-ext, .head-tab, .drop-cv, .drop-hit { display: none; }
-.drop-svg .d1 { stop-color: color-mix(in srgb, var(--field) 25%, #ffffff); }
-.drop-svg .d2 { stop-color: var(--field); }
-.drop-svg .d3 { stop-color: color-mix(in srgb, var(--field) 55%, #0e1836); }
+.drop-svg .d1 { stop-color: color-mix(in srgb, var(--drop) 25%, #ffffff); }
+.drop-svg.dot { .o { fill: var(--drop-ink); } .b { fill: var(--drop); } .s { fill: color-mix(in srgb, var(--drop) 78%, var(--drop-ink)); } .l { fill: color-mix(in srgb, var(--drop) 48%, #ffffff); } .w { fill: #ffffff; } }
+.drop-svg .d2 { stop-color: var(--drop); }
+.drop-svg .d3 { stop-color: color-mix(in srgb, var(--drop) 55%, #0e1836); }
 .drop-on .chat-char { display: none; }
 .drop-on .chat-card { position: relative; isolation: isolate; }
-.drop-on .drop-cv { display: block; position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.drop-on .drop-cv { display: block; position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; color: var(--drop); pointer-events: none; }
 .drop-on .drop-hit { display: block; position: absolute; z-index: 5; left: 0; top: 0; padding: 0; border: 0; border-radius: 50%; background: none; touch-action: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
 .drop-on .drop-hit:active { cursor: grabbing; }
 /* D와 28이 굵은 선 위에 서 있고, 가운데 줄표 자리에 방울이 앉음. 방울이 나가 있으면 줄표가 보임 */
-.drop-on .dday { --rk: .58; --dd: 78px; --slot: 70px; position: relative; grid-area: dd; align-self: end; display: flex; align-items: flex-end; height: calc(var(--dd) * .80); font-size: var(--dd); line-height: 1; white-space: nowrap; }
+.drop-on .dday { --rk: .58; --dd: calc(78px * var(--dd-k)); --slot: 70px; position: relative; grid-area: dd; align-self: end; display: flex; align-items: flex-end; height: calc(var(--dd) / var(--dd-k) * .80); font-size: var(--dd); line-height: 1; white-space: nowrap; }
 .dday > * { flex: none; }
-.dday b { font-weight: 900; letter-spacing: -.06em; line-height: 1; margin-bottom: calc(var(--dd) * -.15); }
+.dday b { font-weight: 900; letter-spacing: -.06em; line-height: 1; margin-bottom: calc(var(--dd) * var(--dd-fix)); }
 .dday b:last-child { padding-right: .06em; }
 .dday b:empty { display: none; }
 .dday i { position: relative; align-self: flex-end; width: calc(var(--slot) * .56); height: .145em; margin: 0 calc(var(--slot) * .19) calc(var(--dd) * .27) calc(var(--slot) * .19 + .06em); background: currentColor; transition: transform var(--t-in) var(--ease); }
@@ -2083,7 +2086,7 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .drop-on .chat-today span { white-space: normal; }
 .drop-on .chat-msg.me { margin-top: 18px; } /* 방울이 올라앉을 만큼만 */
 @media (max-width: 699.98px) {
-  .drop-on .dday[data-len="3"] { --dd: 58px; --slot: 58px; }
+  .drop-on .dday[data-len="3"] { --dd: calc(58px * var(--dd-k)); --slot: 58px; }
   .drop-on .chat-head { position: relative; z-index: 2; touch-action: none; grid-template: "dd . sched menu tab" 40px "dd who who who who" auto "dd today today today today" auto / auto minmax(0, 1fr) 38px 38px 38px; padding-right: 10px; }
   .drop-on .chat-head > :not(.head-ext, .chat-today) { position: relative; z-index: 1; }
   .drop-on .chat-head > .chat-today { z-index: 1; }
@@ -2095,14 +2098,14 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   /* 머리 접기: 머리를 밀거나 화살표를 누르면 한 줄로. 움직이는 동안은 transform만 (js/agent-drop.js) */
   .drop-on .head-ext:not([hidden]) { display: block; position: absolute; z-index: 0; left: 0; right: 0; top: 100%; background: var(--field); border-bottom: 6px solid var(--ink-line); pointer-events: none; }
   .drop-on body:is(.kb-up, .fold) .chat-head { grid-template: "dd who sched menu tab" 52px / auto minmax(0, 1fr) 38px 38px 38px; align-items: center; padding-top: env(safe-area-inset-top, 0px); }
-  .drop-on body:is(.kb-up, .fold) .dday { --dd: 40px; --slot: 36px; --rk: .68; }
+  .drop-on body:is(.kb-up, .fold) .dday { --dd: calc(40px * var(--dd-k)); --slot: 36px; --rk: .68; }
   .drop-on body.fold .chat-today { display: none; }
   .drop-on body.kb-up .chat-head > .head-tab { visibility: hidden; }
 }
 @media (min-width: 700px) {
   .drop-on .chat-head { grid-template: "sched menu ." 40px "who who who" auto "today today today" auto "dd dd dd" minmax(0, 1fr) / 40px 40px minmax(0, 1fr); }
-  .drop-on .dday { --col: min((100vw - var(--rail-w)) * .38, 340px); --dd: calc(var(--col) * .30); --slot: calc(var(--col) * .27); --rk: .66; margin-left: -4px; }
-  .drop-on .dday[data-len="3"] { --dd: calc(var(--col) * .23); --slot: calc(var(--col) * .23); }
+  .drop-on .dday { --col: min((100vw - var(--rail-w)) * .38, 340px); --dd: calc(var(--col) * .30 * var(--dd-k)); --slot: calc(var(--col) * .27); --rk: .66; margin-left: -4px; }
+  .drop-on .dday[data-len="3"] { --dd: calc(var(--col) * .23 * var(--dd-k)); --slot: calc(var(--col) * .23); }
   .drop-on .dday[data-len="0"] { justify-self: center; }
   .drop-on .chat-today { margin: 6px 0 0; }
   .drop-on .chat-chips { margin-bottom: 150px; }
@@ -3708,3 +3711,8 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
   :root:not(.desk) #feedback .fb-actions { margin: 8px 0 0; }
   :root:not(.desk) #feedback .next-btn { min-height: 0; height: 42px; padding-top: 0; padding-bottom: 0; font-size: 16px; }
 }
+/* 방울 에이전트 (글라스): 머리 칸이 반투명이라 물빛은 따로 */
+:root[data-skin="glass"] { --drop: #9fcdff; }
+:root[data-skin="glass"][data-mode="word"] { --drop: #ffc48a; }
+:root[data-skin="glass"][data-theme="dark"] { --drop: #2f6fb8; }
+:root[data-skin="glass"][data-mode="word"][data-theme="dark"] { --drop: #a8662a; }

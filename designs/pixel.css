@@ -176,4 +176,10 @@
     &.sweep-on:not([data-view="sweep"]) #home #today-note { padding-right: 0; }
     .today:not(.sweep-mode):has(.today-resume:not([hidden])) { --num: 128px; } .today .today-resume { margin-top: 8px; } .today:has(.today-resume:not([hidden])) #today-note { margin-top: 10px; }
   }
+
+  /* ---- 방울 에이전트: 이 디자인에서는 도트 물방울 (js/drop.js의 DOT) ---- */
+  --drop: #7cc8f5; --drop-ink: #1d2440; --drop-dot: 2; --dd-fix: -.083; --dd-k: .77; --seat: 3px;
+  .drop-cv { image-rendering: pixelated; } .dday b { letter-spacing: 0; } .chat-msg.me { margin-top: 22px; }
+  &[data-theme="dark"] { --drop: #5aa9e2; --drop-ink: #0a1030; }
+  @media (min-width: 700px) { --drop-dot: 3; }
 }
