@@ -10,6 +10,7 @@
   &[data-mode="word"] { --desk: #c23b4e; --desk2: #a82f41; --onb2: #ffd9de; --ink: #43101b; --text2: #6b3440; --muted: #8b5963; --line: #f2dfe2; --fill: #f9ebed; --track: #f2dfe2; --primary: #43101b; --primary-soft: #ffe0e4; --ink-line: #43101b; --on-rail: #ffd9de; }
   &[data-theme="dark"] { --done-c: #8a6c10; --dense: #ffffff; --desk: #101a3d; --desk2: #0b1230; --onb: #eef2ff; --onb2: #a9b6e6; --paper: #1f2b58; --metal: #7f8bb3; --ink: #eef2ff; --card: #1f2b58; --text2: #c4cdf0; --muted: #95a1cf; --line: #33417a; --fill: #2b3869; --track: #33417a; --primary: #ffcf33; --primary-soft: #35427a; --on-primary: #2b2200; --field-soft: #5a4b12; --blank: #5a4b12; --ink-line: #ffcf33; --sheet: #1f2b58; --thumb: #33417a; --marker: rgba(255, 207, 51, .4); }
   &[data-mode="word"][data-theme="dark"] { --desk: #33101a; --desk2: #270b13; --onb: #fff0f2; --onb2: #e3a9b3; --paper: #5a2431; --metal: #a87c85; --ink: #fff0f2; --card: #5a2431; --text2: #f0c9d0; --muted: #cc9aa4; --line: #7a3a49; --fill: #6b2e3d; --track: #7a3a49; --primary-soft: #7a3a49; --sheet: #5a2431; --thumb: #7a3a49; --on-rail: #e3a9b3; }
+  &[data-theme="dark"] { --key-bg: color-mix(in srgb, var(--fill) 88%, var(--text)); --key-fn: var(--fill); } /* 앱 키보드도 이 디자인의 색으로 (안 정하면 빈칸의 남색이 나옴) */
 
   .top h1, .label, .hd-day, .day b, .plan b, .plan > *, .prog-num b, .plan-sum-range, .day-head b, .today-go, .btn.big, .menu-row, .tab-name, .set-tabs button, .word-card .qw, .res-stats b { font-family: "Voca Round", "Wanted Sans", sans-serif; font-weight: 400 !important; letter-spacing: 0; }
 
@@ -18,7 +19,8 @@
   .top .icon-btn, .quiz-top .icon-btn { background: transparent; }
   :is(#settings, #plan) .card > .label:first-child, .count, .q-meta, .q-meta .tag:not(.fb-head):not(.warn), .day-head .muted, .day-head button, .day-head span, .lean-bar button, .more-btn, .my-answer { color: var(--onb2); }
   #quiz .count .again { color: var(--sun); } #quiz #q-day { color: var(--onb2); }
-  .q-prompt.my-answer { color: var(--onb); }
+  .q-prompt, #account.welcome :is(.aw-logo, .aw-lead, .acct-skip, .acct-skip *) { color: var(--onb); } #account.welcome .aw-mark .v { stroke: var(--onb); }
+  .sd-day.k-exam :is(.sd-date, .sd-n, .sd-unit) { color: var(--paper); } /* 내 일정표의 시험 칸: 바탕색(책상색)이 잉크 위에서 안 읽힘 */
   .logo-c, #home .logo-c { background: none; border: 0; color: var(--sun); padding: 0; margin: 0; }
   #home > .top, #home:has(> #home-body:not([hidden])) > .top, #home > .top h1, #home > .top .head-right { color: var(--onb) !important; }
   #home .acct-btn.on { background: var(--sun); color: #2b2200; }
@@ -82,6 +84,8 @@
   /* ---- 문제: 카드 한 장 ---- */
   .quiz-top .bar { background: var(--desk2); } .quiz-top .bar-fill { box-shadow: none; background: var(--sun); }
   #quiz .sent { position: relative; padding: 18px 18px 18px 46px; border-radius: 16px; background: radial-gradient(circle at 23px 27px, var(--desk) 7px, transparent 7.7px), var(--paper); }
+  /* 읽기 중심은 채점하면 상자 바탕을 지우는데, 여기선 카드가 없으면 책상색 위에 잉크 글자가 남아 안 읽혀서 카드는 그대로 */
+  &:root[data-quiz="read"] #quiz #q-sentences.answered .sent { background: radial-gradient(circle at 23px 27px, var(--desk) 7px, transparent 7.7px), var(--paper); }
   .sent .en .blank { border: 0; border-bottom: 3px solid var(--sun); border-radius: 6px 6px 0 0; }
   #q-sentences.answered.ok .sent { box-shadow: inset 0 -6px 0 var(--ok); border-radius: 16px; } #q-sentences.answered.bad .sent { box-shadow: inset 0 -6px 0 var(--bad); border-radius: 16px; }
   .choice { border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); justify-content: center; text-align: center; box-shadow: 0 4px 0 color-mix(in srgb, var(--desk2) 80%, #000000); }
@@ -90,12 +94,14 @@
   #res-wrong-label { color: var(--onb2); } .more-btn { background: var(--desk2); color: var(--onb) !important; }
   .pin-row .q-tools .btn { background: var(--desk2); color: var(--onb); } .q-tools .btn { color: var(--onb); }
   #q-sentences { position: relative; }
+  &:root[data-quiz="read"] #quiz #q-sentences.answered .word-card { background: radial-gradient(circle at 34px 34px, var(--desk) 9px, transparent 9.7px), var(--paper); }
   #quiz .word-card { color: var(--ink); box-shadow: none; border-radius: 22px; padding: 40px 20px; background: radial-gradient(circle at 34px 34px, var(--desk) 9px, transparent 9.7px), var(--paper); }
   #quiz #q-sentences:has(> .word-card)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 22px; background: var(--sun); transform: rotate(2.4deg); transform-origin: 34px 34px; }
   #quiz #q-sentences:has(> .word-card) { isolation: isolate; margin: 0 8px 18px 0; }
   .word-card .qw { font-size: calc(54px * var(--fz)); }
   #quiz .word-card .speak { background: var(--fill); }
   .sheet-inner { box-shadow: 0 -10px 40px rgba(5, 10, 40, .35); }
+  &[data-quiz="read"] #quiz .sent .en .blank.typing.active { color: var(--text); } /* 칸이 옅은 바탕이라 노란 칸용 글자색이면 어두울 때 안 보임 */
   .fb-word .w { background: var(--sun); border: 0; border-radius: 10px; color: #2b2200; } .fb-card, .fb-pane .sent { background: var(--fill) !important; } .fb-pane .sent { padding-left: 18px !important; }
   .btn.big { border-radius: 14px; } .fb-actions .btn.primary, .btn.primary.big:not(.stretch) { background: var(--sun); color: #2b2200; }
   .card.res-cheer { background: var(--paper); color: var(--ink); border: 0; border-radius: 22px; }
@@ -107,8 +113,9 @@
   }
   @media (min-width: 700px) {
     .tabbar button { color: var(--on-rail); } .tabbar button.on { color: #2b2200; } .tabbar button.on::before { inset: 0; height: auto; margin: 0; border-radius: 16px; }
-    &:not(.sweep-on) #home .home-main { --hero: 44%; padding-left: var(--gut); padding-top: calc(env(safe-area-inset-top) + 88px); gap: 14px; grid-template-columns: calc(var(--hero) - 28px) minmax(0, 1fr) minmax(0, 1fr); }
-    &:not(.sweep-on) #home .home-main > #card-today { margin: 14px 26px 0 0; top: calc(env(safe-area-inset-top) + 102px); height: calc(100dvh - env(safe-area-inset-top) - 162px); overflow: visible; padding: 24px 26px 26px; }
+    /* 총정리 기간의 모드 홈도 카드가 로고 아래에 놓임 (안 그러면 흰 카드가 흰 로고를 덮음) */
+    &:not([data-view="sweep"]) #home .home-main { --hero: 44%; padding-left: var(--gut); padding-top: calc(env(safe-area-inset-top) + 88px); gap: 14px; grid-template-columns: calc(var(--hero) - 28px) minmax(0, 1fr) minmax(0, 1fr); }
+    &:not([data-view="sweep"]) #home .home-main > #card-today { margin: 14px 26px 0 0; top: calc(env(safe-area-inset-top) + 102px); height: calc(100dvh - env(safe-area-inset-top) - 162px); overflow: visible; padding: 24px 26px 26px; }
     .today .today-head, .today .flow { padding-left: 56px; } .today .today-head .label { font-size: 26px; }
     #card-today:not(.sweep-mode)::after { background: radial-gradient(circle at 44px 46px, var(--desk) 13px, transparent 13.7px), var(--paper); } #card-today:not(.sweep-mode)::before { transform-origin: 44px 46px; transform: rotate(2.4deg); }
     .today-head::before { left: -13px; top: -46px; width: 62px; height: 92px; border-width: 8px; }
@@ -118,7 +125,9 @@
     .days:not(.heat):not(.lines) .day { border-radius: 16px; padding-top: 34px; } .days:not(.heat):not(.lines) .day::before { top: 12px; width: 13px; height: 13px; } .day b { font-size: 23px; }
     #settings .set-tabs button.on { background: var(--sun); color: #2b2200; box-shadow: none; border-radius: 12px; } #settings .set-tabs { background: none; }
     #quiz .sent { padding: 28px 30px 28px 66px; background: radial-gradient(circle at 34px 40px, var(--desk) 10px, transparent 10.7px), var(--paper); }
-    #quiz .word-card { padding: 40px; background: radial-gradient(circle at 50px 50px, var(--desk) 14px, transparent 14.7px), var(--paper); }
+    &:root[data-quiz="read"] #quiz #q-sentences.answered .sent:not(.word-card) { background: radial-gradient(circle at 34px 40px, var(--desk) 10px, transparent 10.7px), var(--paper); }
+    #quiz .word-card, &:root[data-quiz="read"] #quiz #q-sentences.answered .word-card { background: radial-gradient(circle at 50px 50px, var(--desk) 14px, transparent 14.7px), var(--paper); }
+    #quiz .word-card { padding: 40px; }
     .word-card .qw { font-size: calc(96px * var(--fz)); }
     #quiz .choice { border-radius: 18px; }
   }
@@ -129,6 +138,9 @@
     &:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 1; grid-row: 2; } &:not(.sweep-on) #home .home-main > #prog-card { grid-column: 2; grid-row: 2; }
     &:not(.sweep-on) #home .home-main > #home-days { grid-column: 1 / -1; grid-row: 3; display: flex; flex-direction: column; } &:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / -1; grid-row: 4; }
     &:not(.sweep-on) #home .home-main:has(> #resume-card:not([hidden])) { grid-template-rows: auto auto auto 1fr auto; }
+    /* '홈 간단히 보기'를 끄거나 계획 카드를 숨기면 계획 · 외운 수 두 칸이 없음: 빈자리를 남은 칸이 채우고, 학습 범위 · 문제 카드는 아래에 한 줄씩 */
+    &:not(.sweep-on) #home .home-main > :is(#card-range, #card-kind, #regular-opts) { grid-column: 1 / -1; }
+    &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #home-menu { grid-row: 2; }
     .hd-grid { flex: 1; grid-auto-rows: minmax(58px, 1fr); } .hd-day { height: auto; } #range-practice { grid-template-columns: 1fr 1fr; }
     .today .plan b, .today.go .plan b { font-size: var(--num, 220px); } .today .plan:has(> :nth-child(2)) { --num: 130px; } .today.go .today-go { margin-top: 10px; }
   }

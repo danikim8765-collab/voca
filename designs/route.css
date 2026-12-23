@@ -13,12 +13,14 @@
     --on-primary: #06251b; --on-field: #06251b; --blank: #10151a; --sheet: #1a2127; --rail: #10151a; --on-rail: #a7b6b1; --marker: #e2c12c;
   }
   &[data-mode="word"][data-theme="dark"] { --route: #ff9552; --route-soft: #43291a; --off: #463b34; --bg: #15110f; --card: #211b18; --text: #f7efe9; --text2: #d3c4ba; --muted: #a39489; --line: #342b26; --fill: #322923; --on-primary: #2b1202; --on-field: #2b1202; --blank: #15110f; --sheet: #211b18; --rail: #15110f; }
+  &[data-theme="dark"] { --key-bg: color-mix(in srgb, var(--fill) 88%, var(--text)); --key-fn: var(--fill); } /* 앱 키보드도 이 디자인의 색으로 (안 정하면 빈칸의 남색이 나옴) */
 
   .logo-c { background: none !important; color: inherit !important; border: 0; padding: 0; margin: 0; position: relative; }
   #home .logo-c { box-shadow: none; }
   .logo-c::after { content: ""; position: absolute; left: 50%; top: 50%; width: .24em; height: .24em; margin: -.13em 0 0 -.08em; border-radius: 50%; background: var(--route); }
   #home > .top, #home:has(> #home-body:not([hidden])) > .top { color: var(--text) !important; }
   #home > .top h1 { color: var(--text); }
+  &[data-phase="keep"][data-view="sweep"] #home > .top h1 { color: #ffffff; } /* 시험 주간: 남색 칸 위 */
   #home .acct-btn, #home .mode-switch { background: var(--fill); }
   #home .acct-btn.on { background: var(--route); color: var(--on-primary); }
 
@@ -118,6 +120,7 @@
   #quiz .sent { background: none; padding-left: 0; padding-right: 0; border-radius: 0; }
   #quiz #q-sentences > .sent + .sent { border-top: 2px solid var(--line); padding-top: 22px; }
   .sent .en .blank { border: 4px solid var(--route); border-radius: 99px; background: var(--bg); padding: 0 14px; line-height: 1.35; }
+  .sent .en .blank.typing.active { color: var(--text); } /* 칸이 바탕색이라 채운 칸용 흰 글자면 안 보임 */
   #q-sentences.answered.ok .sent, #q-sentences.answered.bad .sent, #q-sentences.answered.copied .sent, #q-sentences.answered.hint .sent { box-shadow: none; }
   #q-sentences.answered.ok .blank.filled { border-color: var(--ok); background: var(--ok); color: var(--on-ok); }
   #q-sentences.answered.bad .blank.filled { border-color: var(--bad); background: var(--bad); color: var(--on-bad); }
@@ -172,9 +175,16 @@
     .today .plan:has(> :nth-child(2)) b { font-size: clamp(76px, 10vw, 120px) !important; }
     .today.go:not(.sweep-mode) .go-row { flex-wrap: nowrap; align-items: flex-end; }
     .today.go .today-go { flex: 0 0 auto; margin: 0 0 6px; min-height: 68px; padding: 0 24px 0 32px; }
+    &:not(.sweep-on) #home .home-main > #card-today.go { grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.25fr); } /* 왼쪽 칸은 숫자(둘일 수도) + 버튼만큼: 버튼이 노선을 덮지 않게 */
+    .today.go:not(.sweep-mode) .plan > * { white-space: nowrap; }
     &:not(.sweep-on) #home .home-main > #home-days { grid-column: 1 / -1; grid-row: 2; padding: 10px 0; display: flex; flex-direction: column; }
     &:not(.sweep-on) #home .home-main > #plan-sum-card { grid-column: 1; } &:not(.sweep-on) #home .home-main > #prog-card { grid-column: 2; } &:not(.sweep-on) #home .home-main > #home-menu { grid-column: 3; }
     #range-practice { grid-template-columns: 1fr; height: 100%; }
+    /* '홈 간단히 보기'를 끄거나 계획 카드를 숨기면 계획 · 외운 수 두 칸이 없음: 빈자리를 남은 칸이 채우고, 학습 범위 · 문제 카드는 아래에 한 줄씩 */
+    &:not(.sweep-on) #home .home-main > :is(#card-range, #card-kind, #regular-opts) { grid-column: 1 / -1; }
+    &:not(.sweep-on) #home .home-main:has(> #card-range) > #home-menu, &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / -1; }
+    &:not(.sweep-on) #home .home-main:has(> #card-range) #range-practice, &[data-hide~="plan"]:not(.sweep-on) #home #range-practice { grid-template-columns: 1fr 1fr; }
+    &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #home-menu { align-self: start; } &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #prog-card { grid-column: 2 / -1; }
     .hd-grid { flex: 1; align-content: space-evenly; }
     .hd-day { height: clamp(74px, 9.4vh, 116px); font-size: 18px; padding-top: 46px; }
     .hd-day::before { height: 16px; top: 16px; }

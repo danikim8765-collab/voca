@@ -88,8 +88,17 @@ const load = (k, def) => {
   try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; }
 };
 const save = (k, v) => {
-  try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; }
+  try { localStorage.setItem(k, JSON.stringify(v)); if (k === KEY.stats) fullSaid = 0; return true; } catch { if (KEEP_KEYS.includes(k)) saveFailed(); return false; }
 };
+// 저장 공간이 꽉 차서 학습 기록이 안 남았을 때: 조용히 넘어가면 앱을 닫는 순간 사라지므로 알려 줌.
+// 이 화면(메모리)에는 기록이 살아 있어서 그때 백업을 저장하면 다 담김. 문제마다 뜨지 않게 3분에 한 번만, 기록은 아무것도 안 지움
+const KEEP_KEYS = [KEY.stats, KEY.session, KEY.marks];
+let fullSaid = 0;
+function saveFailed() {
+  if (Date.now() - fullSaid < 180000) return;
+  fullSaid = Date.now();
+  setTimeout(() => toast('저장 공간이 꽉 차서 기록이 저장되지 않았어요 · 앱을 닫기 전에 설정 > 연결에서 백업을 저장해 두세요', 7000), 600); // 정답 시트가 올라온 다음에
+}
 
 // 버그 신고에 붙일 최근 오류 (두 모드가 같이 씀, 이 기기에만)
 const ERR_KEY = 'voca.errlog.v1';
@@ -609,6 +618,7 @@ function renderTabs() {
   if (current === 'coach' && !shown.coach) goHome();
 }
 function openTab(tab) {
+  checkNewDay();
   // 총정리 기간의 홈 버튼은 총정리 홈으로 (모드 홈에 있었어도)
   if (tab === 'home' && modeHome && inSweep()) { setHomeView('sweep'); if (current === 'home') return; }
   if (tab === current && tab !== 'list') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -713,7 +723,7 @@ function startTour() {
 }
 function goHome(viaHistory = true) {
   if (viaHistory && current !== 'home' && history.state && history.state.s) { history.back(); return; }
-  if (updateReady && !coachTalking) { location.reload(); return; } // 에이전트가 답하는 중이면 다음에 (답이 끊기지 않게)
+  if (updateReady && !coachTalking && !unsavedInput()) { location.reload(); return; } // 에이전트가 답하는 중이거나 쓰던 글이 있으면 다음에 (답이 끊기거나 글이 사라지지 않게)
   show('home', false);
   renderHome();
 }
@@ -1270,11 +1280,17 @@ function barTo(fill, ratio) {
   const r = Math.max(0, Math.min(1, ratio || 0));
   fillTo(fill, r, r > 0 ? `max(var(--bar-min, 8px), ${(r * 100).toFixed(2)}%)` : '0');
 }
+let homeDay = ''; // 홈을 마지막으로 그린 날 (새벽 4시에 바뀜)
+// 앱을 켜 둔 채 날이 바뀌면 어제의 할 일·복습 개수·D-n이 남아 있어서 다시 그림 (앱으로 돌아올 때 · 1분마다 · 탭을 누를 때)
+function checkNewDay() {
+  if (homeDay && homeDay !== dateStr() && (current === 'home' || current === 'days')) renderHome();
+}
 function renderHome() {
   checkMainSwitch();
   renderTabs();
   syncSchedBtns();
   if (!words.length) return;
+  homeDay = dateStr();
   const last = days[days.length - 1];
   if (!days.includes(settings.from)) settings.from = days[0];
   if (!days.includes(settings.to)) settings.to = last;
@@ -1329,6 +1345,7 @@ function renderHome() {
   const sumBox = $('#plan-sum');
   sumBox.innerHTML = '';
   const kn = k => (k === 'type' ? '직접 입력' : '4지선다');
+  const sweepTxt = dateStr() === settings.exam ? '오늘 시험' : '총정리 중'; // 시험 당일은 총정리가 아님 (inSweep도 시험 전날까지)
   sumBox.append(el('b', 'plan-sum-range', lo === hi ? `DAY ${lo}` : `DAY ${lo}~${hi}`), el('span', 'plan-sum-desc', inSweep() ? [
     `${inKeep() ? '시험 주간 · 감 유지' : '총정리 중'} · 시험 ${fmtDay(settings.exam)}`, `단어 ${kn(sweepKind('w'))}`, `예문 ${kn(sweepKind('e'))}`,
   ].join(' · ') : [
@@ -1336,8 +1353,8 @@ function renderHome() {
     ...(settings.reviewMix ? ['복습 섞어서'] : []),
     ...(!WORD && !settings.showKo ? ['해석 가림'] : []),
     ...(!mainIsCsv() ? [`주 단어장 ${bookName(mainBook())}`, mainSpansNow()[0].to ? `${shortDay(mainSpansNow()[0].to)}까지 단어책 쉼` : '단어책 쉼'] : coachActive()
-      ? (dateStr() < goalDate() ? [`에이전트 · 새 단어 ${todayNewTarget()}`, `${fmtDay(lastLearnDay())}까지`] : ['에이전트 · 총정리 중'])
-      : [settings.newPerDay ? `새 단어 ${settings.newPerDay}` : '새 단어 쉬는 중', ...(!sweepOn() ? [] : dateStr() < goalDate() ? [`${fmtDay(addDays(goalDate(), -1))}까지`] : ['총정리 중'])]),
+      ? (dateStr() < goalDate() ? [`에이전트 · 새 단어 ${todayNewTarget()}`, `${fmtDay(lastLearnDay())}까지`] : [`에이전트 · ${sweepTxt}`])
+      : [settings.newPerDay ? `새 단어 ${settings.newPerDay}` : '새 단어 쉬는 중', ...(!sweepOn() ? [] : dateStr() < goalDate() ? [`${fmtDay(addDays(goalDate(), -1))}까지`] : [sweepTxt])]),
   ].join(' · ')));
   $('#wrong-count').textContent = wrong || '';
   $('#btn-wrong').disabled = !wrong || $('#range-practice').classList.contains('dim');
@@ -3267,7 +3284,7 @@ function openCoachChat() {
     sync.soon();
     if (open) draw();
     // 답을 받는 동안 미룬 새 버전: 앱을 나가 있으면 지금 (답은 저장됨), 아니면 홈으로 갈 때
-    if (updateReady && document.hidden && current !== 'quiz') location.reload();
+    if (document.hidden && canReload()) location.reload();
   };
   // 이 기기에서 보낸 말에 답을 못 받고 앱이 꺼졌으면(새로고침·폰이 앱을 닫음) 다시 열 때 이어 받음
   const resumePending = () => {
@@ -3721,7 +3738,7 @@ function renderSched() {
   for (const x of days) {
     const v = L[x.day], pin = v != null && typeof v === 'object';
     const ph = PHASE[x.kind] || PHASE[kindOn(x.day, fc)] || ['', ''];
-    const c = el('button', `sd-day k-${x.kind} ${ph[0]}` + (pin ? ' pinned' : '') + (x.day === today ? ' today' : '') + (schedEdit === x.day ? ' editing' : ''));
+    const c = el('button', `sd-day k-${x.kind} ${ph[0]}` + (pin ? ' pinned' : '') + (x.day === today ? ' is-today' : '') + (schedEdit === x.day ? ' editing' : ''));
     c.type = 'button';
     c.dataset.lvl = x.kind === 'exam' || x.kind === 'rest' || x.kind === 'pause' ? 0 : Math.min(3, Math.ceil(3 * x.problems / max));
     const dd = +x.day.slice(8);
@@ -4760,7 +4777,7 @@ function renderSynQuestion(w) {
   const box = $('#q-sentences');
   box.className = '';
   box.innerHTML = '';
-  box.appendChild(synCard(sq, w, false));
+  box.appendChild(synCard(sq, w, false)); fitQw();
   // 힌트: 예문이면 해석, 아니면 단어 뜻
   const mEl = $('#q-meaning');
   mEl.textContent = sq.sentence ? sq.sentence.ko || meaningText(w) : `뜻: ${meaningText(w)}`;
@@ -4883,7 +4900,7 @@ function showSynFeedback(correct, given, kind, label) {
   const box = $('#q-sentences');
   box.innerHTML = '';
   box.className = 'answered ' + state;
-  box.appendChild(synCard(sq, w, true));
+  box.appendChild(synCard(sq, w, true)); fitQw();
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
   $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
@@ -5092,7 +5109,7 @@ window.addEventListener('resize', () => {
   const [w, h] = placeSize;
   if (w === window.innerWidth && Math.abs(h - window.innerHeight) < 90) { moreBelow(); return; }
   placeSize = [window.innerWidth, window.innerHeight];
-  if (current === 'quiz') placeChoices();
+  if (current === 'quiz') { fitQw(); placeChoices(); }
   if (!$('#feedback').hidden) fitFbWord();
 });
 
@@ -5144,7 +5161,7 @@ function renderWordQuestion(w, key = w.id) {
   const box = $('#q-sentences');
   box.className = '';
   box.innerHTML = '';
-  box.appendChild(wordCard(w));
+  box.appendChild(wordCard(w)); fitQw();
   const mEl = $('#q-meaning');
   mEl.textContent = wordHint(w);
   mEl.hidden = true;
@@ -6048,7 +6065,7 @@ function showFeedback(correct, given, kind, label) {
   const box = $('#q-sentences');
   box.innerHTML = '';
   box.className = 'answered ' + state;
-  if (qWord()) box.appendChild(wordCard(w));
+  if (qWord()) { box.appendChild(wordCard(w)); fitQw(); }
   else {
     [[q.b1, w.ex1ko], [q.b2, w.ex2ko]].forEach(([b, ko], i) => {
       if (b && b.segs.length) box.appendChild(sentenceCard(b, ko, i + 1, true, state === 'bad', w, i ? w.ex2src : w.ex1src));
@@ -6414,6 +6431,18 @@ function fitFbWord() {
   if (!shrink() && !$('#fb-coach').hidden) { head.classList.add('tight'); shrink(); }
   w.style.whiteSpace = '';
 }
+// 단어 모드 문제 단어: 낱말 하나가 칸보다 길면 'alongsid / e'처럼 끊기지 않게 글자를 줄임 (띄어쓰기에서는 그대로 줄이 바뀜)
+function fitQw() {
+  for (const w of document.querySelectorAll('#q-sentences .word-card .qw')) {
+    const s = w.style;
+    s.cssText = 'width: 100%';
+    const room = w.offsetWidth; // 이 디자인에서 쓸 수 있는 폭 (최대 폭 · 안쪽 여백까지 든 값)
+    s.cssText = 'width: min-content; max-width: none; word-break: normal; overflow-wrap: normal';
+    const need = w.offsetWidth, size = parseFloat(getComputedStyle(w).fontSize);
+    s.cssText = need > room && room > 0 ? `font-size: ${Math.max(18, Math.floor(size * room / need) - 1)}px` : '';
+  }
+}
+document.fonts?.addEventListener?.('loadingdone', () => { if (current === 'quiz') fitQw(); }); // 디자인 글꼴이 늦게 오면 폭이 달라짐
 // 정답 시트 탭: 탭마다 시트 크기·모양이 다름 (style.css #feedback[data-tab]).
 // 뜻 = 내용만큼 낮게, 예문 = 조금 더 높게, AI = 대화창처럼 높게(빠른 질문·입력칸은 위에 고정, 이야기만 스크롤)
 // 바꿀 때 높이가 툭 바뀌지 않게 지금 높이에서 새 높이로 미끄러지듯 (높이 대신 위치(transform)를 움직임: 매 장면 배치를 다시 하지 않게)
@@ -9070,24 +9099,35 @@ loadData(quickTexts.length ? quickTexts : null).then(changed => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') { if (words.length) sync.now(); return; }
+  checkNewDay();
   checkUpdate();
   if (words.length) sync.now();
 });
+setInterval(() => { if (!document.hidden) checkNewDay(); }, 60000);
 
 // 홈 화면 앱은 계속 켜져 있어서 새 버전이 안 보일 수 있음 → 앱을 열 때·앱으로 돌아올 때 확인
 let updateReady = false;
+// 쓰던 글·사진이 있는지 (새로고침하면 사라짐): 내 단어 올리기는 다른 화면에 가 있어도, 나머지(신고·에이전트·로그인·키 …)는 보이는 입력칸만. 단어장 찾기는 빼고
+function unsavedInput() {
+  if (myShots.length || myDraft || $('#my-typed').value.trim() || $('#my-text').value.trim()) return true;
+  return [...document.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="password"]')]
+    .some(x => x.id !== 'book-search' && x.value.trim() && x.value !== x.defaultValue && x.offsetParent);
+}
+// 퀴즈 중·에이전트가 답하는 중·쓰던 글이 있으면 새로고침을 미룸: 홈으로 갈 때(goHome)나 앱으로 돌아올 때 다시 봄
+const canReload = () => updateReady && current !== 'quiz' && !coachTalking && !unsavedInput();
 async function latestVersion() {
   const res = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
   return res.ok ? (await res.text()).trim() : '';
 }
 async function checkUpdate() {
+  if (updateReady) { if (canReload()) location.reload(); return; }
   try {
     const v = await latestVersion();
     if (v && v !== APP_VERSION) {
       // 같은 새 버전으로는 한 번만 자동 새로고침 (혹시 옛 파일이 계속 오면 무한 새로고침 방지)
       try { if (sessionStorage.getItem('voca.reloadFor') === v) return; sessionStorage.setItem('voca.reloadFor', v); } catch {}
       updateReady = true;
-      if (current !== 'quiz' && !coachTalking) location.reload(); // 퀴즈 중·에이전트가 답하는 중이면 끝나고(홈으로 갈 때) 새로고침
+      if (canReload()) location.reload();
     }
   } catch {}
 }

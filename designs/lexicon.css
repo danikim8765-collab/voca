@@ -13,6 +13,7 @@
     --primary: #e9edef; --primary-soft: #2c2d50; --on-primary: #14171a; --field: #e9edef; --field-soft: #30373c; --on-field: #14171a; --ink-line: #e9edef; --sheet: #1d2226; --on-rail: #e9edef; --marker: rgba(148, 146, 255, .42);
   }
   &[data-mode="word"][data-theme="dark"] { --spot: #6fd3c8; --marker: rgba(80, 200, 185, .36); --primary-soft: #1d3d3b; }
+  &[data-theme="dark"] { --key-bg: color-mix(in srgb, var(--fill) 88%, var(--text)); --key-fn: var(--fill); } /* 앱 키보드도 이 디자인의 색으로 (안 정하면 빈칸의 남색이 나옴) */
 
   :is(body, button, input, select, textarea) { font-family: "Voca Serif", "Noto Serif KR", "Nanum Myeongjo", serif; }
   :is(h1, .label) { letter-spacing: -.02em; }
@@ -21,6 +22,7 @@
   #home > .top, #home:has(> #home-body:not([hidden])) > .top { color: var(--text) !important; }
   #home > .top h1 { color: var(--text); }
   #home .top h1 .sub { font-style: normal; }
+  &[data-phase="keep"][data-view="sweep"] #home:has(> #home-body:not([hidden])) > .top, &[data-phase="keep"][data-view="sweep"] #home > .top h1 { color: #ffffff !important; } /* 시험 주간: 남색 칸 위 */
   #home .acct-btn, #home .mode-switch { background: none; }
   #home .mode-thumb { background: none; border-bottom: 3px solid var(--text); border-radius: 0; }
 
@@ -39,6 +41,7 @@
   .today .plan b, .today.go .plan b { font-weight: 900; letter-spacing: -.06em; line-height: .9; margin-bottom: 8px; font-size: var(--num, 168px); }
   .today .plan > div, .today .plan > .editable { font-size: 17px; }
   .today.go .today-go { background: var(--rule); color: var(--bg); border-radius: 0; font-weight: 900; }
+  .today:not(.sweep-mode) .tag.dday { color: var(--bg); } /* 오늘 칸 바탕이 투명이라 그 색을 글자로 못 씀 */
   .today .btn.primary:not(.stretch) { color: var(--on-primary); background: var(--primary); }
   .today .seg button.on { color: var(--on-primary); background: var(--primary); }
   .today #today-note { opacity: 1; color: var(--text2); }
@@ -62,7 +65,7 @@
      외운 만큼은 먹, 보기만 한 만큼은 동심원 결, 아직인 데는 가는 윤곽선만.
      채움은 위쪽에 숨은 반원을 중심으로 돌려 내리는 것이라 가장자리가 또렷하고 transform만 움직임 */
   #prog-card .bar, .hd-arc, .days:not(.heat):not(.lines) .day .bar { display: block; position: relative; box-sizing: border-box; width: var(--moon-w); height: calc(var(--moon-w) / 2); inset: auto; z-index: auto; margin: 0; border: solid var(--arc-line, var(--rule)); border-width: 0 1.5px 1.5px; border-radius: 0 0 var(--moon-w) var(--moon-w); background: none; overflow: hidden; }
-  #range-bar, .hd-arc i, .days:not(.heat):not(.lines) .day .bar-fill { --arc: 1; position: absolute; left: -1px; bottom: 100%; box-sizing: border-box; width: calc(100% + 2px) !important; height: calc(100% + 1px); border-radius: var(--moon-w) var(--moon-w) 0 0; background: var(--arc-ink, var(--rule)); opacity: 1; transform-origin: 50% 100%; transform: rotate(calc(var(--v, 0) * -180deg)); transition: transform var(--t-move) var(--ease); }
+  #prog-card #range-bar, .hd-arc i, .days:not(.heat):not(.lines) .day .bar-fill { --arc: 1; position: absolute; left: -1px; bottom: 100%; box-sizing: border-box; width: calc(100% + 2px) !important; height: calc(100% + 1px); border-radius: var(--moon-w) var(--moon-w) 0 0; background: var(--arc-ink, var(--rule)); opacity: 1; transform-origin: 50% 100%; transform: rotate(calc(var(--v, 0) * -180deg)); transition: transform var(--t-move) var(--ease); }
   .hd-arc i.seen, .days:not(.heat):not(.lines) .day .bar-fill.seen { border-bottom: 1.5px solid var(--arc-ink, var(--rule)); background: repeating-radial-gradient(circle at 50% 100%, transparent 0 2.6px, var(--arc-ink, var(--rule)) 3px 3.6px, transparent 4px); }
 
   .home-days { display: block; }
