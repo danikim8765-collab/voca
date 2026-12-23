@@ -165,7 +165,8 @@ class Behind {
     const walk = (el, clip, sc, ord) => {
       const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || el.dataset?.nolens != null) return;
       if (cs.zIndex !== 'auto' && (cs.position !== 'static' || ord.length)) ord = [...ord, +cs.zIndex];
-      const r = el.getBoundingClientRect(), x = r.left - O.left, y = r.top - O.top;
+      let r = el.getBoundingClientRect(); if (el.dataset?.lens != null) { const w = el.offsetWidth; r = { left: r.left + r.width / 2 - w / 2, top: r.top, width: w, height: r.height }; } // 방울 뒤에 줄어들어 숨은 줄표도 늘 제 크기로 비침
+      const x = r.left - O.left, y = r.top - O.top;
       if (clip && (y > clip.y + clip.h + 40 || y + r.height < clip.y - 40)) return;
       const rad = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(v => Math.min(parseFloat(v) || 0, r.height / 2));
       const a = parseFloat(cs.opacity);
@@ -273,7 +274,7 @@ export class Drop {
   colors() {
     const cs = getComputedStyle(document.documentElement), p = this.p2 = this.p2 || document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const rgb = this.rgb = v => { p.clearRect(0, 0, 1, 1); p.fillStyle = v; p.fillRect(0, 0, 1, 1); return [...p.getImageData(0, 0, 1, 1).data].slice(0, 3).map(n => n / 255); };
-    this.cField = rgb(cs.getPropertyValue('--field').trim() || '#9ad2ff'); this.cBg = rgb(cs.getPropertyValue('--bg').trim() || '#fff');
+    this.cBg = rgb(cs.getPropertyValue('--bg').trim() || '#fff'); p.fillStyle = cs.getPropertyValue('--field').trim() || '#9ad2ff'; p.fillRect(0, 0, 1, 1); this.cField = [...p.getImageData(0, 0, 1, 1).data].slice(0, 3).map(n => n / 255); // 글라스의 머리 칸은 반투명이라 바탕 위에 겹쳐서 읽음
     this.cDrop = rgb(getComputedStyle(this.cv).color); this.cInk = rgb(cs.getPropertyValue('--drop-ink').trim() || '#0e1836'); // 물빛은 디자인마다 (style.css --drop)
     this.cOut = rgb(cs.getPropertyValue('--drop-out').trim() || '#fff'); this.hasOut = !!cs.getPropertyValue('--drop-out').trim();
     const night = document.documentElement.dataset.theme === 'dark', lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
