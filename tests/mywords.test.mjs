@@ -466,3 +466,39 @@ test('권·주차·DAY: 두 기기 합치기는 소속(bk)과 같은 쪽 · 단�
   const out = removeFromBook(two, { key: 'demand' }, 'r', 4000).store;
   assert.deepEqual(bookUnits(out.my.demand), { s: ['1-1-5'] });
 });
+
+test('권·주차·DAY 단어장의 학습 범위: 고르기 · 이름 · 새 DAY 따라가기', async () => {
+  const { unitRange, packRange, unitRangeLabel, cleanRanges, myCfg } = await import('../js/mywords.js');
+  const codes = ['1-1-1', '1-1-2', '1-2-1', '1-2-2', '1-10-1', '2-1-1', '2-1-2'];
+  assert.deepEqual(unitRange(codes, null), { from: '1-1-1', to: '2-1-2' });
+  assert.deepEqual(unitRange(codes, { from: '1-2-1', to: '1-10-1' }), { from: '1-2-1', to: '1-10-1' });
+  assert.deepEqual(unitRange(codes, { from: '1-10-1', to: '1-2-1' }), { from: '1-2-1', to: '1-10-1' }, '거꾸로 골라도');
+  assert.deepEqual(unitRange(codes, { from: '3-1-1', to: '3-1-2' }), { from: '1-1-1', to: '2-1-2' }, '범위의 단어가 다 지워졌으면 전부');
+  assert.equal(unitRange([], null), null, '매일 올리는 단어장은 범위가 없음');
+  // 끝까지 골라 두면 새 DAY를 올려도 따라감, 가운데까지 골랐으면 그대로
+  assert.equal(packRange(codes, '1-1-1', '2-1-2'), null);
+  const open = packRange(codes, '2-1-1', '2-1-2');
+  assert.deepEqual(open, { from: '2-1-1', to: '' });
+  assert.equal(unitRange([...codes, '2-1-3'], open).to, '2-1-3');
+  assert.equal(unitRange([...codes, '2-1-3'], packRange(codes, '1-1-1', '1-2-2')).to, '1-2-2');
+  const L = (a, b) => unitRangeLabel(codes, { from: a, to: b });
+  assert.equal(L('1-1-1', '2-1-2'), '1~2권 전체');
+  assert.equal(L('1-1-1', '1-2-2'), '1권 1~2주차');
+  assert.equal(L('1-2-1', '1-2-2'), '1권 2주차');
+  assert.equal(L('1-1-1', '1-1-1'), '1권 1주차 DAY 1');
+  assert.equal(L('1-1-2', '1-2-1'), '1권 1주차 DAY 2 ~ 2주차 DAY 1');
+  assert.equal(L('1-10-1', '2-1-2'), '1권 10주차 ~ 2권 1주차');
+  assert.deepEqual(cleanRanges({ a: { from: 'x', to: '1-1-1' }, b: { from: '', to: '' }, c: null }), { a: { from: '', to: '1-1-1' } });
+  assert.deepEqual(myCfg({}).rg, {});
+});
+
+test('범위 밖 단어는 기다림: 매일 올리는 단어장에도 들었거나 권 없이 올렸으면 바로 배움', async () => {
+  const { waitsForRange, deleteBook } = await import('../js/mywords.js');
+  const range = () => ({ from: '1-1-1', to: '1-1-2' }), D = ['2026-12-01'];
+  assert.equal(waitsForRange({ u: D }, { u: ['1-2-1'] }, range), true);
+  assert.equal(waitsForRange({ u: D }, { u: ['1-1-2', '1-2-1'] }, range), false, '한 자리라도 범위 안');
+  assert.equal(waitsForRange({ u: D, day: D }, { u: ['1-2-1'] }, range), false);
+  assert.equal(waitsForRange({ u: D }, {}, range), false);
+  const s = deleteBook({ my: {}, hit: {}, books: {}, cfg: { main: '', rg: { a: { from: '1-1-1', to: '' }, b: { from: '1-2-1', to: '' } }, at: 1 } }, 'a', 5).store;
+  assert.deepEqual(s.cfg.rg, { b: { from: '1-2-1', to: '' } });
+});

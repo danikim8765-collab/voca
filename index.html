@@ -185,7 +185,7 @@
 
       <!-- 아이패드·넓은 화면에만: 학습 범위의 DAY를 잔디 칸으로 (칸을 누르면 그 DAY 단어장, 제목을 누르면 진도 탭. app.js renderHomeDays) -->
       <div class="card home-days" id="home-days">
-        <button class="hd-head" id="btn-home-days" type="button"><span class="label">DAY별 진도</span><i class="chev" aria-hidden="true">›</i></button>
+        <button class="hd-head" id="btn-home-days" type="button"><span class="label" id="home-days-t">DAY별 진도</span><i class="chev" aria-hidden="true">›</i></button>
         <div class="hd-grid" id="home-days-grid"></div>
       </div>
 
@@ -254,6 +254,24 @@
     </header>
     <div class="card" id="card-range">
       <div class="label">학습 범위</div>
+      <!-- 주 단어장이 내 단어장일 때 (app.js renderRangeCard): 권·주차·DAY 단어장은 범위를 고르고, 매일 올리는 단어장은 전체 -->
+      <div id="range-my" hidden>
+        <div id="range-units">
+          <div class="range">
+            <select id="unit-from" aria-label="시작 권·주차·DAY"></select>
+            <span>~</span>
+            <select id="unit-to" aria-label="끝 권·주차·DAY"></select>
+          </div>
+          <div class="chips" id="unit-chips">
+            <button class="chip" data-range="last">최신 DAY</button>
+            <button class="chip" data-range="week">최신 주차</button>
+            <button class="chip" data-range="all">전체</button>
+          </div>
+        </div>
+        <b class="range-all" id="range-all"></b>
+        <div class="muted range-sum" id="range-my-sum"></div>
+      </div>
+      <details class="set-more" id="range-csv" open><summary id="range-csv-t" hidden></summary>
       <div class="range">
         <select id="day-from" aria-label="시작 DAY"></select>
         <span>~</span>
@@ -265,6 +283,7 @@
         <button class="chip" data-range="all">전체</button>
       </div>
       <div class="muted range-sum" id="range-sum"></div>
+      </details>
     </div>
 
     <div class="card" id="card-kind">
