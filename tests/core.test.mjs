@@ -1531,3 +1531,15 @@ test('초기화 되돌리기: 다른 기기·서버에 남은 초기화 시각�
   const r = restoreStats(old, { a: { ...S(700), st: 0 }, c: S(710) });
   assert.equal(r.a.st, 2); assert.equal(r.a.s, 701); assert.equal(r.b.s, 110); assert.ok(r.c);
 });
+
+test('DAY 기록 지우기 되돌리기: 마지막에 본 때는 그대로, 다른 기기에 남은 지운 표시를 이김', async () => {
+  const { mergeProgress, reviveStats } = await import('../js/core.js');
+  const S = s => ({ st: 2, c: 1, w: 0, due: '2026-12-30', f: '2026-12-01', s }), old = { a: S(100), b: S(110) };
+  const gone = { a: { del: 1, s: 500 }, b: { del: 1, s: 500 }, z: S(90) };
+  const back = reviveStats(old, gone, 600);
+  assert.equal(back.a.s, 100); assert.ok(back.z);
+  for (const m of [mergeProgress({ stats: back }, { stats: gone }), mergeProgress({ stats: gone }, { stats: back })]) { assert.equal(m.stats.a.s, 100); assert.ok(!m.stats.b.del); }
+  assert.ok(mergeProgress({ stats: back }, { stats: { a: { del: 1, s: 700 } } }).stats.a.del, '그 뒤에 또 지우면 지워짐');
+  assert.equal(mergeProgress({ stats: back }, { stats: { a: S(800) } }).stats.a.s, 800, '그 뒤에 푼 게 이김');
+  assert.equal(mergeProgress({ stats: back }, { resetAt: 900, stats: {} }).stats.a, undefined);
+});

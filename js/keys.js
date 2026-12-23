@@ -95,6 +95,17 @@ const NAMES = {
   NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num *', NumpadDivide: 'Num /', NumpadDecimal: 'Num .',
   Lang1: '한/영', Lang2: '한자', HangulMode: '한/영', HanjaMode: '한자',
 };
+// 말로 부른 키 이름 → 자리 이름 ('스페이스' → Space, 'h' → KeyH, '없음' → ''). 모르는 말이면 null
+const SAID = { 스페이스: 'Space', 스페이스바: 'Space', spacebar: 'Space', 띄어쓰기: 'Space', 이스케이프: 'Escape', escape: 'Escape', 시프트: 'Shift', 컨트롤: 'Control', 알트: 'Alt', control: 'Control', 커맨드: 'Meta', 백스페이스: 'Backspace', 딜리트: 'Delete',
+  위: 'ArrowUp', 아래: 'ArrowDown', 왼쪽: 'ArrowLeft', 오른쪽: 'ArrowRight', 위쪽: 'ArrowUp', 아래쪽: 'ArrowDown' };
+export function keyFromText(v) {
+  const t = String(v == null ? '' : v).trim().replace(/\s*(키|화살표( ?키)?)$/, '').trim(), lo = t.toLowerCase().replace(/\s+/g, '');
+  if (/^(없음|none|없애기|지우기)$/.test(lo)) return '';
+  if (/^[a-z]$/.test(lo)) return 'Key' + lo.toUpperCase();
+  if (/^\d$/.test(lo)) return 'Digit' + lo;
+  const code = SAID[lo] || Object.keys(NAMES).find(c => NAMES[c].toLowerCase().replace(/\s+/g, '') === lo || c.toLowerCase() === lo) || (/^(key[a-z]|digit\d)$/.test(lo) ? lo[0].toUpperCase() + lo.slice(1, -1) + lo.slice(-1).toUpperCase() : '');
+  return code && !FIXED_KEYS.includes(code) ? code : null;
+}
 export function keyLabel(code) {
   if (!code) return '없음';
   if (/^Key[A-Z]$/.test(code)) return code[3];

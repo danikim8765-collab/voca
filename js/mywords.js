@@ -133,6 +133,18 @@ export function packRange(codes, from, to) {
   const r = { from: a === codes[0] ? '' : a, to: b === codes[codes.length - 1] ? '' : b };
   return r.from || r.to ? r : null;
 }
+/** 말로 정한 범위 → 'from~to' (있는 자리로 맞춤). '1-2~1-3'처럼 주차까지만, '1~2'처럼 권만 써도 됨, 'all'은 전부. 없는 자리면 null */
+export function parseUnitRange(codes, v) {
+  const t = String(v || '').replace(/\s+/g, '').replace(/[〜∼–]/g, '~');
+  if (!codes.length) return null;
+  if (/^(all|전체|전부)$/.test(t)) return `${codes[0]}~${codes[codes.length - 1]}`;
+  const ps = t.split('~');
+  if (ps.length > 2 || !ps.every(x => /^\d{1,2}(-\d{1,2}){0,2}$/.test(x))) return null;
+  const hit = x => codes.filter(c => c === x || c.startsWith(x + '-')), a = hit(ps[0]), b = hit(ps[ps.length - 1]);
+  if (!a.length || !b.length) return null;
+  const all = [...a, ...b].sort(unitCmp);
+  return `${all[0]}~${all[all.length - 1]}`;
+}
 export const unitIn = (units, r) => units.some(u => unitCmp(u, r.from) >= 0 && unitCmp(u, r.to) <= 0);
 /** 범위 이름: '1권 전체' · '1~2권 전체' · '1권 2~3주차' · '1권 2주차 DAY 1~4' · '1권 1주차 DAY 5 ~ 2주차 DAY 2' */
 export function unitRangeLabel(codes, r) {
