@@ -214,6 +214,6 @@
   }
 
   /* ---- 방울 에이전트: 잉크 칸 위 별색 한 방울, 별색 줄에 앉음 ---- */
-  --drop: color-mix(in srgb, var(--spot) 72%, #ffffff); --dd-fix: -.06; .chat-head, .head-ext { border-color: var(--spot); }
+--drop-look: pen; --drop-paper: #f2f4f5; --drop-ink: #14171a; --drop: color-mix(in srgb, var(--spot) 72%, #ffffff); --dd-fix: -.06; .chat-head, .head-ext { border-color: var(--spot); }
   &[data-theme="dark"] { --drop: color-mix(in srgb, var(--spot) 62%, #14171a); }
 }

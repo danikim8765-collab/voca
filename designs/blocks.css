@@ -181,5 +181,5 @@
   @media (min-width: 700px) { .today.go:has(.today-resume:not([hidden])) .today-go { font-size: 31px; } }
 
   /* ---- 방울 에이전트 ---- */
-  --dd-fix: -.062; .dday b { font-family: "Voca Fat", "Wanted Sans", sans-serif; font-weight: 400; letter-spacing: -.02em; }
+  --drop-look: paper; --drop: var(--t4); --drop-ink: #211a36; --drop-paper: #ffffff; --dd-fix: -.062; .dday b { font-family: "Voca Fat", "Wanted Sans", sans-serif; font-weight: 400; letter-spacing: -.02em; }
 }
