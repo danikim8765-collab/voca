@@ -3217,6 +3217,7 @@ function openCoachChat() {
   offerMarks();
   $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 에이전트`;
   $('#cc-sub').textContent = `${aiCoachName()} · 예문·단어 같이 · ${sync.enabled ? '기기끼리 맞춤' : '이 기기에만 저장'}`;
+  $('#cc-mem-info').textContent = `${sync.enabled ? '동기화를 켜 둬서 다른 기기에서도 이어져요.' : '이 기기에만 저장돼요. 다른 기기로 옮겨지지 않아요.'} 에이전트의 AI는 ${aiCoachName()}예요.`;
   $('#cc-menu').hidden = false;
   $('#cc-ask').hidden = false;
   $('#cc-noai').hidden = true;
@@ -3274,6 +3275,7 @@ function openCoachChat() {
   };
   const draw = () => {
     $('#cc-char').innerHTML = coachSvg(mood);
+    drawCoachToday();
     renderSched(); // 에이전트 말로 일정을 바꾸거나 되돌리면 열린 일정표도 같이
     log.innerHTML = '';
     let day = '';
@@ -4059,12 +4061,23 @@ function setSchedDay(day, v) {
   if (schedHook) schedHook(`학생이 '내 일정표'에서 ${fmtDay(day)}(${weekday(day)})을 바꿈: ${said}. 바뀐 달력:\n${calendarText()}`);
   renderSched();
 }
+// 에이전트 화면 머리(새 배치): 시험까지 남은 날 · 오늘 남은 몫. 숫자는 홈의 오늘 카드와 같은 셈(flowState)
+function drawCoachToday() {
+  const box = $('#cc-today'), today = dateStr(), ex = settings.exam;
+  box.replaceChildren();
+  if (ex && ex >= today) box.append(el('b', null, ex === today ? 'D-day' : `D-${daysBetween(today, ex)}`));
+  if (!words.length || !ex || ex <= today) return;
+  const f = flowState(), rv = f.rv.left.length;
+  const todo = [f.plan.fresh.length ? `새 단어 ${f.plan.fresh.length}` : '', f.plan.mine.length ? `내 단어 ${f.plan.mine.length}` : '', rv ? `복습 ${rv}` : ''].filter(Boolean);
+  box.append(el('span', null, todo.length ? `오늘 ${todo.join(', ')}` : '오늘 몫 끝'));
+}
 function drawCoachPlain() {
   coachBack = null; // 이야기 화면을 지웠으니 답하는 중이던 화면은 다시 열지 않음 (답은 저장됨)
   const say = coachSay();
   $('#cc-char').innerHTML = coachSvg(say.mood);
   $('#cc-name').textContent = `${COACH_NAMES[coachChar()]} 에이전트`;
   $('#cc-sub').textContent = '';
+  drawCoachToday();
   $('#cc-menu').hidden = true;
   $('#cc-mem').hidden = true;
   $('#cc-ask').hidden = true;

@@ -148,7 +148,7 @@
   .btn, .btn.big { border-radius: 0; }
   .icon-btn, .acct-btn, .grab { border-radius: 99px; }
   .card.res-cheer { background: var(--thin) 0 2px / 100% 1px no-repeat; color: var(--text); border: 0; border-top: 3px solid var(--rule); padding-left: 0; padding-right: 0; }
-  .chat-msg { background: var(--fill); } .chat-msg.me, .ask-msg.me { background: var(--rule); color: var(--bg); }
+  .chat-msg.me, .ask-msg.me { background: var(--rule); color: var(--bg); }
   .switch, .switch::before, .switch::after { border-radius: 99px; }
   .dialog-card, .pick-card { border-top: 3px solid var(--rule); }
   .dialog-card .card, .pick-card .card { border: 0; }

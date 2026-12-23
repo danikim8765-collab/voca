@@ -106,7 +106,8 @@
   .btn.big { border-radius: 14px; } .fb-actions .btn.primary, .btn.primary.big:not(.stretch) { background: var(--sun); color: #2b2200; }
   .card.res-cheer { background: var(--paper); color: var(--ink); border: 0; border-radius: 22px; }
   .chat-msg.me, .ask-msg.me { background: var(--sun); color: #2b2200; }
-  #coach .chat-who, #coach .chat-who b, #coach .chat-head, #coach .chat-ic-btn, #coach .chat-noai, #coach .chat-day { color: var(--onb); }
+  .chat-msg:not(.me) { max-width: 92%; padding: 10px 14px; border-radius: var(--r-xl); background: var(--card); } /* 진한 책상 위라 에이전트 말도 흰 카드에 */
+  #coach :is(.chat-noai, .chat-day, .chat-note) { color: var(--onb2); }
 
   @media (max-width: 699.98px) {
     &:is(:not(.sweep-on), [data-view="sweep"]) .home-main > #card-today { margin: 88px 6px 26px 0; padding: 18px 18px 18px; min-height: min(420px, 55dvh); }

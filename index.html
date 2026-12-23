@@ -224,6 +224,8 @@
         <div class="chat-char" id="cc-char"></div>
         <!-- 에이전트 얼굴·이름을 누르면 에이전트 바꾸기 (app.js changeCoach) -->
         <button class="chat-who" id="cc-who" type="button" aria-label="에이전트 바꾸기"><b id="cc-name">에이전트</b><span id="cc-sub"></span></button>
+        <!-- 새 배치에서만: 시험까지 남은 날 · 오늘 할 몫 (app.js drawCoachToday). '일반'·네온은 예전처럼 cc-sub -->
+        <p class="chat-today" id="cc-today"></p>
         <button class="chat-ic-btn" id="cc-sched-btn" type="button" data-icon="calendar" aria-label="내 일정표" title="내 일정표" hidden></button>
         <button class="chat-ic-btn" id="cc-menu" type="button" data-icon="memo" aria-label="에이전트가 기억하는 것" title="에이전트가 기억하는 것"></button>
       </div>
@@ -231,7 +233,7 @@
         <div class="chat-log" id="cc-log" aria-live="polite"></div>
         <div class="chat-mem" id="cc-mem" hidden>
           <div class="chat-mem-head"><b>에이전트가 기억하는 것</b><button class="chat-ic-btn" id="cc-mem-close" type="button" data-icon="close" aria-label="닫기" title="닫기"></button></div>
-          <p class="muted">이 기기에만 저장돼요. 다른 기기로 옮겨지지 않아요.</p>
+          <p class="muted" id="cc-mem-info"></p>
           <div id="cc-mem-list"></div>
           <button class="btn ghost small" id="cc-wipe" type="button">이야기와 기억 모두 지우기</button>
         </div>
