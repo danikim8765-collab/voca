@@ -7,7 +7,7 @@ import {
   LOADS, LOAD_NAME, cleanLoads, withLoads, dayWeight, weightBetween, dayForecast, NEW_COST, pinOf, loadName, freeWeightBetween, pinSum,
   rankWrong, wrongCSV,
 } from './core.js';
-import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
+import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, unitRange, packRange, unitIn, unitRangeLabel, waitsForRange, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
 import { createSync } from './sync.js';
 import { hangulInput, DUBEOL_ROWS, DUBEOL_SHIFT, jamoOfCode } from './hangul.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
@@ -183,9 +183,11 @@ let myWords = []; // 퀴즈·단어장에서 쓰는 내 단어 객체 (day 0, my
 let myVer = 0; // 내 단어가 바뀔 때마다 +1 (reviewPool 다시 계산)
 const hitOf = id => { const h = myStore.hit && myStore.hit[id]; return h && !h.del ? h : null; };
 // 단어책 새로 시작 뒤에 독해에서 또 막힌, 아직 안 배운 단어책 단어 → 내 단어처럼 오늘의 학습에 먼저
-const hitNew = id => { const h = hitOf(id); return !!h && (h.t || 0) > bookResetAt; };
+const hitMine = id => { const h = hitOf(id); return !!h && (h.t || 0) > bookResetAt; };
+//  권·주차·DAY 단어장의 학습 범위 밖이면 아직 아님(범위에 넣을 때까지 그냥 책 단어)
+const hitNew = id => hitMine(id) && !waitsForRange(bookDates(hitOf(id)), bookUnits(hitOf(id)), rangeOfBook);
 // 내 단어 몫으로 배운 단어 (단어책 하루 몫과 따로 셈)
-const viaMy = id => isMyId(id) || hitNew(id);
+const viaMy = id => isMyId(id) || hitMine(id);
 const gradDays = id => (isMyId(id) || hitOf(id) ? GRAD_MY : GRAD_BOOK); // 내 단어·독해에서 막힌 단어는 56일, 단어책은 28일 간격에서 맞히면 졸업
 const cfg = () => myCfg(myStore);
 // 주 단어장 기간을 미리 볼 때(에이전트 안 카드의 날짜 칸) 잠깐 바꿔 끼우는 설정 (forecastWith)
@@ -906,6 +908,92 @@ function inMain(id) {
   const it = isMyId(id) ? myStore.my && myStore.my[keyOfId(id)] : hitOf(id);
   return !!(it && bookDates(it)[m]);
 }
+// ---------- 권·주차·DAY 내 단어장의 학습 범위 (cfg.rg, 두 모드·기기가 같이 씀) ----------
+// 책처럼 권·DAY가 있는 단어장만 범위가 있음. 매일 올리는 단어장은 늘 전부(날짜로 자르면 예전에 올린 단어의 복습이 빠짐)
+let unitMemo = { ver: -1, codes: new Map(), range: new Map() };
+function unitInfo() {
+  if (unitMemo.ver === myVer) return unitMemo;
+  const by = new Map(), codes = new Map(), range = new Map(), rg = cfg().rg;
+  for (const it of [...Object.values(myStore.my || {}), ...Object.values(myStore.hit || {})]) {
+    for (const [b, us] of Object.entries(bookUnits(it))) { if (!by.has(b)) by.set(b, new Set()); us.forEach(u => by.get(b).add(u)); }
+  }
+  for (const [b, set] of by) { const list = [...set].sort(unitCmp); codes.set(b, list); range.set(b, unitRange(list, rg[b])); }
+  return (unitMemo = { ver: myVer, codes, range });
+}
+const unitCodes = id => unitInfo().codes.get(id) || []; // 그 단어장에 있는 자리들 (순서대로). 비었으면 매일 올리는 단어장
+const rangeOfBook = id => unitInfo().range.get(id) || null;
+// 그 단어장에서 단어(id)가 범위 안인지. 권 없이 올린 단어는 자리가 없어서 늘 안
+function inBookRange(id, book) {
+  const it = isMyId(id) ? myStore.my && myStore.my[keyOfId(id)] : hitOf(id), us = it ? bookUnits(it)[book] : null;
+  return !us || !us.length || unitIn(us, rangeOfBook(book));
+}
+// 아직 안 배우고 기다리는 내 단어 (범위에 넣으면 배움). '먼저 배우기'를 누른 단어는 범위와 상관없이 배움
+const waitsRange = w => !w.pr && waitsForRange(w.books, w.units, rangeOfBook);
+const waitingN = () => myWords.filter(w => !w.note && !stats[w.id] && waitsRange(w)).length;
+// 학습 계획·홈 숫자가 보는 단어장: 주 단어장. 총정리 기간엔 총정리가 훑는 책
+const scopeBook = () => (inSweep() ? BOOK_CSV : mainBook());
+// 그 단어장의 범위 단어 (암기 완료 · 다시 볼 단어 · 범위 순서대로 연습). 권·DAY 순서 또는 올린 순서. '노트에만'인 단어는 안 배우니 뺌
+let scopeMemo = { words: null, ver: -1, st: null, b: '', out: [] };
+function scopeWords() {
+  const b = scopeBook();
+  if (b === BOOK_CSV) return rangeWords();
+  if (scopeMemo.words !== words || scopeMemo.ver !== myVer || scopeMemo.b !== b) {
+    const r = rangeOfBook(b), key = x => (r && x.units.find(u => unitIn([u], r))) || '';
+    const list = myBookItems(b).filter(x => !x.w.note && (!r || !x.units.length || unitIn(x.units, r))).map((x, i) => ({ w: x.w, k: key(x), d: x.dates[0], i }));
+    list.sort((x, y) => (!x.k - !y.k) || (x.k && unitCmp(x.k, y.k)) || (x.d < y.d ? -1 : x.d > y.d ? 1 : 0) || x.i - y.i);
+    scopeMemo = { words, ver: myVer, b, out: list.map(x => x.w) };
+  }
+  return scopeMemo.out;
+}
+// 범위 이름: 'DAY 26~40' · '1권 1~2주차' · '전체 24단어'
+function scopeLabel() {
+  const b = scopeBook();
+  if (b === BOOK_CSV) return csvRangeLabel();
+  const r = rangeOfBook(b);
+  return r ? unitRangeLabel(unitCodes(b), r) : `전체 ${scopeWords().length.toLocaleString('ko-KR')}단어`;
+}
+function csvRangeLabel() {
+  const lo = Math.min(settings.from, settings.to), hi = Math.max(settings.from, settings.to);
+  return lo === hi ? `DAY ${lo}` : `DAY ${lo}~${hi}`;
+}
+// 주 단어장(권·DAY)의 고른 범위를 다 배웠는데 범위 밖에 남은 단어가 있을 때
+const rangeDoneNote = () => (scopeBook() !== BOOK_CSV && rangeOfBook(scopeBook()) && !myQueue().length && scopeWords().every(w => stats[w.id]) && waitingN()
+  ? '고른 범위의 새 단어를 다 배웠어요. 학습 계획에서 범위를 넓히면 더 나와요.' : '');
+function setUnitRange(from, to) {
+  const id = mainBook(), { [id]: _old, ...rg } = cfg().rg, r = packRange(unitCodes(id), from, to);
+  setMyCfg({ rg: r ? { ...rg, [id]: r } : rg });
+  renderHome();
+}
+// 학습 계획의 학습 범위 카드: 주 단어장에 맞는 칸. 내 단어장일 땐 단어책 범위를 아래에 접어 둠 (총정리와 단어책으로 돌아왔을 때 씀)
+let rangeKind = '';
+function renderRangeCard() {
+  const b = scopeBook(), my = b !== BOOK_CSV, r = my ? rangeOfBook(b) : null, sw = scopeWords();
+  $('#range-my').hidden = !my;
+  const box = $('#range-csv');
+  if (rangeKind !== b) { rangeKind = b; box.open = !my; } // 단어장이 바뀔 때만 접고 폄 (펼쳐 둔 걸 다시 접지 않게)
+  box.classList.toggle('plain', !my);
+  $('#range-csv-t').hidden = !my;
+  $('#range-csv-t').textContent = `단어책 범위 · ${csvRangeLabel()}`;
+  if (!my) return;
+  $('#range-units').hidden = !r;
+  $('#range-all').hidden = !!r;
+  const seen = sw.filter(w => stats[w.id]).length, num = n => n.toLocaleString('ko-KR');
+  if (r) {
+    const codes = unitCodes(b), oneVol = unitParts(codes[0]).v === unitParts(codes[codes.length - 1]).v;
+    $('#unit-from').parentElement.classList.toggle('long', !oneVol);
+    for (const [sel, v] of [[$('#unit-from'), r.from], [$('#unit-to'), r.to]]) {
+      sel.innerHTML = '';
+      for (const u of codes) {
+        const p = unitParts(u), o = el('option', null, `${oneVol ? '' : `${p.v}권 `}${p.w}주차 DAY ${p.d}`);
+        o.value = u;
+        sel.appendChild(o);
+      }
+      sel.value = v;
+    }
+  } else $('#range-all').textContent = scopeLabel();
+  $('#range-my-sum').textContent = r ? `${bookName(b)} · ${num(sw.length)}단어 중 ${num(seen)}개 배움`
+    : `${bookName(b)} · ${num(seen)}개 배움 · 올린 단어가 전부 나와요`;
+}
 // 카드가 든 단어장들 (더 하기의 '다른 단어장 복습'): 책 단어는 책 + 넣은 내 단어장들, 내 단어는 넣은 내 단어장들
 function booksOfId(id) {
   if (isMyId(id)) return Object.keys(bookDates(myStore.my && myStore.my[keyOfId(id)]));
@@ -1150,17 +1238,17 @@ let mainMemo = { pool: null, ver: -1, mb: '', out: [] };
 function mainPool() {
   const pool = reviewPool();
   const mb = mainBook(); // 기간을 정해 두면 날이 바뀌며 주 단어장도 바뀜
-  if (mainMemo.pool !== pool || mainMemo.ver !== myVer || mainMemo.mb !== mb) mainMemo = { pool, ver: myVer, mb, out: pool.filter(w => inMain(w.id)) };
+  if (mainMemo.pool !== pool || mainMemo.ver !== myVer || mainMemo.mb !== mb) mainMemo = { pool, ver: myVer, mb, out: pool.filter(w => inMain(w.id) && (mb === BOOK_CSV || inBookRange(w.id, mb))) };
   return mainMemo.out;
 }
 // 주 단어장이 아닌 단어장마다 오늘 복습일이 된 단어 → [{ id: 단어장, words }] ('더 하기'의 다른 단어장 복습. 카드가 여러 단어장에 들면 단어장마다 셈)
 function otherDue() {
   const today = dateStr(), by = new Map();
   for (const w of reviewPool()) {
-    if (inMain(w.id)) continue;
+    if (inMain(w.id) && (mainIsCsv() || inBookRange(w.id, mainBook()))) continue;
     const st = stats[w.id];
     if (!isDue(st, today) || seenToday(w.id)) continue;
-    for (const b of booksOfId(w.id)) { if (!by.has(b)) by.set(b, []); by.get(b).push(w); }
+    for (const b of booksOfId(w.id)) { if (b !== BOOK_CSV && !inBookRange(w.id, b)) continue; if (!by.has(b)) by.set(b, []); by.get(b).push(w); }
   }
   const order = [BOOK_CSV, ...myBookList().map(b => b.id)];
   return order.filter(b => by.has(b)).map(id => ({ id, words: by.get(id) }));
@@ -1176,7 +1264,7 @@ const myQuotaLeft = () => Math.max(0, perLimit(cfg().per) - myNewToday());
 // 새 내 단어 대기열: 독해에서 또 막힌 안 배운 단어책 단어(적은 순) → 내 단어(먼저 배우기 → 여러 번 막힌 것 → 최근에 올린 것. 노트에만은 뺌)
 const myQueue = () => [
   ...words.filter(w => !stats[w.id] && hitNew(w.id)).sort((a, b) => hitOf(a.id).t - hitOf(b.id).t),
-  ...queueOrder(myWords.filter(w => !stats[w.id])),
+  ...queueOrder(myWords.filter(w => !stats[w.id] && !waitsRange(w))),
 ];
 const isMastered = s => s && s.st >= maxStage(); // 마지막 단계(기본 14일 간격)까지 올라간 단어
 const isWrongRaw = s => !!(s && s.st === 0);        // 마지막에 틀린 단어 (0단계)
@@ -1324,11 +1412,10 @@ function renderHome() {
   $('#plan-goal-d').textContent = goalNote();
   $('#btn-goal-clear').hidden = !$('#plan-goal-date').value;
 
-  const rw = rangeWords();
-  let seen = 0, mastered = 0, wrong = 0;
+  const rw = scopeWords(); // 주 단어장의 범위
+  let mastered = 0, wrong = 0;
   for (const w of rw) {
     const s = stats[w.id];
-    if (s) seen++;
     if (isMastered(s)) mastered++;
     if (isWrongNote(s)) wrong++;
   }
@@ -1336,17 +1423,18 @@ function renderHome() {
   const num = n => n.toLocaleString('ko-KR');
   $('#prog-done').textContent = num(mastered);
   $('#prog-total').textContent = ` / ${num(rw.length)}`;
-  $('#range-sum').textContent = `${num(rw.length)}단어 중 ${num(seen)}개 배움`;
+  $('#range-sum').textContent = `${num(rangeWords().length)}단어 중 ${num(rangeWords().filter(w => stats[w.id]).length)}개 배움`;
+  renderRangeCard();
+  $('#home-days-t').textContent = scopeBook() === BOOK_CSV ? 'DAY별 진도' : '단어책 DAY별 진도'; // 지도는 늘 책의 DAY
   barTo($('#range-bar'), rw.length ? mastered / rw.length : 0);
   $('#home-pet').innerHTML = coachSvg('normal');
   document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인이 씀 (단어 카드)
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
-  const lo = Math.min(settings.from, settings.to), hi = Math.max(settings.from, settings.to);
   const sumBox = $('#plan-sum');
   sumBox.innerHTML = '';
   const kn = k => (k === 'type' ? '직접 입력' : '4지선다');
   const sweepTxt = dateStr() === settings.exam ? '오늘 시험' : '총정리 중'; // 시험 당일은 총정리가 아님 (inSweep도 시험 전날까지)
-  sumBox.append(el('b', 'plan-sum-range', lo === hi ? `DAY ${lo}` : `DAY ${lo}~${hi}`), el('span', 'plan-sum-desc', inSweep() ? [
+  sumBox.append(el('b', 'plan-sum-range', scopeLabel().replace(/DAY /g, 'DAY\u00a0')), el('span', 'plan-sum-desc', inSweep() ? [
     `${inKeep() ? '시험 주간 · 감 유지' : '총정리 중'} · 시험 ${fmtDay(settings.exam)}`, `단어 ${kn(sweepKind('w'))}`, `예문 ${kn(sweepKind('e'))}`,
   ].join(' · ') : [
     settings.kind === 'type' ? '직접 입력' : '4지선다',
@@ -2581,10 +2669,10 @@ function quizWords(q) {
     const want = new Set(q.words.map(w => w.toLowerCase()));
     return [...myWords, ...words].filter(w => want.has(String(w.word).toLowerCase())).slice(0, q.n);
   }
-  if (q.what === 'wrong') return rangeWords().filter(w => isWrongNote(stats[w.id])).slice(0, q.n);
+  if (q.what === 'wrong') return scopeWords().filter(w => isWrongNote(stats[w.id])).slice(0, q.n);
   // 약한 단어: 이 모드에서 단계가 낮고 많이 틀린 범위 단어부터 (안 배운 단어는 빼고)
   const sc = w => { const s = normalizeStat(stats[w.id]); return s ? (s.st || 0) * 10 - (s.w || 0) * 3 + (s.c || 0) : 999; };
-  return rangeWords().filter(w => { const s = normalizeStat(stats[w.id]); return s && !s.g && (s.st || 0) < WEAK_STAGE; }).sort((a, b) => sc(a) - sc(b)).slice(0, q.n);
+  return scopeWords().filter(w => { const s = normalizeStat(stats[w.id]); return s && !s.g && (s.st || 0) < WEAK_STAGE; }).sort((a, b) => sc(a) - sc(b)).slice(0, q.n);
 }
 // ---------- 에이전트가 바꿀 수 있는 설정 (설정·학습 계획 화면에 가지 않고 말로) ----------
 // 화면의 그 버튼·스위치를 대신 눌러서 바꿈 → 화면에서 바꿀 때와 똑같이 저장·동기화·다시 그리기. 고를 값의 이름도 화면 글자 그대로.
@@ -2602,7 +2690,7 @@ const homePart = k => ({ k: `home_${k}`, get name() { return `홈에 ${HOME_PART
   set: v => { const hide = LOOK.get().hide.filter(x => x !== k); if (v === 'off') hide.push(k); LOOK.set({ hide }); renderLook(); renderHome(); } });
 const CTRL = [
   // 학습 계획
-  { k: 'range', name: '학습 범위', kind: 'range', get: () => `${Math.min(settings.from, settings.to)}-${Math.max(settings.from, settings.to)}`, set: v => { const [a, b] = v.split('-').map(Number); setRange(a, b); } },
+  { k: 'range', get name() { return mainIsCsv() ? '학습 범위' : '단어책 학습 범위'; }, kind: 'range', get: () => `${Math.min(settings.from, settings.to)}-${Math.max(settings.from, settings.to)}`, set: v => { const [a, b] = v.split('-').map(Number); setRange(a, b); } },
   segCtl('kind', '#seg-kind', '문제 방식', () => settings.kind),
   swCtl('reviewMix', '#opt-review-mix', '복습은 외운 단어만 4지선다', () => settings.reviewMix, { note: '직접 입력일 때' }),
   segCtl('showKo', '#seg-ko', '예문 해석', () => (settings.showKo ? 'show' : 'hide')),
@@ -3455,6 +3543,10 @@ function coachFacts(both = false) {
   }
   const learned = rw.filter(w => stats[w.id]).length;
   lines.push(`학습 범위: DAY ${from}~${to}, ${rw.length}단어 (배운 단어 ${learned}개, 아직 안 배운 새 단어 ${rw.length - learned}개)`);
+  if (scopeBook() !== BOOK_CSV) {
+    const sw = scopeWords(), r = rangeOfBook(scopeBook());
+    lines.push(`위 학습 범위는 단어책 것(총정리에 씀). 지금 주 단어장 '${bookName(scopeBook())}'의 범위: ${scopeLabel()}, ${sw.length}단어 중 ${sw.filter(w => stats[w.id]).length}개 배움. ${r ? '이 범위는 학생이 학습 계획 화면에서 고르고, 범위 밖 단어는 범위에 넣을 때까지 안 나와요' : '매일 올리는 단어장이라 범위 없이 전부 나와요'}`);
+  }
   // 단어장 (책 · 내 단어장)과 주 단어장: 에이전트가 주 단어장·복습 간격을 안으로 낼 때 이 이름을 그대로 씀
   {
     const mb = myBookList();
@@ -3907,7 +3999,7 @@ function renderPlan() {
     $('#btn-start').textContent = learnLeft ? '오늘 학습 시작' : '오늘 학습 완료 ✓';
     $('#btn-start').disabled = !learnLeft;
     const waiting = rv.started ? rv.left.length : plan.review.length;
-    note = !learnLeft ? (!mainIsCsv() ? `주 단어장이 '${bookName(mainBook())}'이라 단어책 새 단어는 쉬어요. 여유 있으면 '단어책' 숫자를 눌러 오늘만 더 배워요.` : '숫자를 누르면 오늘 더 배울 수 있어요.')
+    note = !learnLeft ? rangeDoneNote() || (!mainIsCsv() ? `주 단어장이 '${bookName(mainBook())}'이라 단어책 새 단어는 쉬어요. 여유 있으면 '단어책' 숫자를 눌러 오늘만 더 배워요.` : '숫자를 누르면 오늘 더 배울 수 있어요.')
       : waiting ? `복습할 단어 ${waiting}개가 기다려요 · 위의 '복습'을 누르면 먼저 할 수 있어요.` : '';
     if (!rv.both) note = withOtherDue(note);
   } else if (stage === 'review' || stage === 'due') {
@@ -3953,7 +4045,7 @@ function renderPlan() {
     br.disabled = !nRev;
     renderOtherDue();
     note = sw ? `${keep ? '오늘 감 유지 끝' : '오늘 몫을 다 했어요'} 👏 ${sweepCheer()}` : modeView ? `${inKeep() ? '감 유지' : '총정리'}와 따로, ${WORD ? '단어' : '예문'} 모드만 더 하고 싶을 때 개수를 골라요.`
-      : nNew ? '오늘 할 건 다 했어요 👏 더 하고 싶으면 개수를 골라요.' : '이 범위의 새 단어를 다 배웠어요. 학습 범위를 넓히면 더 할 수 있어요.';
+      : rangeDoneNote() ? `오늘 할 건 다 했어요 👏 ${rangeDoneNote()}` : nNew ? '오늘 할 건 다 했어요 👏 더 하고 싶으면 개수를 골라요.' : '이 범위의 새 단어를 다 배웠어요. 학습 범위를 넓히면 더 할 수 있어요.';
   }
   $('#today-note').textContent = note;
   // 시작할 게 있으면 카드 전체가 시작 버튼 (인디고로 칠함). 다 했거나 '더 하기'면 흰 카드
@@ -4592,9 +4684,8 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
   }
   const startedFrom = current; // 단어장에서 시작했으면 그만둘 때 단어장으로
   viewStage = null;
-  const rw = rangeWords();
-  const from = Math.min(settings.from, settings.to), to = Math.max(settings.from, settings.to);
-  const range = from === to ? `DAY ${from}` : `DAY ${from}~${to}`;
+  const rw = scopeWords();
+  const range = scopeBook() === BOOK_CSV || rangeOfBook(scopeBook()) ? scopeLabel() : bookName(scopeBook());
   let ids, label, both = false;
   if (keys) {
     // 총정리에서 틀린 문제 다시 풀기: 단어 문제·예문 문제 그대로
@@ -4675,9 +4766,9 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
 
 // 범위 순서대로 연습: 몇 개 할지 고름. 지난번에 한 데 다음부터 이어서 (범위를 바꾸면 처음부터)
 async function startOrder() {
-  const rw = rangeWords();
-  if (!rw.length) return;
-  const key = `${Math.min(settings.from, settings.to)}-${Math.max(settings.from, settings.to)}`;
+  const rw = scopeWords(), b = scopeBook(), r = b === BOOK_CSV ? null : rangeOfBook(b);
+  if (!rw.length) { toast('이 단어장엔 아직 연습할 단어가 없어요'); return; }
+  const key = b === BOOK_CSV ? `${Math.min(settings.from, settings.to)}-${Math.max(settings.from, settings.to)}` : `${b}|${r ? `${r.from}~${r.to}` : ''}`;
   const op = settings.orderPos;
   const pos = op && op.key === key && op.at < rw.length ? op.at : 0;
   const n = await askNumber({
@@ -8401,7 +8492,9 @@ function saveMyDraft() {
   myDraft = null;
   const parts = [newMy.length ? `새 내 단어 ${newMy.length}개` : '', again ? `처음부터 다시 ${again}개` : '', first ? `아직 안 배운 단어책 단어 ${first}개는 먼저 배워요` : ''].filter(Boolean);
   if (noted) parts.push(`노트에만 ${noted}개`);
-  toast(`'${bookName(book)}'에 ${parts.join(' · ') || '저장했어요'}${newMy.length || first ? ' · 오늘의 학습에 나와요' : ''}`, 3200);
+  // 고른 학습 범위 밖의 자리에 올렸으면 오늘 안 나옴
+  const r = u ? rangeOfBook(book) : null, far = !!r && ![...newMy, ...hitMy].some(k => byId.has(k) && !waitsRange(byId.get(k))) && !hitBook.some(hitNew);
+  toast(`'${bookName(book)}'에 ${parts.join(' · ') || '저장했어요'}${!newMy.length && !first ? '' : far ? ' · 학습 계획에서 범위에 넣으면 나와요' : ' · 오늘의 학습에 나와요'}`, 3200);
   $('#my-text').value = '';
   $('#my-typed').value = '';
   myShots = [];
@@ -8426,9 +8519,9 @@ function renderMySettings() {
   const c = cfg();
   setSeg('#seg-my-per', String(c.per));
   const live = myWords.length, hits = Object.values(myStore.hit || {}).filter(h => h && !h.del).length;
-  const grad = myWords.filter(w => stats[w.id] && stats[w.id].g).length, wait = myQueue().length, notes = myWords.filter(w => w.note && !stats[w.id]).length;
+  const grad = myWords.filter(w => stats[w.id] && stats[w.id].g).length, wait = myQueue().length, out = waitingN(), notes = myWords.filter(w => w.note && !stats[w.id]).length;
   $('#my-info').textContent = live || hits
-    ? [`내 단어 ${live}개`, hits ? `독해에서 막힌 단어책 단어 ${hits}개` : '', wait ? `배울 차례를 기다리는 ${wait}개` : '', notes ? `노트에만 ${notes}개` : '', grad ? `졸업 ${grad}개` : ''].filter(Boolean).join(' · ')
+    ? [`내 단어 ${live}개`, hits ? `독해에서 막힌 단어책 단어 ${hits}개` : '', wait ? `배울 차례를 기다리는 ${wait}개` : '', out ? `범위 밖이라 쉬는 ${out}개` : '', notes ? `노트에만 ${notes}개` : '', grad ? `졸업 ${grad}개` : ''].filter(Boolean).join(' · ')
     : '';
 }
 function setMyCfg(patch) {
@@ -8511,6 +8604,14 @@ function examOk(input) {
 function bind() {
   $('#day-from').addEventListener('change', e => setRange(+e.target.value, settings.to));
   $('#day-to').addEventListener('change', e => setRange(settings.from, +e.target.value));
+  $('#unit-from').addEventListener('change', e => setUnitRange(e.target.value, $('#unit-to').value));
+  $('#unit-to').addEventListener('change', e => setUnitRange($('#unit-from').value, e.target.value));
+  $('#unit-chips').addEventListener('click', e => {
+    const cb = e.target.closest('button'), codes = unitCodes(mainBook());
+    if (!cb || !codes.length) return;
+    const last = codes[codes.length - 1], p = unitParts(last);
+    setUnitRange(cb.dataset.range === 'all' ? codes[0] : cb.dataset.range === 'last' ? last : codes.find(u => unitParts(u).v === p.v && unitParts(u).w === p.w), last);
+  });
   $('#range-chips').addEventListener('click', e => {
     const cb = e.target.closest('button');
     const r = cb && cb.dataset.range;

@@ -9,7 +9,8 @@
 //  지운 것은 { del: 1, u } (TOMB_KEEP 지나면 버림). round = '단어책 새로 시작' { n 몇 바퀴째, at, w: { 단어책 id: 지난 바퀴에 틀린 횟수 } }
 //  cfg = 두 모드가 같이 쓰는 설정 { per 하루 새 내 단어(숫자, 또는 'all' = 올린 단어 전부), main 주 단어장('' = 책, 아니면 내 단어장 id),
 //        restX 주 단어장이 아닌 단어장의 복습 간격 배수(REST_XS 중 하나), at 바꾼 시각,
-//        mains 앞으로 주 단어장이 바뀌는 날 [{ d: 'YYYY-MM-DD', b: 단어장 id('' = 책) }] (날짜 순. 그날부터 b. 학생이 정한 기간: '12/18까지 내신, 12/19부터 책') }
+//        mains 앞으로 주 단어장이 바뀌는 날 [{ d: 'YYYY-MM-DD', b: 단어장 id('' = 책) }] (날짜 순. 그날부터 b. 학생이 정한 기간: '12/18까지 내신, 12/19부터 책'),
+//        rg 권·주차·DAY 단어장의 학습 범위 { 단어장 id: { from, to } } ('' = 처음부터 / 끝까지. 새 DAY를 올리면 따라감. 없으면 전부) }
 //  books[단어장 id] = 학생이 만든 내 단어장 { n 이름, t 만든 시각, u 고친 시각 } (지운 건 { del: 1, n, t, u }: 다른 기기가 모르고 단어를 넣으면 되살리려고 이름을 남김)
 //  my·hit의 bk = 어느 내 단어장에 어느 날 올렸나 { 단어장 id: ['YYYY-MM-DD', …] }. 같은 단어는 카드 하나이고 단어장 여러 개에 들 수 있음.
 //   bk가 없는 예전 것은 기본 단어장(DEFAULT_BOOK '내 단어장')에, 올린 날들로 (bookDates)
@@ -36,7 +37,7 @@ export const REST_X = 1.5;
 export const cleanRestX = x => (REST_XS.includes(+x) ? +x : REST_X);
 export const myCfg = store => {
   const c = { per: MY_PER_DAY, main: '', at: 0, ...((store && store.cfg) || {}) };
-  return { ...c, main: typeof c.main === 'string' ? c.main : '', restX: cleanRestX(c.restX), mains: cleanMains(c.mains) };
+  return { ...c, main: typeof c.main === 'string' ? c.main : '', restX: cleanRestX(c.restX), mains: cleanMains(c.mains), rg: cleanRanges(c.rg) };
 };
 // ---------- 주 단어장 기간 ----------
 // 주 단어장은 지금 것(main)과 앞으로 바뀌는 날들(mains)로: 그날의 주 단어장 = 그날까지 바뀐 것 중 마지막, 없으면 main
@@ -108,6 +109,51 @@ export function bookUnits(it) {
   for (const [b, us] of Object.entries(it.bu)) { const u = uniqUnits(us); if (u.length && bd[b]) out[b] = u; }
   return out;
 }
+// ---------- 권·주차·DAY 단어장의 학습 범위 (cfg.rg) ----------
+// 매일 올리는 단어장(권·DAY 없음)은 범위가 없음: 날짜로 자르면 예전에 올린 단어의 복습이 빠져서 (2026-12-23 사용자와 정함)
+export function cleanRanges(v) {
+  const out = {};
+  for (const [b, r] of Object.entries(v && typeof v === 'object' ? v : {})) {
+    const c = x => (UNIT_RE.test(x || '') ? x : ''), from = c(r && r.from), to = c(r && r.to);
+    if (from || to) out[b] = { from, to };
+  }
+  return out;
+}
+/** 저장한 범위 + 그 단어장에 있는 자리들(codes, 순서대로) → 실제 처음·끝 { from, to }. 안에 든 자리가 없으면(지워졌으면) 전부 */
+export function unitRange(codes, r) {
+  if (!codes.length) return null;
+  const [a, b] = r && r.from && r.to && unitCmp(r.from, r.to) > 0 ? [r.to, r.from] : [(r && r.from) || '', (r && r.to) || ''];
+  const sel = codes.filter(u => (!a || unitCmp(u, a) >= 0) && (!b || unitCmp(u, b) <= 0));
+  const list = sel.length ? sel : codes;
+  return { from: list[0], to: list[list.length - 1] };
+}
+/** 고른 처음·끝을 저장할 모양으로: 맨 처음·맨 끝이면 ''로 (새 DAY를 올려도 따라가게). 전부면 null */
+export function packRange(codes, from, to) {
+  const [a, b] = unitCmp(from, to) > 0 ? [to, from] : [from, to];
+  const r = { from: a === codes[0] ? '' : a, to: b === codes[codes.length - 1] ? '' : b };
+  return r.from || r.to ? r : null;
+}
+export const unitIn = (units, r) => units.some(u => unitCmp(u, r.from) >= 0 && unitCmp(u, r.to) <= 0);
+/** 범위 이름: '1권 전체' · '1~2권 전체' · '1권 2~3주차' · '1권 2주차 DAY 1~4' · '1권 1주차 DAY 5 ~ 2주차 DAY 2' */
+export function unitRangeLabel(codes, r) {
+  const f = unitParts(r.from), l = unitParts(r.to), first = codes[0] === r.from, last = codes[codes.length - 1] === r.to;
+  if (first && last) return `${f.v === l.v ? `${f.v}권` : `${f.v}~${l.v}권`} 전체`;
+  const wk = u => { const p = unitParts(u); return `${p.v}-${p.w}`; };
+  const i = codes.indexOf(r.from), j = codes.indexOf(r.to);
+  const whole = (i <= 0 || wk(codes[i - 1]) !== wk(r.from)) && (j < 0 || j === codes.length - 1 || wk(codes[j + 1]) !== wk(r.to));
+  const same = f.v === l.v && f.w === l.w;
+  if (whole) return same ? `${f.v}권 ${f.w}주차` : f.v === l.v ? `${f.v}권 ${f.w}~${l.w}주차` : `${f.v}권 ${f.w}주차 ~ ${l.v}권 ${l.w}주차`;
+  if (same) return `${f.v}권 ${f.w}주차 DAY ${f.d === l.d ? f.d : `${f.d}~${l.d}`}`;
+  return `${f.v}권 ${f.w}주차 DAY ${f.d} ~ ${f.v === l.v ? '' : `${l.v}권 `}${l.w}주차 DAY ${l.d}`;
+}
+/**
+ * 범위 밖이라 아직 안 배우는 단어인지: 든 단어장이 모두 권·주차·DAY 단어장이고, 그 자리가 어느 범위에도 안 들 때.
+ * 매일 올리는 단어장에도 들었거나 권 없이 올린 단어는 올린 날 바로 배움. range(단어장 id) → { from, to }
+ */
+export function waitsForRange(dates, units, range) {
+  const books = Object.keys(dates || {});
+  return books.length > 0 && books.every(b => { const u = (units || {})[b]; return u && u.length && !unitIn(u, range(b)); });
+}
 // 단어책 페이지 칸 정리 (빈 칸·'-'는 뺌)
 const cleanXt = xt => (Array.isArray(xt) ? xt : []).filter(p => Array.isArray(p) && XT_COLS.includes(p[0]) && String(p[1] || '').trim() && String(p[1]).trim() !== '-').map(([k, v]) => [k, String(v).trim()]);
 // 단어(내 단어·또 적은 단어책 단어)가 든 단어장과 그 단어장에 올린 날들. 예전 것(bk 없음)은 기본 단어장에 올린 날 전부로
@@ -162,8 +208,9 @@ export function deleteBook(store, id, now = Date.now()) {
   const old = (store.books || {})[id];
   const books = { ...(store.books || {}), [id]: { del: 1, n: (live(old) && cleanBookName(old.n)) || (id === DEFAULT_BOOK ? DEFAULT_BOOK_NAME : ''), t: (old && old.t) || 0, u: now } };
   const cf = store.cfg || {};
-  const used = cf.main === id || (cf.mains || []).some(e => e && e.b === id);
-  const c = used ? { cfg: { ...cf, main: cf.main === id ? '' : cf.main, mains: cleanMains((cf.mains || []).map(e => (e && e.b === id ? { ...e, b: '' } : e))), at: now } } : {};
+  const { [id]: _r, ...rg } = cleanRanges(cf.rg);
+  const used = cf.main === id || (cf.mains || []).some(e => e && e.b === id) || !!_r;
+  const c = used ? { cfg: { ...cf, ...(_r ? { rg } : {}), main: cf.main === id ? '' : cf.main, mains: cleanMains((cf.mains || []).map(e => (e && e.b === id ? { ...e, b: '' } : e))), at: now } } : {};
   return { store: { ...store, my, hit, books, ...c }, gone };
 }
 /** 단어 하나를 그 단어장에서 빼기 (my면 원형 key, 아니면 단어책 id) → { store, gone: 아예 지워졌으면 true } */
