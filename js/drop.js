@@ -342,7 +342,7 @@ export class Drop {
     const rgb = this.rgb = v => { p.clearRect(0, 0, 1, 1); p.fillStyle = v; p.fillRect(0, 0, 1, 1); return [...p.getImageData(0, 0, 1, 1).data].slice(0, 3).map(n => n / 255); };
     this.cBg = rgb(cs.getPropertyValue('--bg').trim() || '#fff'); p.fillStyle = cs.getPropertyValue('--field').trim() || '#9ad2ff'; p.fillRect(0, 0, 1, 1); this.cField = [...p.getImageData(0, 0, 1, 1).data].slice(0, 3).map(n => n / 255); // 글라스의 머리 칸은 반투명이라 바탕 위에 겹쳐서 읽음
     this.cDrop = rgb(getComputedStyle(this.cv).color); this.cInk = rgb(cs.getPropertyValue('--drop-ink').trim() || '#0e1836'); // 물빛은 디자인마다 (style.css --drop)
-    this.cPaper = rgb(cs.getPropertyValue('--drop-paper').trim() || '#fff'); this.cOut = rgb(cs.getPropertyValue('--drop-out').trim() || '#fff'); this.hasOut = !!cs.getPropertyValue('--drop-out').trim();
+    this.cPaper = rgb(cs.getPropertyValue('--drop-paper').trim() || '#fff'); const out = getComputedStyle(this.cv).getPropertyValue('--drop-out').trim(); this.cOut = rgb(out || '#fff'); this.hasOut = !!out; // 놓인 칸에서 읽음: 칸마다 다르게 정할 수 있음
     const night = document.documentElement.dataset.theme === 'dark', lum = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
     this.dkHome = lum(this.cField) < (night ? .55 : .45) ? 1 : 0; this.dkOut = lum(this.cBg) < .42 ? 1 : 0; // 뒤가 어두우면 물이 스스로 밝아짐: 머리 칸과 이야기 칸을 따로 봄
     if (this.dark == null || !this.raf) this.dark = this.where === 'home' ? this.dkHome : this.dkOut;

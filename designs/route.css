@@ -234,5 +234,5 @@
   }
 
   /* ---- 방울 에이전트: 머리가 노선 색이라 앉는 선은 한 단계 짙은 노선 ---- */
-  --drop-look: station; --drop-paper: #ffffff; --drop-ink: #14211e; --drop: color-mix(in srgb, var(--route) 45%, #04140f); --drop-out: var(--route); .chat-head, .head-ext { border-color: color-mix(in srgb, var(--route) 45%, #04140f); }
+  --drop-look: station; --drop-paper: #ffffff; --drop-ink: #14211e; --drop: color-mix(in srgb, var(--route) 45%, #04140f); --drop-out: var(--route); .res-cheer { --drop-out: color-mix(in srgb, var(--route) 45%, #04140f); } /* 노선색 카드 위에선 짙은 테두리 */ .chat-head, .head-ext { border-color: color-mix(in srgb, var(--route) 45%, #04140f); }
 }
