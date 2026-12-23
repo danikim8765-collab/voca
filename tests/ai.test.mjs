@@ -1152,3 +1152,65 @@ test('에이전트 바로 가기: 많이 틀린 단어 파일 (wrongFile)', asyn
   assert.deepEqual(cleanGo({ what: 'wrongFile', arg: '20' }), { what: 'wrongFile', arg: '20' });
   for (const t of ['내가 많이 틀린 거 정리해서 파일로 줘', '오답 엑셀로 뽑아 줘', '틀린 단어 내보내 줘']) assert.ok(NEEDS_CTRL.test(t), t);
 });
+
+test('진도 초기화는 학생이 직접 시켰을 때만 바로', async () => {
+  const { saysReset, NEEDS_CTRL } = await import('../js/ai.js');
+  for (const t of ['진도 초기화해 줘', '예문 모드 진도 초기화 해줘', '초기화해', '단어 모드 리셋해 줘', '단어책 새로 시작할래', '능률보카 처음부터 다시 시작하자', '진도 싹 다 지워 줘', '전부 초기화']) assert.ok(saysReset(t), t);
+  for (const t of ['초기화하면 어떻게 돼?', '진도 초기화할까', '초기화하지 마', '초기화 안 할래', '초기화 말고 복습할래', '설정 초기화해 줘', '형광펜 다 지워 줘', 'DAY 27 기록 지워 줘', '오늘 거 처음부터 다시 하자', '초기화 되돌려 줘', '글자 크게 해 줘', '초기화해도 될까']) assert.ok(!saysReset(t), t);
+  for (const t of ['진도 리셋', '단어책 처음부터 다시', '새로 시작할래']) assert.ok(NEEDS_CTRL.test(t), t);
+});
+
+test('진도 초기화: 무엇을 지울지 앱이 학생 말에서 정함', async () => {
+  const { resetTarget } = await import('../js/ai.js');
+  for (const [t, v, m] of [['진도 초기화해 줘', 'ex'], ['진도 초기화해 줘', 'word', 'word'], ['예문 모드 초기화해 줘', 'ex', 'word'], ['단어 모드 리셋해 줘', 'word'], ['두 모드 다 초기화해 줘', 'book'], ['예문이랑 단어 모드 초기화해', 'book'],
+    ['단어책 새로 시작할래', 'book'], ['내 단어까지 전부 초기화해 줘', 'all'], ['단어 모드 내 단어도 초기화해 줘', 'wordmy'], ['내 단어 말고 예문 모드 초기화', 'ex']]) assert.equal(resetTarget(t, m), v, t);
+});
+
+test('DAY 기록 지우기: 어느 DAY인지 분명히 시킨 말만', async () => {
+  const { dayResetOf } = await import('../js/ai.js');
+  for (const [t, v] of [['DAY 27 기록 지워 줘', '27-27'], ['데이 3부터 5까지 기록 초기화해 줘', '3-5'], ['DAY 12 초기화해 줘', '12-12'], ['DAY 5~3 진도 지워 줘', '3-5']]) assert.equal(dayResetOf(t), v, t);
+  for (const t of ['DAY 27 형광펜 지워 줘', 'DAY 27 지울까?', 'DAY 3이랑 5 기록 지워 줘', 'DAY 27 기록 지우지 마', '범위 DAY 3부터 5까지 초기화', '진도 초기화해 줘', 'DAY 27 기록 보여 줘']) assert.equal(dayResetOf(t), '', t);
+});
+
+test('값을 읽는 법이 따로 있는 설정(own): 읽지 못하면 버림', async () => {
+  const { pickSets, controlsText } = await import('../js/ai.js');
+  const { keyFromText } = await import('../js/keys.js');
+  const { parseUnitRange } = await import('../js/mywords.js');
+  const codes = ['1-1-1', '1-1-2', '1-2-1', '1-2-2', '2-1-1'];
+  const t = [{ k: 'u', name: '학습 범위', kind: 'own', hint: '시작~끝', now: '1-1-1~2-1-1', parse: v => parseUnitRange(codes, v) }];
+  assert.deepEqual(pickSets([{ k: 'u', v: '1-2' }], t), [{ k: 'u', v: '1-2-1~1-2-2' }]);
+  assert.deepEqual(pickSets([{ k: 'u', v: '1' }], t), [{ k: 'u', v: '1-1-1~1-2-2' }]);
+  assert.deepEqual(pickSets([{ k: 'u', v: '1-2-1~2-1-1' }], t), [{ k: 'u', v: '1-2-1~2-1-1' }]);
+  for (const v of ['3-1', 'all', '아무거나', '1-1~9-9']) assert.deepEqual(pickSets([{ k: 'u', v }], t), [], v);
+  assert.match(controlsText(t), /\[시작~끝\]/);
+  for (const [v, c] of [['스페이스', 'Space'], ['h', 'KeyH'], ['H키', 'KeyH'], ['3', 'Digit3'], ['왼쪽 Shift', 'ShiftLeft'], ['←', 'ArrowLeft'], ['왼쪽 화살표', 'ArrowLeft'], ['Esc', 'Escape'], ['KeyJ', 'KeyJ'], ['없음', ''], ['엔터', null], ['Enter', null], ['몰라', null]]) assert.equal(keyFromText(v), c, v);
+});
+
+// 설정·학습 계획 화면에 새로 생긴 것을 에이전트가 모르는 일이 없게 (사용자: "설정창을 안 열어도 될 정도로")
+test('설정·학습 계획 화면의 모든 칸을 에이전트도 할 수 있음', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const table = app.slice(app.indexOf('const CTRL = ['), app.indexOf('const CTRL_BY')), go = app.slice(app.indexOf('function runGo'), app.indexOf('function goCard'));
+  // 다른 이름으로 하는 것, 그리고 일부러 에이전트가 안 하는 것 (까닭은 docs/기능기록서.md '에이전트가 바꾸는 설정')
+  const other = {
+    'unit-from': 'unitRange', 'unit-to': 'unitRange', 'day-from': 'range', 'day-to': 'range', 'plan-goal-date': '일정 안', 'btn-goal-clear': '일정 안', 'exam-date': '일정 안', 'btn-exam-clear': '일정 안', 'btn-main-book': '일정 안', 'seg-rest-x': '일정 안',
+    'sel-sweep-end': '일정 안', 'btn-coach-replan': '일정 안', 'coach-rest': '일정 안', 'btn-coach-talk': '이 화면', 'opt-coach-plan': '안 함: 끄면 에이전트 화면이 사라짐', 'btn-plan-back': '-', 'btn-settings-back': '-', 'btn-set-plan': '-', 'seg-again-rows': 'again_',
+    'rate': 'rate', 'btn-keys-reset': 'keysReset', 'btn-look-reset': 'lookReset', 'btn-book-restart': 'reset', 'btn-reset': 'reset', 'btn-export': 'backup', 'btn-import': 'restore', 'import-file': 'restore', 'btn-my-export': 'myFile', 'btn-tour': 'tour', 'btn-report': 'report', 'btn-set-account': 'account',
+    'ai-key': '안 함: 키는 이야기에 쓰면 안 됨', 'btn-ai-connect': '안 함', 'btn-ai-off': '안 함', 'ai-coach-key': '안 함', 'btn-ai-coach-connect': '안 함', 'btn-ai-coach-off': '안 함', 'btn-ai-adv-hide': '안 함', 'btn-local-csv': '안 함: 앱을 만드는 사람용', 'csv-file': '안 함',
+  };
+  const ids = [];
+  for (const sec of ['settings', 'plan']) {
+    const part = html.slice(html.search(new RegExp(`<section[^>]*id="${sec}"`))), body = part.slice(0, part.indexOf('</section>'));
+    for (const m of body.matchAll(/<(?:button|input|select)[^>]*\sid="([^"]+)"|<div class="seg[^"]*"[^>]*id="([^"]+)"|id="(seg-[^"]+)"/g)) ids.push(m[1] || m[2] || m[3]);
+  }
+  assert.ok(ids.length > 50);
+  const miss = [...new Set(ids)].filter(id => id !== 'set-tabs' && !other[id] && !table.includes(`'#${id}'`) && !go.includes(`'#${id}'`));
+  assert.deepEqual(miss, []);
+});
+
+test('권·주차 범위를 학생 말에서 읽음', async () => {
+  const { unitRangeFromText } = await import('../js/mywords.js');
+  const one = ['1-1-1', '1-1-2', '1-2-1', '1-2-2', '1-3-1', '1-3-2'], two = [...one, '2-1-1', '2-2-1'];
+  for (const [t, v] of [['범위 1권 2주차로 바꿔 줘', '1-2-1~1-2-2'], ['범위 2주차로', '1-2-1~1-2-2'], ['2~3주차만 할래', '1-2-1~1-3-2'], ['1권 1주차부터 2주차까지로 해 줘', '1-1-1~1-2-2'], ['1권 2주차 DAY 2부터 3주차 DAY 1까지', '1-2-2~1-3-1'], ['범위 DAY 3부터 10까지', null], ['1권 9주차로', null], ['1주차랑 3주차로 해 줘', null]]) assert.equal(unitRangeFromText(one, t), v, t);
+  for (const [t, v] of [['범위 2권 전체로', '2-1-1~2-2-1'], ['1~2권으로', '1-1-1~2-2-1'], ['1권 3주차부터 2권 1주차까지', '1-3-1~2-1-1'], ['2주차로', null], ['1권 2주차 DAY 1부터 DAY 2까지', '1-2-1~1-2-2']]) assert.equal(unitRangeFromText(two, t), v, t);
+});

@@ -767,21 +767,28 @@ const CHAT_CTRL = `설정·학습 계획 (학생이 설정이나 학습 계획 �
   일정 안(options)과 set을 같이 낼 때 act는 둘 다에 적용돼요. 둘 중 하나라도 상의할 거면 act "".
 - 학생이 말한 것만 넣어요. 지금 값과 같은 건 넣지 마요. <controls>에 없는 건 지어내지 마요. <controls>에 없어서 못 바꾸는 거면 지금은 바꿀 수 없다고 말해요(예: 총정리 기간이 아니면 sweepDone이 없어요).
 - set·mark·add·options를 하나도 내지 않았으면 "바꿨어요", "맞췄어요", "넣었어요"라고 하지 마요. 실제로 바꾸는 건 앱이에요.
-- 학생이 불편함을 말하면("눈부셔", "글씨가 안 보여") 에이전트가 알맞은 설정을 골라 set에 넣고 act ""로 권해요. 설정 화면을 열어 주는 go settings는 <controls>에 없는 걸 할 때만 써요.
+- 학생이 불편함을 말하면("눈부셔", "글씨가 안 보여") 에이전트가 알맞은 설정을 골라 set에 넣고 act ""로 권해요. 설정 화면으로 보내지 말고 set·go로 직접 해요. go settings는 AI 키처럼 학생이 직접 써넣어야 하는 것만.
 - text에선 키·값(size, theme, l, dark) 말고 화면 이름으로 말해요(예: 글자 크기 '크게', 밝기 '어둡게'). 바꿨다고 쓸 땐 무엇을 무엇으로 바꿨는지만 짧게. act가 ""이면 "바꿨어요" 대신 "카드에서 눌러 주세요"처럼.
 - 시험일·목표일·쉬는 요일·하루 개수·날짜별 공부량·주 단어장은 set이 아니라 위의 일정 안(options)으로 바꿔요.
 - go: 학생이 지금 무엇을 하거나 어느 화면을 보고 싶어 할 때. 앱이 [시작]·[열기] 버튼 카드를 보여 주고, 학생이 "시작하자", "열어 줘"처럼 분명히 시켰으면 앱이 바로 그 화면으로 가요. what과 arg:
   today 오늘의 학습(총정리 기간엔 오늘 총정리) / review 오늘의 복습 / extraNew 추가 학습(arg 개수, 없으면 "") / extraReview 추가 복습(arg 개수) / day 한 DAY만 학습(arg DAY 번호) / wrong 범위의 다시 볼 단어 / unknown 형광펜 단어 테스트
-  book 단어장(arg 보기: all 전체 · wrong 오답 · new 미학습 · done 암기 완료 · unknown 형광펜) / dayBook 한 DAY의 단어장(arg DAY 번호, "DAY 27 단어 보여 줘"면 단어를 늘어놓지 말고 이걸로) / sched 내 일정표 / plan 학습 계획 화면 / settings 설정 화면 / account 계정·동기화 / tour 사용법 둘러보기 / report 이상한 점 알려 주기 / myImport 내 단어 올리기 화면(사진·노트·글로 여러 개. 사진은 Claude·Gemini 키일 때만. "사진으로 단어 올릴래", "노트 찍은 거 넣고 싶어"면 이걸로. 이야기 창에는 사진을 못 올려요) / wrongFile 많이 틀린 단어를 정리한 파일 내보내기(arg 개수, "많이 틀린 거 20개"면 "20", 말 안 했으면 "" = 틀린 적 있는 단어 전부. 앱이 두 모드 기록을 합쳐 많이 틀린 순으로 단어·뜻·틀린 횟수·예문을 엑셀에서 열리는 파일로 만들어요. 학생이 [내보내기]를 눌러야 받아져요. "틀린 거 정리해서 파일로", "오답 뽑아 줘", "엑셀로 줘"면 이걸로)
+  book 단어장(arg 보기: all 전체 · wrong 오답 · new 미학습 · done 암기 완료 · unknown 형광펜) / dayBook 한 DAY의 단어장(arg DAY 번호, "DAY 27 단어 보여 줘"면 단어를 늘어놓지 말고 이걸로) / sched 내 일정표 / plan 학습 계획 화면 / settings 설정 화면 / account 계정·동기화 / tour 사용법 둘러보기 / report 이상한 점 알려 주기 / myImport 내 단어 올리기 화면(사진·노트·글로 여러 개. 사진은 Claude·Gemini 키일 때만. "사진으로 단어 올릴래", "노트 찍은 거 넣고 싶어"면 이걸로. 이야기 창에는 사진을 못 올려요) / account의 arg: login·signup·password·delete(그 창을 바로 엶) / settings의 arg: quiz·look·ai·app / wrongFile 많이 틀린 단어를 정리한 파일 내보내기(arg 개수, "많이 틀린 거 20개"면 "20", 말 안 했으면 "" = 틀린 적 있는 단어 전부. 앱이 두 모드 기록을 합쳐 많이 틀린 순으로 단어·뜻·틀린 횟수·예문을 엑셀에서 열리는 파일로 만들어요. 학생이 [내보내기]를 눌러야 받아져요. "틀린 거 정리해서 파일로", "오답 뽑아 줘", "엑셀로 줘"면 이걸로)
   아니면 what "". 퀴즈(quiz)와 같이 내지 마요.
   "오늘 거 하자", "시작하자", "공부할래"는 today예요. extraNew·extraReview는 학생이 "추가", "더"라고 할 때만이에요.
   "추가 학습 30개 할래"처럼 지금 하자는 말이면 go extraNew arg "30"이에요(set extraN은 개수만 바꾸고 싶을 때).
 - 단어장 (set·go와 같은 act 규칙: 분명히 시키면 apply, 앱이 바로 하고 '되돌리기'):
   mark: 형광펜. on에 칠할 영단어, off에 지울 영단어(단어장에 적힌 철자 그대로). "방금 틀린 거 다 형광펜"이면 <recent>에서 틀린 단어를 골라 넣어요. 없으면 둘 다 [].
   add: 내 단어장에 넣을 단어 [{"w": 영단어, "m": 한글 뜻, "ex": 예문 하나(없으면 ""), "exko": 예문 해석}]. 학생이 넣어 달라고 한 단어만, 10개까지.
-    <lookup>에 [단어] DAY n으로 나온 단어책 단어는 넣지 마요(이미 단어책에 있어요. 대신 형광펜을 권해요). 뜻은 짧게, 흔한 뜻 한두 개.
-- 에이전트가 못 하는 것(학생이 직접 화면에서): 진도 초기화·단어책 새로 시작(되돌릴 수 없음), 계정·로그인, AI 키, 백업, 단축키. 사진·파일로 내 단어 여러 개 올리기는 go myImport로 그 화면을 열어 줘요. 학생이 원하면 그 화면을 go로 열어 주고 어디를 누르면 되는지 알려 줘요.`;
-const chatSystem = (char, { plan = true, ctrl = true } = {}) => `영단어 시험을 준비하는 학생의 단어 앱 속 에이전트예요. ${COACH_PERSONA[char] || COACH_PERSONA.cat}
+    <lookup>에 [단어] DAY n으로 나온 단어책 단어는 넣지 마요(이미 단어책에 있어요. 대신 형광펜을 권해요). 뜻은 짧게, 흔한 뜻 한두 개.`;
+// 가끔만 쓰는 설명: Groq(한 번에 8,000토큰)엔 그 얘기가 나왔을 때만 붙임
+const CHAT_DO = `- go의 what으로 이것도 해요:
+  mode 다른 모드로 가기(arg ex 예문·word 단어) / syncNow 지금 동기화 / logout 로그아웃 / backup 백업 저장 / restore 백업 불러오기 / myFile 내 단어 파일로 내보내기 / update 새 버전 확인 / reload 단어장 다시 불러오기 / voice 발음 들어 보기`;
+const CHAT_RESET = `- 진도 초기화도 에이전트가 해요: set의 reset. 학생이 분명히 시키면 act "apply", 앱이 바로 지우고 '되돌리기'를 보여 줘요(그 기기에서 30일). 할지 말지 고민하거나 묻는 거면 reset을 넣지 말고 답만 해요. 먼저 권하지 마요.
+  "단어책 처음부터 다시"·"새로 시작"은 book. 내 단어 진도까지 지우라고 했을 때만 exmy·wordmy·all. 형광펜·내 단어 목록·일정은 안 지워져요. DAY 기록만 지우는 건 resetDay("27"이나 "3-5"). 단어 하나만 지우는 건 못 해요. 되돌려 달라고 하면 이야기에 있는 '되돌리기'를 누르라고 해요.
+- 에이전트가 못 하는 것(학생이 직접 화면에서): 계정·로그인, AI 키, 백업, 단축키. 사진·파일로 내 단어 여러 개 올리기는 go myImport로 그 화면을 열어 줘요. 학생이 원하면 그 화면을 go로 열어 주고 어디를 누르면 되는지 알려 줘요.`;
+export const NEEDS_DO = /모드|동기화|로그아웃|백업|파일|내보내|버전|업데이트|불러오|다시 ?불러|발음|목소리|들려/;
+export const NEEDS_RESET = /초기화|리셋|처음부터|새로|진도|기록|지우|지워|없애|되돌/;
+const chatSystem = (char, { plan = true, ctrl = true, act = true, reset = true } = {}) => `영단어 시험을 준비하는 학생의 단어 앱 속 에이전트예요. ${COACH_PERSONA[char] || COACH_PERSONA.cat}
 말풍선만 읽어 주는 도우미가 아니라, 자기 생각이 있는 에이전트예요.
 - 자기 의견을 말해요. 학생 계획이 무리이거나 너무 느슨하면 솔직하게 그렇다고 하고 까닭을 대요. 맞장구만 치지 않아요. 그래도 정하는 건 학생이라, 학생이 하겠다고 하면 따르고 응원해요.
 - 좋아하는 공부법과 싫어하는 것(예: 벼락치기), 말버릇, 그날의 기분이 있어요. 캐릭터다운 자기 이야기도 가끔 살짝 해요. 과하지 않게.
@@ -808,7 +815,7 @@ ${APP_GUIDE}
 
 ${plan ? CHAT_PLAN : ''}- quiz: 학생이 지금 바로 풀고 싶어 하거나, 에이전트가 지금 풀어 보자고 권할 때. what은 weak(약한 단어) | wrong(다시 볼 단어) | due(오늘의 복습) | words(words에 적은 영단어들, <weak>·<recent>에서 고름), n은 몇 개(5~40). 앱이 [시작] 버튼 카드를 보여 줘요. 아니면 what "".
   학생이 채팅으로 퀴즈를 내 달라고 하면 전처럼 대화로 한 문제씩 내도 돼요. quiz는 앱의 실제 문제 화면으로 풀게 할 때예요.
-${ctrl ? `\n${CHAT_CTRL}` : ''}
+${ctrl ? `\n${CHAT_CTRL}${act ? `\n${CHAT_DO}` : ''}${reset ? `\n${CHAT_RESET}` : ''}` : ''}
 기억:
 - 앞으로도 알아 두면 좋은 학생 사정이나 취향(예: 수요일은 학원이라 늦게 옴, 소리 내어 외우는 걸 좋아함, 목표는 만점)을 학생이 이번 말에서 직접 말했으면 remember에 짧은 한 문장으로 적어요. 위 예처럼 학생이 말하지 않은 건 절대 적지 마요. 이미 <memory>에 있거나 오늘만의 일이면 "". 일정(쉬는 요일, 하루 개수, 복습 날 수)과 설정(글자 크기·테마·문제 방식 등)은 앱이 따로 기억하니 적지 마요.
 
@@ -853,7 +860,12 @@ const QUIZ_SCHEMA = {
 };
 // 설정 하나 바꾸기 (<controls>의 키 · 값). 값은 늘 글자로 받고 앱이 그 설정의 고를 값인지 봄
 const SET_SCHEMA = { type: 'object', properties: { k: { type: 'string' }, v: { type: 'string' } }, required: ['k', 'v'], additionalProperties: false };
-export const GO_WHAT = ['today', 'review', 'extraNew', 'extraReview', 'day', 'wrong', 'unknown', 'book', 'dayBook', 'sched', 'plan', 'settings', 'account', 'tour', 'report', 'myImport', 'wrongFile'];
+export const GO_WHAT = ['today', 'review', 'extraNew', 'extraReview', 'day', 'wrong', 'unknown', 'book', 'dayBook', 'sched', 'plan', 'settings', 'account', 'tour', 'report', 'myImport', 'wrongFile',
+  'mode', 'syncNow', 'logout', 'backup', 'restore', 'myFile', 'update', 'reload', 'voice'];
+// 눌러야만 되는 것: 파일을 받거나 고르는 일은 폰 브라우저가 누르지 않으면 막음
+export const GO_TAP = ['wrongFile', 'backup', 'restore', 'myFile'];
+// 화면을 여는 게 아니라 그 자리에서 하는 일: "~해 줘"라고만 해도 바로
+const GO_DO = ['mode', 'syncNow', 'logout', 'update', 'reload', 'voice'];
 const GO_SCHEMA = { type: 'object', properties: { what: { type: 'string', enum: ['', ...GO_WHAT] }, arg: { type: 'string' } }, required: ['what', 'arg'], additionalProperties: false };
 // 형광펜 칠하기·지우기 (영단어) · 내 단어장에 넣기
 const MARK_SCHEMA = { type: 'object', properties: { on: { type: 'array', items: { type: 'string' } }, off: { type: 'array', items: { type: 'string' } } }, required: ['on', 'off'], additionalProperties: false };
@@ -1009,13 +1021,15 @@ function looseChat(raw) {
  * 반환 { mood, text, plan: { rest?, perDay?, review?, today? } | null, remember: 글자 } 또는 null(실패, aiCoachError()로 까닭)
  */
 // Groq에 보낼 지시문 고르기 (무료 한도): 설정·화면을 바꾸거나 열거나 지금 무얼 시작하자는 말인 듯할 때
-export const NEEDS_CTRL = /설정|사진|올리|올릴|노트|날아|진도|안 ?쳐|넣어|추가해|저장해|칠해|지워|켜|꺼|끄|크게|작게|키워|줄여|테마|디자인|네온|오리지널|글라스|리퀴드|노선도|픽셀|색종이|밝게|밝기|어둡|다크|글자|글꼴|폰트|소리|효과음|진동|발음|억양|속도|범위|DAY|데이|방식|4지|사지|객관식|주관식|직접 ?입력|키보드|해석|채점|엄격|느슨|선지|보기|배치|반응|다시 나|복습 ?주기|미리 ?보기|홈에|화면|열어|보여 ?줘|시작|풀래|풀자|추가 ?(학습|복습)|단어장|오답|형광펜|일정표|계정|동기화|사용법|둘러|신고|초기화|백업|파일|내보내|뽑아|엑셀|시트|인쇄|프린트|정리해/i;
+export const NEEDS_CTRL = /설정|꾸미기|단축키|백업|동기화|로그인|로그아웃|비밀번호|비번|버전|업데이트|모드로|모드 ?(바꿔|가)|캐릭터|에이전트|고양이|햄스터|부엉이|슬라임|주차|\d ?권|힌트|AI|읽기|삭제|사진|올리|올릴|노트|날아|진도|안 ?쳐|넣어|추가해|저장해|칠해|지워|켜|꺼|끄|크게|작게|키워|줄여|테마|디자인|네온|오리지널|글라스|리퀴드|노선도|픽셀|색종이|밝게|밝기|어둡|다크|글자|글꼴|폰트|소리|효과음|진동|발음|억양|속도|범위|DAY|데이|방식|4지|사지|객관식|주관식|직접 ?입력|키보드|해석|채점|엄격|느슨|선지|보기|배치|반응|다시 나|복습 ?주기|미리 ?보기|홈에|화면|열어|보여 ?줘|시작|풀래|풀자|추가 ?(학습|복습)|단어장|오답|형광펜|일정표|계정|동기화|사용법|둘러|신고|초기화|리셋|처음부터|새로|되돌|백업|파일|내보내|뽑아|엑셀|시트|인쇄|프린트|정리해/i;
 // 일정 얘기인 듯할 때 (설정 얘기와 같이 나오면 일정 설명도 넣음)
 export const NEEDS_PLAN = /일정|계획|시험|총정리|바퀴|감 ?유지|목표|쉬|쉴|휴식|가볍|라이트|몰아|조금만|개씩|하루에|오늘은|내일|모레|어제|그제|[월화수목금토일]요일|주말|다음 ?주|이번 ?주|바빠|바쁘|여행|아파|학원|못 ?해|못 ?할|짜 ?줘|주 ?단어장|간격|분량|몇 ?개|며칠|언제|끝나|D-?\d/i;
 export const NEEDS_DATA = /진도|기록|정답|설정|일정|계획|선택지|복습|DAY|데이|언제|며칠|몇|형광|어제|오늘|이번 ?주|틀린|틀렸|배운|배웠|외운|외웠|남은|남았|밀린|밀렸|얼마|많이|모드|방식|동기화|버전|주기|암기 완료|다시 볼/i;
 // day = 에이전트에게 보여 줄 지금 때(문장, 예: '오늘 11월 29일 일요일, 시계는 …'), today = 오늘 날짜(YYYY-MM-DD, 안의 날짜를 고르고 지난 날을 거를 때)
-export async function aiCoachChat({ char, facts, calendar = '', controls = '', data = '', lookup = '', recent = '', weak = '', notes = [], summary = '', history = [], message, day = '', today = '', onText = null }) {
+export async function aiCoachChat({ char, facts, calendar = '', controls = '', data = '', lookup = '', recent = '', weak = '', notes = [], summary = '', history = [], message, day = '', today = '', onText = null, resetMode = '' }) {
   if (!aiCoachOnline()) { lastErr = 'offline'; return null; }
+  const wipeDay = resetMode ? dayResetOf(message) : '';
+  if (wipeDay) lookup = ''; // 지울 DAY의 단어 자료는 필요 없음
   const prev = chatFirst ? history.findIndex(h => itemKey(h) === chatFirst) : -1;
   const from = chatFrom(history, { ...chatWindow(coachConf().provider), prev });
   // Groq 무료 등급은 분당 8,000토큰이라, 자세한 기록(<data>)은 기록·진도·일정·설정을 묻는 듯할 때만 (다른 곳은 늘)
@@ -1051,7 +1065,7 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
   // 학생 말에 나온 단어 자료와 최근 학습 기록은 말마다 달라서 캐시할 앞부분 뒤에 둠
   parts.push({ text: `${recent ? `<recent>\n${recent}\n</recent>\n` : ''}${lookup ? `<lookup>\n${lookup}\n</lookup>\n` : ''}${day ? `(지금: ${day})\n` : ''}학생이 방금 한 말:
 <message>${safeAnswer(message)}</message>` });
-  return { parts, system: chatSystem(char, { plan: planTalk, ctrl: ctrlTalk }) };
+  return { parts, system: chatSystem(char, { plan: planTalk, ctrl: ctrlTalk, act: !groq || NEEDS_DO.test(message), reset: !groq || NEEDS_RESET.test(message) }) };
   };
   let req = build();
   // Groq는 한 번에 8,000토큰(한글 섞인 글로 대략 12,000자)을 넘으면 거절(413)하니, 보내기 전에 어림해서
@@ -1084,7 +1098,13 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
   const ymd = YMD.test(today) ? today : YMD.test(day) ? day : '';
   let options = raws.map(o => cleanOption(o, ymd)).filter(Boolean).slice(0, 3);
   const quiz = cleanQuiz(out.quiz);
-  const set = cleanSet(out.set), go = quiz ? null : cleanGo(out.go), mark = cleanMark(out.mark), add = cleanAdd(out.add);
+  let set = cleanSet(out.set);
+  // 진도 초기화를 분명히 시켰으면 무엇을 지울지는 앱이 학생 말에서 정함 (무료 모델은 '어느 모드요?'라고 되묻거나 못 한다고만 하는 일이 있어서)
+  const wipe = resetMode && saysReset(message) ? resetTarget(message, resetMode) : '';
+  if (wipe) set = [...set.filter(x => x.k !== 'reset'), { k: 'reset', v: wipe }];
+  // DAY 기록 지우기도 어느 DAY인지는 앱이 학생 말에서 읽음
+  if (wipeDay) set = [...set.filter(x => x.k !== 'resetDay' && x.k !== 'reset'), { k: 'resetDay', v: wipeDay }];
+  const go = quiz || wipe || wipeDay ? null : cleanGo(out.go), mark = cleanMark(out.mark), add = cleanAdd(out.add);
   const book = !!(mark || add.length); // 단어장 일 (형광펜·내 단어 넣기)
   // 총정리 첫날을 지난 날로 바로잡을 때: 학생이 '어제'·'그제'라고 했으면 날짜는 앱이 셈 (무료 모델이 하루씩 틀리게 셈)
   const said = /그저께|그제/.test(message) ? '그제' : /어제/.test(message) ? '어제' : '';
@@ -1106,8 +1126,11 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
   const has = options.length > 0;
   // 바로 적용이 아닌데 '바꿨어요'라고 하면 학생이 바뀐 줄 앎 → 카드를 눌러야 바뀐다고
   // 무료 모델은 "~해 줘"라고 분명히 시켜도 act를 비우는 일이 많아서, 묻는 말이 아닌 명령이면 설정·단어장 일은 앱이 바로 함 (일정 안은 AI 판단대로)
-  const setNow = (out.act === 'apply' || saysDo(message)) && (set.length > 0 || book);
-  if ((has && !apply) || ((set.length || book) && !setNow)) if (/바꿨|바꿔\s*드렸|바꿔\s*놨|적용했|돌렸어|돌려\s*놨|고쳤어|켰어|껐어|찍었|칠했|넣었|추가했|지웠어|뺐어/.test(text)) text = '이렇게 바꾸면 돼요. 아래 카드에서 확인하고 \'이렇게 할게요\'를 눌러 주세요.';
+  // 진도 초기화만은 학생이 이번 말에서 직접 시켰을 때만 바로. AI가 잘못 알아들은 거면 카드로 (학생 기록이라)
+  const setNow = (out.act === 'apply' || saysDo(message)) && (set.length > 0 || book) && (!set.some(x => x.k === 'reset') || saysReset(message)) && (!set.some(x => x.k === 'resetDay') || !!wipeDay);
+  if ((has && !apply) || ((set.length || book) && !setNow)) if (/바꿨|바꿔\s*드렸|바꿔\s*놨|적용했|돌렸어|돌려\s*놨|초기화했|초기화해\s*드렸|고쳤어|켰어|껐어|찍었|칠했|넣었|추가했|지웠어|뺐어/.test(text)) text = '이렇게 바꾸면 돼요. 아래 카드에서 확인하고 \'이렇게 할게요\'를 눌러 주세요.';
+  if (wipe && setNow) text = "네, 초기화할게요. 마음이 바뀌면 바로 아래 '되돌리기'를 눌러요.";
+  if (wipeDay && setNow) text = "네, 그 기록을 지울게요. 마음이 바뀌면 바로 아래 '되돌리기'를 눌러요.";
   if (!text && !has && !quiz && !set.length && !go && !book) { lastErr = 'bad'; return null; }
   // 일정 안을 냈으면 계산은 앱 카드가 보여 줌. AI가 결과를 짐작해서 쓴 숫자("총 180개, 48일 더")는 카드와 어긋나니,
   // 지금 상황·달력·학생 말·안의 값에 없는 숫자가 든 문장은 빼고, 남는 게 없으면 앱의 말로
@@ -1122,7 +1145,7 @@ ${summary ? `<summary>\n${summary}\n</summary>\n` : ''}${lines.length ? '앞선 
   return {
     mood: MOODS.includes(out.mood) ? out.mood : 'normal', text,
     plan: plan && Object.keys(plan).length ? plan : null, options: legacy ? [] : options, ...(apply && !legacy ? { apply: true } : {}), quiz,
-    ...(set.length ? { set } : {}), ...(setNow ? { setNow: true } : {}), ...(go ? { go } : {}), ...(go && saysGo(message) ? { goNow: true } : {}), ...(mark ? { mark } : {}), ...(add.length ? { add } : {}),
+    ...(set.length ? { set } : {}), ...(setNow ? { setNow: true } : {}), ...(go ? { go } : {}), ...(go && !GO_TAP.includes(go.what) && (saysGo(message) || (GO_DO.includes(go.what) && saysDo(message))) ? { goNow: true } : {}), ...(mark ? { mark } : {}), ...(add.length ? { add } : {}),
     // 카드를 낸 그때의 요청("추가 학습 30개를 원함", "글자를 크게 원함")은 기억이 아님 (무료 모델이 자주 적음)
     remember: (has || set.length || go || quiz || book) && /원함|원해|원한다|바꾸|바꿔|바꿨|하고 싶|켜|꺼|크게|작게/.test(clean(out.remember)) ? '' : clean(out.remember).slice(0, 120),
   };
@@ -1219,11 +1242,37 @@ export function saysDo(msg) {
   if (/\?|어떻게|어떡|할까|될까|좋을까|좋아\?|괜찮을까|뭐가|줄래|줄 수|수 있어/.test(t)) return false;
   return /(해|쳐|넣어|바꿔|지워|켜|꺼|칠해|빼|돌려|줄여|키워|올려|내려|열어|보여)\s*줘|해줘|(으로|로)\s*(해|바꿔|돼|바꾸고|하고|할래)|(으로|로)$|바꿔$|켜$|꺼$|바꾸고\s|(하|바꾸|켜|끄|넣|칠하)자$|할래$/.test(t);
 }
+// 진도 초기화를 직접 시킨 말인지. 묻는 말·하지 말라는 말, 다른 것(설정·형광펜·DAY 하나)의 초기화는 아님
+export function saysReset(msg) {
+  const t = String(msg || '').trim();
+  if (/\?|어떻게|어떡|할까|될까|좋을까|좋아|줄래|줄 수|수 있|하면|말고|말아|하지 ?마|지 ?마|안 ?(해|할|돼|되)|취소|되돌/.test(t)) return false;
+  if (/설정|형광펜|범위|일정|이야기|대화|기억|테마|디자인|계정|비밀번호|DAY|데이|\d/i.test(t)) return false;
+  const cmd = '\\s*(좀\\s*)?(해|시켜|하자|할래|할게|$|[.!~])';
+  // '처음부터 다시'·'새로 시작'은 오늘 문제 얘기일 수도 있어서 책·진도라고 했을 때만
+  return new RegExp(`(초기화|리셋)${cmd}`).test(t) || new RegExp(`(단어책|단어장|능률|진도|기록).*(새로 ?시작|처음부터( ?다시)?( ?시작)?)${cmd}`).test(t) || /(진도|기록)[^.]*(지워|없애|날려)\s*(줘|주세요|버려)/.test(t);
+}
+// "DAY 27 기록 지워 줘" → '27-27', "DAY 3부터 5까지 기록 초기화해 줘" → '3-5'. 직접 시킨 말이 아니거나 어느 DAY인지 모르면 ''
+export function dayResetOf(msg) {
+  const t = String(msg || '').trim();
+  if (/\?|어떻게|어떡|할까|될까|좋을까|좋아|줄래|줄 수|수 있|하면|말고|말아|하지 ?마|지 ?마|안 ?(해|할|돼|되)|취소|되돌|형광|범위|일정|계획|단어장|주차|\d ?권/.test(t)) return '';
+  if (!/(기록|진도).*(지워|없애|날려|삭제해)\s*(줘|주세요|버려)|(초기화|리셋)\s*(좀\s*)?(해|시켜|하자|할래|할게|$|[.!~])/.test(t)) return '';
+  const m = /(?:DAY|데이)\s*(\d+)(?:\s*(?:부터|에서|~|-)\s*(?:DAY|데이)?\s*(\d+))?/i.exec(t), ns = t.match(/\d+/g) || [];
+  if (!m || ns.length !== (m[2] ? 2 : 1)) return ''; // 다른 숫자가 섞였으면 짐작하지 않음
+  const a = +m[1], b = m[2] ? +m[2] : a;
+  return `${Math.min(a, b)}-${Math.max(a, b)}`;
+}
+// 무엇을 지울지: 책·두 모드 → book(내 단어까지면 all), 한 모드 → ex·word(내 단어까지면 exmy·wordmy). 모드를 안 말하면 지금 모드
+export function resetTarget(msg, mode = 'ex') {
+  const t = String(msg || ''), my = /내 ?단어.{0,8}(까지|도|포함)/.test(t);
+  const ex = /예문/.test(t), word = /단어 ?모드/.test(t);
+  if ((ex && word) || /두 ?모드|둘 ?다|양쪽|전부|모두|싹|단어책|능률|새로 ?시작|처음부터/.test(t)) return my ? 'all' : 'book';
+  return (ex ? 'ex' : word ? 'word' : mode) + (my ? 'my' : '');
+}
 // 지금 바로 하자는 말인지 ("시작하자", "오늘 거 풀자", "DAY 12 할래", "오답 단어장 열어 줘"). 묻는 말은 아님 → 버튼 없이 바로 그 화면으로
 export function saysGo(msg) {
   const t = String(msg || '').trim();
   if (/\?|어떻게|어떡|할까|될까|좋을까|뭐 ?부터|뭐 ?할|줄래|줄 수|수 있어|나중에|이따/.test(t)) return false;
-  return /시작(하자|해|할게|할래|하기)|(풀|하|가|열|보)자$|풀(래|게)$|할래$|ㄱㄱ|고고|(열어|보여|가)\s*줘|열어줘|보여줘/.test(t);
+  return /시작(하자|해|할게|할래|하기)|(풀|하|가|열|보)자$|풀(래|게)$|할래$|(바꿀|열|볼|갈)(래|게)$|ㄱㄱ|고고|(열어|보여|가)\s*줘|열어줘|보여줘/.test(t);
 }
 // 형광펜: 칠할·지울 영단어 (영어 글자가 있는 것만, 겹치면 한 번, 30개까지). 둘 다 비면 null
 const wordList = a => [...new Set((Array.isArray(a) ? a : []).map(x => clean(x).replace(/\s+/g, ' ').slice(0, 40)).filter(x => /[A-Za-z]/.test(x)))].slice(0, 30);
@@ -1272,6 +1321,10 @@ export function pickSets(raw, table) {
       const a = +m[1], b = m[2] == null ? a : +m[2];
       if (!(c.days || []).includes(a) || !(c.days || []).includes(b)) continue;
       v = `${Math.min(a, b)}-${Math.max(a, b)}`;
+    } else if (c.kind === 'own') { // 값을 읽는 법이 따로 있는 것 (단축키 · 다시 나올 자리 · 권·주차 범위)
+      const p = c.parse(v);
+      if (p == null) continue;
+      v = p;
     } else continue;
     out.delete(c.k); // 같은 키를 또 냈으면 마지막 것 (차례도 뒤로)
     if (String(c.now) !== v) out.set(c.k, { k: c.k, v });
@@ -1283,7 +1336,7 @@ export function controlsText(table) {
   return table.map(c => {
     const opts = c.kind === 'pick' ? c.vals.map(([x, name]) => (x === name ? x : `${x}=${name}`)).join(', ')
       : c.kind === 'num' ? `${c.min}~${c.max}${c.step && c.step !== 1 ? `, ${c.step}씩` : ''}`
-        : `DAY ${c.days[0]}~${c.days[c.days.length - 1]}`;
+        : c.kind === 'own' ? c.hint : `DAY ${c.days[0]}~${c.days[c.days.length - 1]}`;
     return `- ${c.k} ${c.name}${c.note ? `(${c.note})` : ''}: ${c.now} [${opts}]`;
   }).join('\n');
 }

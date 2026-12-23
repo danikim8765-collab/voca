@@ -133,6 +133,36 @@ export function packRange(codes, from, to) {
   const r = { from: a === codes[0] ? '' : a, to: b === codes[codes.length - 1] ? '' : b };
   return r.from || r.to ? r : null;
 }
+/** 말로 정한 범위 → 'from~to' (있는 자리로 맞춤). '1-2~1-3'처럼 주차까지만, '1~2'처럼 권만 써도 됨, 'all'은 전부. 없는 자리면 null */
+export function parseUnitRange(codes, v) {
+  const t = String(v || '').replace(/\s+/g, '').replace(/[〜∼–]/g, '~');
+  if (!codes.length) return null;
+  if (/^(all|전체|전부)$/.test(t)) return `${codes[0]}~${codes[codes.length - 1]}`;
+  const ps = t.split('~');
+  if (ps.length > 2 || !ps.every(x => /^\d{1,2}(-\d{1,2}){0,2}$/.test(x))) return null;
+  const hit = x => codes.filter(c => c === x || c.startsWith(x + '-')), a = hit(ps[0]), b = hit(ps[ps.length - 1]);
+  if (!a.length || !b.length) return null;
+  const all = [...a, ...b].sort(unitCmp);
+  return `${all[0]}~${all[all.length - 1]}`;
+}
+/** 학생 말에서 권·주차 범위를 읽음: '1권 2주차로' · '2~3주차' · '1권 2주차 DAY 3부터 3주차까지'. 권·주차 얘기가 없거나 없는 자리면 null */
+export function unitRangeFromText(codes, msg) {
+  const t = String(msg || '').replace(/[〜∼–]/g, '~');
+  if (!/\d\s*(권|주차)/.test(t)) return null;
+  const U = '(?:\\d{1,2}\\s*(?:권|주차)|(?:DAY|데이)\\s*\\d{1,2})', P = `${U}(?:\\s*${U}){0,2}`;
+  const m = new RegExp(`(${P}|\\d{1,2})\\s*(?:부터|에서|~|-)\\s*(${P})`, 'i').exec(t) || new RegExp(`(${P})`, 'i').exec(t);
+  if (!m || (t.slice(0, m.index) + t.slice(m.index + m[0].length)).match(/\d\s*(권|주차)/)) return null; // 또 다른 자리가 있으면 짐작하지 않음
+  const read = x => ({ v: +(/(\d+)\s*권/.exec(x) || [])[1] || 0, w: +(/(\d+)\s*주차/.exec(x) || [])[1] || 0, d: +(/(?:DAY|데이)\s*(\d+)/i.exec(x) || [])[1] || 0 });
+  const b = read(m[2] || m[1]);
+  let a = read(m[1]);
+  if (/^\d+$/.test(m[1].trim())) a = b.d ? null : b.w ? { v: b.v, w: +m[1], d: 0 } : { v: +m[1], w: 0, d: 0 }; // '2~3주차' · '1~2권'
+  if (!a) return null;
+  const vols = [...new Set(codes.map(c => unitParts(c).v))], one = vols.length === 1 ? vols[0] : 0;
+  a.v = a.v || (b.v && m[2] && !a.v ? b.v : 0) || one; b.v = b.v || a.v;
+  if (b.d && !b.w) b.w = a.w;
+  const code = x => (!x.v || (x.d && !x.w) ? '' : [x.v, x.w, x.d].filter(Boolean).join('-')), c = code(a), e = code(b);
+  return c && e ? parseUnitRange(codes, `${c}~${e}`) : null;
+}
 export const unitIn = (units, r) => units.some(u => unitCmp(u, r.from) >= 0 && unitCmp(u, r.to) <= 0);
 /** 범위 이름: '1권 전체' · '1~2권 전체' · '1권 2~3주차' · '1권 2주차 DAY 1~4' · '1권 1주차 DAY 5 ~ 2주차 DAY 2' */
 export function unitRangeLabel(codes, r) {
