@@ -1081,7 +1081,9 @@ html.no-ptr, html.no-ptr body { overscroll-behavior-y: none; }
 .today.go .today-resume .bar { background: color-mix(in srgb, var(--go-fg) 24%, transparent); }
 .today.go .today-resume .bar-fill { background: var(--go-fg); }
 #card-today.solo-mode #today-title { color: var(--solo); }
-#btn-day { background: var(--solo); color: var(--on-solo); box-shadow: 0 6px 18px var(--solo-glow); }
+#card-today.solo-mode.go #today-title { color: var(--go-fg); }
+/* 카드 전체가 버튼일 땐(.go) 카드 위에 투명하게 깔리므로 색을 칠하지 않음 (칠하면 제목·설명을 덮음) */
+.today:not(.go) #btn-day { background: var(--solo); color: var(--on-solo); box-shadow: 0 6px 18px var(--solo-glow); }
 .today-head .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; margin: 0; }
 .dim { opacity: .4; filter: grayscale(1); pointer-events: none; }
 .faded { opacity: .45; filter: grayscale(1); }
@@ -2367,11 +2369,17 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 /* 총정리 홈엔 오늘 카드·총정리 계획·약한 단어만 (모드마다 다른 암기 완료·다시 볼 단어·학습 계획 요약은 모드 홈에) */
 :root[data-view="sweep"] .home-main > :not(#resume-card):not(#card-today):not(.sw-only) { display: none !important; }
 .mode-switch[data-mode="none"] .mode-thumb { opacity: 0; }
-/* 모드 홈의 오늘 카드는 '더 하기'로 보임 (app.js renderPlan modeView). 폰·패드 세로에선 '총정리 기간이에요' 띠를 먼저 */
-@media (max-width: 999px) {
+/* 모드 홈의 오늘 카드는 '더 하기'로 보임 (app.js renderPlan modeView). 폰·패드 세로에선 '총정리 기간이에요' 띠를 먼저.
+   새 배치의 패드는 오늘 칸이 왼쪽에 화면 높이로 서 있어서 한 줄로 세우지 않고, 띠는 오른쪽 칸 맨 위에 */
+@media (max-width: 699.98px) {
   :root.sweep-on:not([data-view="sweep"]) .home-main { display: flex; flex-direction: column; }
   :root.sweep-on:not([data-view="sweep"]) .home-main > #sweep-banner { order: -1; }
   :root.sweep-on:not([data-view="sweep"]) .home-main > #resume-card { order: -2; }
+}
+@media (min-width: 700px) and (max-width: 999px) {
+  :root:where(.lay-old).sweep-on:not([data-view="sweep"]) .home-main { display: flex; flex-direction: column; }
+  :root:where(.lay-old).sweep-on:not([data-view="sweep"]) .home-main > #sweep-banner { order: -1; }
+  :root:where(.lay-old).sweep-on:not([data-view="sweep"]) .home-main > #resume-card { order: -2; }
 }
 :root.sweep-on:not([data-view="sweep"]) .sweep-banner { display: flex; }
 .sweep-banner {
@@ -3530,3 +3538,15 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 :where(.lay-new) #result .btn { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
 @media (max-width: 699.98px) { :where(.lay-new) .days:not(.heat):not(.lines) .day .muted { white-space: nowrap; letter-spacing: -.05em; font-size: 12px; } } /* '40/40 · 다시 13'이 '13'만 다음 줄로 가지 않게 */
 .hd-arc { display: none; } /* 디자인 '사전'에서만 보임 */
+
+/* 폰을 눕혔을 때: 화면이 낮아 정답 시트의 뜻 칸이 0이 되므로, 시트를 더 높이고 단어 · 탭 · 계속하기를 낮게 */
+@media (max-height: 480px) and (orientation: landscape) {
+  :root:not(.desk) #feedback:not(.peek):not(.chatting):not(.typing) .sheet-inner { max-height: calc(100dvh - 76px); }
+  :root:not(.desk) #feedback .sheet-inner { padding: 8px 20px calc(env(safe-area-inset-bottom) + 8px); }
+  :root:not(.desk) #feedback .grab { margin-bottom: 4px; }
+  :root:not(.desk) #feedback .fb-word .w { font-size: min(24px, var(--w-fit, 30px)); }
+  :root:not(.desk) #feedback .fb-tabs { margin: 2px 0 8px; }
+  :root:not(.desk) #feedback .fb-tabs button { padding: 4px 2px; }
+  :root:not(.desk) #feedback .fb-actions { margin: 8px 0 0; }
+  :root:not(.desk) #feedback .next-btn { min-height: 0; height: 42px; padding-top: 0; padding-bottom: 0; font-size: 16px; }
+}

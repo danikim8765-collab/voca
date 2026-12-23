@@ -609,6 +609,7 @@ function renderTabs() {
   if (current === 'coach' && !shown.coach) goHome();
 }
 function openTab(tab) {
+  checkNewDay();
   // 총정리 기간의 홈 버튼은 총정리 홈으로 (모드 홈에 있었어도)
   if (tab === 'home' && modeHome && inSweep()) { setHomeView('sweep'); if (current === 'home') return; }
   if (tab === current && tab !== 'list') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -713,7 +714,7 @@ function startTour() {
 }
 function goHome(viaHistory = true) {
   if (viaHistory && current !== 'home' && history.state && history.state.s) { history.back(); return; }
-  if (updateReady && !coachTalking) { location.reload(); return; } // 에이전트가 답하는 중이면 다음에 (답이 끊기지 않게)
+  if (updateReady && !coachTalking && !unsavedInput()) { location.reload(); return; } // 에이전트가 답하는 중이거나 쓰던 글이 있으면 다음에 (답이 끊기거나 글이 사라지지 않게)
   show('home', false);
   renderHome();
 }
@@ -1270,11 +1271,17 @@ function barTo(fill, ratio) {
   const r = Math.max(0, Math.min(1, ratio || 0));
   fillTo(fill, r, r > 0 ? `max(var(--bar-min, 8px), ${(r * 100).toFixed(2)}%)` : '0');
 }
+let homeDay = ''; // 홈을 마지막으로 그린 날 (새벽 4시에 바뀜)
+// 앱을 켜 둔 채 날이 바뀌면 어제의 할 일·복습 개수·D-n이 남아 있어서 다시 그림 (앱으로 돌아올 때 · 1분마다 · 탭을 누를 때)
+function checkNewDay() {
+  if (homeDay && homeDay !== dateStr() && (current === 'home' || current === 'days')) renderHome();
+}
 function renderHome() {
   checkMainSwitch();
   renderTabs();
   syncSchedBtns();
   if (!words.length) return;
+  homeDay = dateStr();
   const last = days[days.length - 1];
   if (!days.includes(settings.from)) settings.from = days[0];
   if (!days.includes(settings.to)) settings.to = last;
@@ -3267,7 +3274,7 @@ function openCoachChat() {
     sync.soon();
     if (open) draw();
     // 답을 받는 동안 미룬 새 버전: 앱을 나가 있으면 지금 (답은 저장됨), 아니면 홈으로 갈 때
-    if (updateReady && document.hidden && current !== 'quiz') location.reload();
+    if (document.hidden && canReload()) location.reload();
   };
   // 이 기기에서 보낸 말에 답을 못 받고 앱이 꺼졌으면(새로고침·폰이 앱을 닫음) 다시 열 때 이어 받음
   const resumePending = () => {
@@ -9070,24 +9077,35 @@ loadData(quickTexts.length ? quickTexts : null).then(changed => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') { if (words.length) sync.now(); return; }
+  checkNewDay();
   checkUpdate();
   if (words.length) sync.now();
 });
+setInterval(() => { if (!document.hidden) checkNewDay(); }, 60000);
 
 // 홈 화면 앱은 계속 켜져 있어서 새 버전이 안 보일 수 있음 → 앱을 열 때·앱으로 돌아올 때 확인
 let updateReady = false;
+// 쓰던 글·사진이 있는지 (새로고침하면 사라짐): 내 단어 올리기는 다른 화면에 가 있어도, 나머지(신고·에이전트·로그인·키 …)는 보이는 입력칸만. 단어장 찾기는 빼고
+function unsavedInput() {
+  if (myShots.length || myDraft || $('#my-typed').value.trim() || $('#my-text').value.trim()) return true;
+  return [...document.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="password"]')]
+    .some(x => x.id !== 'book-search' && x.value.trim() && x.value !== x.defaultValue && x.offsetParent);
+}
+// 퀴즈 중·에이전트가 답하는 중·쓰던 글이 있으면 새로고침을 미룸: 홈으로 갈 때(goHome)나 앱으로 돌아올 때 다시 봄
+const canReload = () => updateReady && current !== 'quiz' && !coachTalking && !unsavedInput();
 async function latestVersion() {
   const res = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
   return res.ok ? (await res.text()).trim() : '';
 }
 async function checkUpdate() {
+  if (updateReady) { if (canReload()) location.reload(); return; }
   try {
     const v = await latestVersion();
     if (v && v !== APP_VERSION) {
       // 같은 새 버전으로는 한 번만 자동 새로고침 (혹시 옛 파일이 계속 오면 무한 새로고침 방지)
       try { if (sessionStorage.getItem('voca.reloadFor') === v) return; sessionStorage.setItem('voca.reloadFor', v); } catch {}
       updateReady = true;
-      if (current !== 'quiz' && !coachTalking) location.reload(); // 퀴즈 중·에이전트가 답하는 중이면 끝나고(홈으로 갈 때) 새로고침
+      if (canReload()) location.reload();
     }
   } catch {}
 }

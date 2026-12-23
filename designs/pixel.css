@@ -160,6 +160,10 @@
   @media (min-width: 1000px) and (orientation: landscape) { &:not(.desk) #quiz.active:not(.kb-mode) .sheet-inner { box-shadow: 0 0 0 5px var(--o); } }
   @media (min-width: 700px) { /* 이어하기 막대 · 더 하기 버튼이 오른쪽 에이전트에 안 가리게 */
     .today:not(.sweep-mode) > [id^="stage-"] { max-width: calc(91% - 215px); }
+    /* 총정리 기간의 모드 홈: 오늘 칸이 왼쪽에 좁게 서므로, 고양이 자리를 옆이 아니라 아래에 비움 */
+    &.sweep-on:not([data-view="sweep"]) #home #card-today { padding-bottom: 268px !important; }
+    &.sweep-on:not([data-view="sweep"]) #home #card-today > [id^="stage-"] { max-width: none; }
+    &.sweep-on:not([data-view="sweep"]) #home #today-note { padding-right: 0; }
     .today:not(.sweep-mode):has(.today-resume:not([hidden])) { --num: 128px; } .today .today-resume { margin-top: 8px; } .today:has(.today-resume:not([hidden])) #today-note { margin-top: 10px; }
   }
 }

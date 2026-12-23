@@ -96,6 +96,7 @@
   .word-card .qw { font-size: calc(54px * var(--fz)); }
   #quiz .word-card .speak { background: var(--fill); }
   .sheet-inner { box-shadow: 0 -10px 40px rgba(5, 10, 40, .35); }
+  &[data-quiz="read"] #quiz .sent .en .blank.typing.active { color: var(--text); } /* 칸이 옅은 바탕이라 노란 칸용 글자색이면 어두울 때 안 보임 */
   .fb-word .w { background: var(--sun); border: 0; border-radius: 10px; color: #2b2200; } .fb-card, .fb-pane .sent { background: var(--fill) !important; } .fb-pane .sent { padding-left: 18px !important; }
   .btn.big { border-radius: 14px; } .fb-actions .btn.primary, .btn.primary.big:not(.stretch) { background: var(--sun); color: #2b2200; }
   .card.res-cheer { background: var(--paper); color: var(--ink); border: 0; border-radius: 22px; }
@@ -107,8 +108,9 @@
   }
   @media (min-width: 700px) {
     .tabbar button { color: var(--on-rail); } .tabbar button.on { color: #2b2200; } .tabbar button.on::before { inset: 0; height: auto; margin: 0; border-radius: 16px; }
-    &:not(.sweep-on) #home .home-main { --hero: 44%; padding-left: var(--gut); padding-top: calc(env(safe-area-inset-top) + 88px); gap: 14px; grid-template-columns: calc(var(--hero) - 28px) minmax(0, 1fr) minmax(0, 1fr); }
-    &:not(.sweep-on) #home .home-main > #card-today { margin: 14px 26px 0 0; top: calc(env(safe-area-inset-top) + 102px); height: calc(100dvh - env(safe-area-inset-top) - 162px); overflow: visible; padding: 24px 26px 26px; }
+    /* 총정리 기간의 모드 홈도 카드가 로고 아래에 놓임 (안 그러면 흰 카드가 흰 로고를 덮음) */
+    &:not([data-view="sweep"]) #home .home-main { --hero: 44%; padding-left: var(--gut); padding-top: calc(env(safe-area-inset-top) + 88px); gap: 14px; grid-template-columns: calc(var(--hero) - 28px) minmax(0, 1fr) minmax(0, 1fr); }
+    &:not([data-view="sweep"]) #home .home-main > #card-today { margin: 14px 26px 0 0; top: calc(env(safe-area-inset-top) + 102px); height: calc(100dvh - env(safe-area-inset-top) - 162px); overflow: visible; padding: 24px 26px 26px; }
     .today .today-head, .today .flow { padding-left: 56px; } .today .today-head .label { font-size: 26px; }
     #card-today:not(.sweep-mode)::after { background: radial-gradient(circle at 44px 46px, var(--desk) 13px, transparent 13.7px), var(--paper); } #card-today:not(.sweep-mode)::before { transform-origin: 44px 46px; transform: rotate(2.4deg); }
     .today-head::before { left: -13px; top: -46px; width: 62px; height: 92px; border-width: 8px; }
