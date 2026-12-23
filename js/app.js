@@ -13,7 +13,7 @@ import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as a
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel, keyFromText } from './keys.js';
 import { aiGradeMeaning, aiExplainWrong, aiAskWord, aiHint, aiCoachSay, aiCoachResult, aiCoachChat, aiCoachSummary, chatStart, aiCoachError, aiConnect, aiDisconnect, aiEnabled, aiOnline, aiCoachOnline, aiCoachName, aiName, aiSwitch, setAiSwitch, aiHasKey, aiMakeWords, aiWordsReady, pickSets, controlsText, setGradeServer, sharedGradeOn } from './ai.js';
 import { DATA_FILES, CSV_CACHE_KEY, loadCSVTexts, cachedCSVTexts, sameTexts, bookNameOf } from './files.js';
-import { COACH_NAMES, COACH_BIO, COACH_LIST, coachRects } from './coach-art.js';
+import { COACH_NAMES, COACH_BIO, COACH_LIST, coachRects, dropRects } from './coach-art.js';
 import { reportRepo, reportReasons, reportText, issueUrl, pushError, REPORT_FORM, formReady, formRequest, queueReport } from './report.js';
 
 // 앱 버전: PR에선 바꾸지 않음. 정해진 시간 머지(GitHub Actions)가 version.txt와 같이 올림. 다르면 홈 화면 앱이 스스로 새로고침
@@ -1449,7 +1449,7 @@ function renderHome() {
   renderRangeCard();
   $('#home-days-t').textContent = scopeBook() === BOOK_CSV ? 'DAY별 진도' : '단어책 DAY별 진도'; // 지도는 늘 책의 DAY
   barTo($('#range-bar'), rw.length ? mastered / rw.length : 0);
-  $('#home-pet').innerHTML = dropOn() ? '' : coachSvg('normal'); // 픽셀 디자인만 보임
+  $('#home-pet').innerHTML = dropOn() && document.documentElement.dataset.design !== 'pixel' ? '' : coachSvg('normal'); // 픽셀 디자인만 보임
   document.documentElement.style.setProperty('--done', rw.length ? (mastered / rw.length).toFixed(4) : 0); // 디자인이 씀 (단어 카드)
   // 홈의 학습 계획 요약 한 줄 (바꾸는 건 학습 계획 화면에서)
   const sumBox = $('#plan-sum');
@@ -1849,11 +1849,11 @@ function setCoach(on) {
 // 동기화를 켰으면 더 최근에 고른 쪽으로 다른 기기와 맞춰짐(Gist의 voca-marks.json)
 // 기분: normal 기본 · happy 기쁨(정답) · worry 걱정(오답) · sleep 졸림 · cheer 응원
 const COACH_MOOD = { normal: 'idle', happy: 'correct', worry: 'wrong', sleep: 'sleepy', cheer: 'cheer' };
-// '빈칸' 디자인에서는 고른 동물 대신 방울 하나 (js/agent-drop.js). 고른 동물(ui.coachChar)은 그대로 남아서 다른 디자인으로 바꾸면 다시 나옴
+// 일반 · 네온을 뺀 디자인에서는 고른 동물 대신 방울 하나 (js/agent-drop.js). 고른 동물(ui.coachChar)은 그대로 남아서 다른 디자인으로 바꾸면 다시 나옴
 const dropOn = () => document.documentElement.classList.contains('drop-on');
 const coachChar = () => (dropOn() ? 'drop' : COACH_NAMES[ui.coachChar] ? ui.coachChar : 'cat');
 const coachTitle = () => (dropOn() ? '방울' : `${COACH_NAMES[coachChar()]} 에이전트`);
-// 방울 파일은 '빈칸'일 때만 불러옴. 못 불러오면(오프라인 첫 실행 등) 그림(dropSvg) 그대로
+// 방울 파일은 방울이 나오는 디자인일 때만 불러옴. 못 불러오면(오프라인 첫 실행 등) 그림(dropSvg) 그대로
 let dropMod = null, dropLoading = null;
 function loadDrop() {
   dropLoading = dropLoading || import('./agent-drop.js').then(m => (dropMod = m)).catch(e => { console.warn(e); dropLoading = null; return null; });
@@ -1873,6 +1873,7 @@ function putCoach(host, mood = 'normal', act = '') {
 // 방울 그림: 방울을 불러오는 동안, 3D를 못 그리는 기기에서
 let dropSvgN = 0;
 function dropSvg(mood) {
+  if (document.documentElement.dataset.design === 'pixel') return `<svg class="buddy-svg drop-svg dot" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">${dropRects(mood)}</svg>`;
   const id = `dr${++dropSvgN}`, ink = 'fill="none" stroke="#0e1836" stroke-width="2" stroke-linecap="round"';
   const eye = x => (mood === 'happy' ? `<path d="M${x - 3} 30q3-4 6 0" ${ink}/>` : mood === 'sleep' ? `<path d="M${x - 3} 29q3 3 6 0" ${ink}/>`
     : `<ellipse cx="${x}" cy="29" rx="${mood === 'cheer' ? 3 : 2.6}" ry="${mood === 'cheer' ? 4.2 : 3.6}" fill="#0e1836"/><circle cx="${x - .9}" cy="27.6" r="1" fill="#fff"/>`);

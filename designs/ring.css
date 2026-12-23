@@ -146,4 +146,8 @@
     .today .plan b, .today.go .plan b { font-size: var(--num, 220px); } .today .plan:has(> :nth-child(2)) { --num: 130px; } .today.go .today-go { margin-top: 10px; }
   }
   @media (min-width: 1000px) and (orientation: landscape) { &:not(.desk) #quiz.active:not(.kb-mode) .word-card { min-height: calc(100dvh - 230px); } }
+
+  /* ---- 방울 에이전트 ---- */
+  --dd-fix: -.19; --drop-out: #a9c0ff; &[data-mode="word"] { --drop-out: #ffb3bf; } &[data-theme="dark"] { --drop-out: #6d8be0; } &[data-mode="word"][data-theme="dark"] { --drop-out: #c56a7c; }
+  .dday b { font-family: "Voca Round", "Wanted Sans", sans-serif; font-weight: 400; letter-spacing: -.02em; }
 }

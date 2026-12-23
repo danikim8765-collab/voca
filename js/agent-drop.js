@@ -1,8 +1,8 @@
-// 방울 에이전트가 화면에서 하는 일 ('빈칸' 디자인에서만, <html class="drop-on">). 그리기와 출렁임은 js/drop.js.
+// 방울 에이전트가 화면에서 하는 일 (일반 · 네온을 뺀 디자인, <html class="drop-on">). 그리기와 출렁임은 js/drop.js.
 //  - 에이전트 탭: D-28의 줄표 자리에 앉아 있다가, 인사하거나 감정이 드러나는 답일 때만 내 말 칸 위로 뛰어내림.
 //    돌아갈 땐 화면 아래로 뛰어내려 사라졌다가 머리 위에서 떨어짐. 머리는 밀거나 화살표로 한 줄로 접힘(폰)
 //  - 정답 시트 · 결과 · 일정 상의 · 사용법 안내: 작은 방울 하나를 옮겨 다니며 씀 (small)
-// app.js가 '빈칸'일 때만 불러옴. 왜 이렇게 했는지는 docs/기능기록서.md '방울 에이전트'
+// app.js가 방울이 나오는 디자인일 때만 불러옴. 왜 이렇게 했는지는 docs/기능기록서.md '방울 에이전트'
 import { Drop } from './drop.js';
 
 const $ = s => document.querySelector(s);
@@ -135,11 +135,11 @@ async function climb(t, m, id) {
   rider = t;
   const first = mine(); if (gone(first)) return;
   const r = phone() ? 17 : 21, o = root.getBoundingClientRect();
-  let last = null;
+  let last = null; const seatUp = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--seat')) || 0; // 칸 밖으로 그은 테두리(픽셀) 위에
   const top = () => { // 이야기를 다시 그리면 칸도 새로 생기므로 늘 다시 찾음
     const e = mine(); if (!e) return last;
     const p = root.getBoundingClientRect(), b = e.getBoundingClientRect(), c = (b.left + b.right) / 2 - p.left;
-    return last = { x0: Math.min(b.left - p.left + r * 1.25, c), x1: Math.max(b.right - p.left - r * 1.25, c), y: b.top - p.top, r };
+    return last = { x0: Math.min(b.left - p.left + r * 1.25, c), x1: Math.max(b.right - p.left - r * 1.25, c), y: b.top - p.top - seatUp, r };
   };
   const g = top(), pre = first.previousElementSibling; let end = 0;
   if (pre) {

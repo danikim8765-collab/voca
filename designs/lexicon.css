@@ -150,7 +150,7 @@
   .card.res-cheer { background: var(--thin) 0 2px / 100% 1px no-repeat; color: var(--text); border: 0; border-top: 3px solid var(--rule); padding-left: 0; padding-right: 0; }
   .chat-msg.me, .ask-msg.me { background: var(--rule); color: var(--bg); }
   .switch, .switch::before, .switch::after { border-radius: 99px; }
-  .dialog-card, .pick-card { border-top: 3px solid var(--rule); }
+  .dialog-card, .pick-card { border-top: 3px solid var(--rule); } .tour-card { background: var(--sheet); } /* --card가 투명이라 안내 창 뒤가 비쳐 보였음 */
   .dialog-card .card, .pick-card .card { border: 0; }
   .label { font-weight: 900; }
   :is(#settings, #plan) .card { padding-left: 0; padding-right: 0; } :is(#settings, #plan) .card > .label:first-child { margin-left: 0; }
@@ -212,4 +212,8 @@
     &:not(.desk) #quiz.active:not(.kb-mode) .choice { min-height: 88px; font-size: calc(28px * var(--fz)); }
     &[data-mode="word"]:not(.desk) #quiz.active:not(.kb-mode) .choice { font-size: calc(21px * var(--fz)); }
   }
+
+  /* ---- 방울 에이전트: 잉크 칸 위 별색 한 방울, 별색 줄에 앉음 ---- */
+  --drop: color-mix(in srgb, var(--spot) 72%, #ffffff); --dd-fix: -.06; .chat-head, .head-ext { border-color: var(--spot); }
+  &[data-theme="dark"] { --drop: color-mix(in srgb, var(--spot) 62%, #14171a); }
 }

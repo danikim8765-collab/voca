@@ -469,3 +469,27 @@ export function coachRects(char, mood = 'idle', neon = false) {
   }
   return out;
 }
+
+// ---------- 도트 방울 ('픽셀' 디자인의 홈, 3D를 못 그리는 기기) ----------
+// 색칠 규칙은 js/drop.js의 DOT와 같음: 외곽선 · 짙은 가장자리 · 아래 초승달 · 창문 빛. 색은 style.css .drop-svg .o · .b · .s · .l · .w
+const DN = 32;
+const DOT_EYE = { normal: ['##', 'w#', '##', '##', '##'], cheer: ['###', 'w##', '###', '###', '###'], happy: ['.##.', '#..#'], sleep: ['#..#', '.##.'], worry: ['.##', 'w##', '###', '###'] };
+export function dropRects(mood = 'normal') {
+  const low = mood === 'sleep', cy = low ? 20 : 17, ry = low ? 10.5 : 13.5, rx = low ? 15 : 14, floor = 30;
+  const N = (x, y) => [(x + .5 - 16) / rx, (y + .5 - cy) / ry], inside = (x, y) => { const [a, b] = N(x, y); return y < floor && Math.pow(Math.abs(a), 2.15) + Math.pow(Math.abs(b), 2.15) <= 1; };
+  const g = [];
+  for (let y = 0; y < DN; y++) for (let x = 0; x < DN; x++) {
+    let c = '';
+    if (inside(x, y)) {
+      const [a, b] = N(x, y), l = Math.hypot(a, b), t = (a * .62 + b * .78) / (l || 1), u = (a + .42) * .82 - (b + .54) * .57, v = (a + .42) * .57 + (b + .54) * .82;
+      c = Math.abs(u) < .23 && Math.abs(v) < .12 ? 'w' : t > .55 && l > .66 && l < .88 ? 'l' : l > .78 && t < .35 ? 's' : 'b';
+    } else if (inside(x + 1, y) || inside(x - 1, y) || inside(x, y + 1) || inside(x, y - 1)) c = 'o';
+    g.push(c);
+  }
+  const eye = DOT_EYE[mood] || DOT_EYE.normal, w = eye[0].length, top = (low ? 21 : 18) - (eye.length >> 1);
+  eye.forEach((row, y) => [...row].forEach((k, x) => { if (k === '.') return; const put = X => { g[(top + y) * DN + X] = k === 'w' ? 'w' : 'o'; }; put(11 - (w >> 1) + x); put(mood === 'worry' && k !== 'w' ? 21 + (w >> 1) - x : 21 - (w >> 1) + x); }));
+  if (mood === 'worry') g[(top + 1) * DN + 20] = 'w';
+  let out = '';
+  for (let y = 0; y < DN; y++) for (let x = 0; x < DN;) { const c = g[y * DN + x]; let n = 1; while (x + n < DN && g[y * DN + x + n] === c) n++; if (c) out += `<rect class="${c}" x="${x}" y="${y}" width="${n}" height="1"/>`; x += n; }
+  return out;
+}
