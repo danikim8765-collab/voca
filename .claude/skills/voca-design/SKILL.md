@@ -19,7 +19,7 @@ node .claude/skills/voca-design/shot.mjs
 - 자주 쓰는 옵션 (`--help`로 전부 보임):
   - `--screens home,quiz,coach,account` — `quiz`는 '오늘 학습 시작'을 눌러 들어감
   - `--skin glass` · `--skin neon` · `--skin all` — 테마 (네온은 늘 어둡게라 한 장)
-  - `--design all` · `--design route,lexicon` — 오리지널 테마의 디자인(slot · route · lexicon · pixel · blocks · ring · classic, 기본은 slot). classic(일반)과 네온은 새 디자인 전 모습 그대로여야 함
+  - `--design all` · `--design route,lexicon` — 오리지널 테마의 디자인(slot · route · station · lexicon · pixel · blocks · ring · classic, 기본은 slot). classic(일반)과 네온은 새 디자인 전 모습 그대로여야 함
   - `--theme dark` — 밝기 하나만
   - `--mode word` — 단어 모드(색이 다름)
   - `--devices galaxy-wide,ipad-land,desk` — 넓은 갤럭시, 아이패드 가로, 컴퓨터(왼쪽 메뉴)

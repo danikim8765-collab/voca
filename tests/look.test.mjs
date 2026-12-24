@@ -61,7 +61,7 @@ test('꾸미기: 문제 화면은 기본(card) · 읽기 중심(read)만, 처음
 
 test('디자인: 고르는 칸에 새 디자인 여섯 가지 · 일반 · 네온 · 글라스', () => {
   const { PICKS, DESIGNS, CHOICES } = require('../js/look.js');
-  assert.deepEqual(PICKS.map(([, name]) => name), ['빈칸', '노선도', '사전', '픽셀', '색종이', '단어 카드', '일반', '네온', '글라스']);
+  assert.deepEqual(PICKS.map(([, name]) => name), ['빈칸', '노선도', '승강장', '사전', '픽셀', '색종이', '단어 카드', '일반', '네온', '글라스']);
   for (const [id] of PICKS) assert.ok(DESIGNS[id] || CHOICES.skin.includes(id), id);
 });
 

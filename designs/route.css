@@ -6,13 +6,15 @@
   --primary: var(--route); --primary-soft: var(--route-soft); --on-primary: #ffffff;
   --field: var(--route); --field-soft: var(--route-soft); --on-field: #ffffff; --ink-line: var(--route); --blank: #ffffff;
   --sheet: #ffffff; --rail: #ffffff; --on-rail: var(--text2); --marker: #ffd84a; --solo-field: #d9480f; --thumb: #ffffff;
-  --r-slot: 10px; --r-xl: 14px;
-  &[data-mode="word"] { --route: #cc4e00; --route-soft: #fde6d8; --card: #f7f4f2; --fill: #ece6e2; --line: #e6dfda; --off: #dcd5d0; --text: #241a14; --text2: #54463d; --muted: #766a62; --marker: #8fd4ff; --solo-field: #7048e8; }
+  --r-slot: 10px; --r-xl: 14px; --again: #d9480f;
+  --map-e: #00805f; --map-w: #cc4e00; --map-e2: #d9480f; --map-w2: #7048e8; --map-on: #ffffff; --map-on2: #ffffff; /* 노선 카드: 예문 · 단어 노선의 선, 다시 푼 역(2), 그 위 글자 */
+  &[data-mode="word"] { --route: #cc4e00; --route-soft: #fde6d8; --card: #f7f4f2; --fill: #ece6e2; --line: #e6dfda; --off: #dcd5d0; --text: #241a14; --text2: #54463d; --muted: #766a62; --marker: #8fd4ff; --solo-field: #7048e8; --again: #7048e8; }
   &[data-theme="dark"] {
     --route: #2fc79a; --route-soft: #173a30; --off: #35443f; --bg: #10151a; --card: #1a2127; --text: #eaf2ef; --text2: #b9c8c3; --muted: #8b9c97; --line: #2a343a; --fill: #27313a;
-    --on-primary: #06251b; --on-field: #06251b; --blank: #10151a; --sheet: #1a2127; --rail: #10151a; --on-rail: #a7b6b1; --marker: #e2c12c;
+    --on-primary: #06251b; --on-field: #06251b; --blank: #10151a; --sheet: #1a2127; --rail: #10151a; --on-rail: #a7b6b1; --marker: #e2c12c; --again: #ff9552;
+    --map-e: #2fc79a; --map-w: #ff9552; --map-e2: #ff9552; --map-w2: #b197fc; --map-on: #14110e; --map-on2: #14110e;
   }
-  &[data-mode="word"][data-theme="dark"] { --route: #ff9552; --route-soft: #43291a; --off: #463b34; --bg: #15110f; --card: #211b18; --text: #f7efe9; --text2: #d3c4ba; --muted: #a39489; --line: #342b26; --fill: #322923; --on-primary: #2b1202; --on-field: #2b1202; --blank: #15110f; --sheet: #211b18; --rail: #15110f; }
+  &[data-mode="word"][data-theme="dark"] { --route: #ff9552; --route-soft: #43291a; --off: #463b34; --bg: #15110f; --card: #211b18; --text: #f7efe9; --text2: #d3c4ba; --muted: #a39489; --line: #342b26; --fill: #322923; --on-primary: #2b1202; --on-field: #2b1202; --blank: #15110f; --sheet: #211b18; --rail: #15110f; --again: #b197fc; }
   &[data-theme="dark"] { --key-bg: color-mix(in srgb, var(--fill) 88%, var(--text)); --key-fn: var(--fill); } /* 앱 키보드도 이 디자인의 색으로 (안 정하면 빈칸의 남색이 나옴) */
 
   .logo-c { background: none !important; color: inherit !important; border: 0; padding: 0; margin: 0; position: relative; }
@@ -134,18 +136,15 @@
   .word-card .qw { position: relative; max-width: calc(100% - 24px); padding: .34em .62em; border: 9px solid var(--route); border-radius: 99px; background: var(--bg); }
   .word-card .pron { position: relative; background: var(--bg); padding: 0 8px; }
   #quiz .word-card .speak { background: var(--card); color: var(--text2); }
-  /* 다음 단어로 가는 동안(app.js ride): 선은 그대로 있고 앞 역이 빠지며 다음 역이 들어옴. 사이에 작은 역 하나가 지나감 */
+  /* 다음 단어로 가는 동안(app.js railRide): 단어 칸 전체를 지도(캔버스)가 대신 그리고, 닿으면 이 이름판이 그 자리를 이어받음 */
+  .rail-go { position: absolute; top: 0; -webkit-mask-image: linear-gradient(transparent, #000 32px calc(100% - 32px), transparent); mask-image: linear-gradient(transparent, #000 32px calc(100% - 32px), transparent); }
+  #quiz .word-card.moving::before, .word-card.moving > :is(.qw, .pron) { visibility: hidden; }
+  /* 예문 문제끼리, 또는 예문과 단어 문제 사이(app.js ride): 문제가 통째로 이어서 지나감 */
   .quiz-body.riding { clip-path: inset(-100vh calc(-1 * var(--ride-gut, 0px))); }
   .q-ride { position: fixed; z-index: 0; margin: 0 !important; pointer-events: none; }
   .q-ride *, .q-ride .blank.filled, .q-ride .sent { animation: none !important; }
   #quiz .q-ride .word-card { background: none; } #quiz .q-ride .word-card::before { content: none; } #quiz .q-ride .word-card .speak { visibility: hidden; }
   .ride-stop { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--bg); }
-  /* 처음 맞힌 단어의 역에서 내린 사람 (app.js railOff). 옷 색은 다섯 가지를 돌아가며 */
-  --man-1: #4a5b57; --man-2: #2f6fb0; --man-3: #a5672c; --man-4: #4f8a4a; --man-5: #8a5aa8;
-  &[data-theme="dark"] { --man-1: #a9b8b3; --man-2: #7fb4ea; --man-3: #dba46c; --man-4: #92c98c; --man-5: #c6a0e0; }
-  .rail-man { position: absolute; left: 50%; width: 20px; height: 44px; margin-left: -10px; pointer-events: none; }
-  .rail-man svg { display: block; width: 100%; height: 100%; fill: currentColor; }
-  .rail-man.small { left: calc(var(--q, 0) * 100%); top: calc(100% + 10px); width: 9px; height: 20px; margin-left: 0; } /* 고리 가운데(막대 끝에서 4px)에 맞춤 */
 
   /* ---- 정답 시트 ---- */
   .sheet-inner { border-top: 12px solid var(--route); border-radius: 0; padding-top: 6px; }

@@ -8,7 +8,8 @@ import {
   rankWrong, wrongCSV, restoreStats, reviveStats } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, unitRange, packRange, unitIn, parseUnitRange, unitRangeFromText, unitRangeLabel, waitsForRange, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
 import { createSync } from './sync.js';
-import { RAIL_W, railLayout, railSvg, railStops, railCard, cleanCards, mergeCards, sameCards } from './rail.js';
+import { railPill, railMap, railSvg, railStops, railCard, cleanCards, mergeCards, sameCards } from './rail.js';
+import { curve, measurer, flyIn, travel, travelTime, flyOut } from './rail-cam.js';
 import { hangulInput, DUBEOL_ROWS, DUBEOL_SHIFT, jamoOfCode } from './hangul.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel, keyFromText } from './keys.js';
@@ -439,7 +440,7 @@ function mv() {
     reduce: !!(reduceMq && reduceMq.matches),
     ease: v('--ease') || 'ease-out', exit: v('--ease-exit') || 'ease-in',
     tIn: ms('--t-in'), move: ms('--t-move'), out: ms('--t-out'), moveOut: ms('--t-move-out'), rise: ms('--rise'), shift: ms('--shift'),
-    ride: ms('--t-ride'), railHold: ms('--t-rail-hold'), easeRide: v('--ease-ride') || 'ease-in-out',
+    ride: ms('--t-ride'), railHold: ms('--t-rail-hold'), railZoom: ms('--t-rail-zoom'), easeRide: v('--ease-ride') || 'ease-in-out',
   });
 }
 const canAnimate = el => !!(el && el.animate && el.isConnected);
@@ -1576,7 +1577,7 @@ function renderHome() {
   const grid = $('#day-grid');
   grid.innerHTML = '';
   // 보기 방식: 격자 · 줄 막대 · 잔디 (설정은 js/look.js, 제목 옆 버튼으로 바꿈)
-  const cards = railCards(), useCards = railOn() || cards.length > 0; // '노선 카드'는 노선도로 푼 학습이 모이는 곳이라, 쓸 일이 있을 때만 버튼이 보임
+  const useCards = railOn(); // '노선 카드'는 디자인 '노선도'에서만 (다른 디자인에선 버튼도 없음)
   $('#seg-days [data-v="card"]').hidden = !useCards;
   const view = LOOK.get().days === 'card' && !useCards ? 'grid' : LOOK.get().days;
   grid.className = 'days' + (view === 'grid' ? '' : ' ' + view);
@@ -1584,7 +1585,7 @@ function renderHome() {
   $('#heat-legend').hidden = view !== 'heat';
   $('#days-title').textContent = view === 'card' ? '노선 카드' : 'DAY별 진도';
   grid.hidden = view === 'card';
-  renderRailCards(view === 'card' ? cards : null);
+  renderRailCards(view === 'card' ? railCards() : null);
   const from = Math.min(settings.from, settings.to), to = Math.max(settings.from, settings.to);
   for (const d of days) {
     const dw = dayWords(d);
@@ -5302,7 +5303,6 @@ function renderSynQuestion(w) {
 // 다시 나올 문제가 잡혀 있으면 '· 다시 n'을 붙임. 틀려서 다시 잡히는 그 순간부터 (예전엔 단어를 다 끝낸 뒤에야 보여서,
 // 20/20인 줄 알았는데 문제가 더 나왔음, 2026-12-01 사용자 요청). 막대는 마지막 문제를 풀어야 다 참
 function quizProgress() {
-  railManGone();
   const total = Math.max(1, session.total), done = Math.min(total, session.done.length);
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
@@ -6513,7 +6513,7 @@ function answer(correct, given, kind) {
   showProgress();
   sync.soon();
   saveSession();
-  q.off = session.done.length > got; // 이번에 처음 맞힘 = 이 역에서 한 명 내림 (노선도, railOff)
+  q.off = session.done.length > got; // 이번에 처음 맞힘 = 디자인 '승강장'에서 한 명 내림 (railOff)
   showFeedback(correct, given, kind, label);
 }
 
@@ -7091,7 +7091,7 @@ function enterQuestion(back = false, was = null) {
   enterAnim($('#q-actions'), o);
 }
 
-// 디자인 '노선도'의 다음 문제 (2026-12-24 사용자 요청): 뚝 바뀌지 않고 전철이 다음 역으로 가듯 지나감.
+// 디자인 '노선도' · '승강장'의 다음 문제 (2026-12-24 사용자 요청): 뚝 바뀌지 않고 전철이 다음 역으로 가듯 지나감.
 // 단어 모드는 선이 그대로 있고 앞 단어(역)가 빠지는 만큼 다음 단어가 들어옴. 예문 모드는 선이 없어서 예문이 통째로 이어서 지나감.
 // 보기는 바로 누를 수 있게 다른 디자인처럼 짧게 들어옴. 새 문제를 그리기 전에 rideFrom으로 앞 문제를 떠 두고, 그린 뒤 ride
 let riding = null;
@@ -7107,8 +7107,9 @@ function endRide() {
 const midY = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
 function rideFrom() {
   endRide();
+  endRailGo();
   const box = $('#q-sentences');
-  if (document.documentElement.dataset.design !== 'route' || current !== 'quiz' || mv().reduce || !canAnimate(box)) return null;
+  if (!['route', 'station'].includes(document.documentElement.dataset.design) || current !== 'quiz' || mv().reduce || !canAnimate(box)) return null;
   const at = box.getBoundingClientRect(), card = box.querySelector('.word-card'), qw = card && card.querySelector('.qw');
   if (!at.width || !at.height) return null;
   const ghost = box.cloneNode(true); // 같은 id라 같은 CSS를 받음. 원본 뒤에 넣어서 $()는 원본을 먼저 찾음
@@ -7116,15 +7117,17 @@ function rideFrom() {
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
   Object.assign(ghost.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px' });
-  return { ghost, line: qw ? midY(card) : null, half: qw ? qw.offsetWidth / 2 : 0 };
+  return { ghost, line: qw ? midY(qw) : null, half: qw ? qw.offsetWidth / 2 : 0, key: railOn() ? railStop() : null };
 }
-function ride({ ghost, line, half }, dir) {
+function ride(was, dir) {
+  if (was.key && railRide(was)) return; // 디자인 '노선도'의 단어 문제
+  const { ghost, line, half } = was;
   const m = mv(), body = $('.quiz-body'), box = $('#q-sentences'), card = box.querySelector('.word-card'), qw = card && card.querySelector('.qw');
   // 선이 보이는 데까지만 지나감: 보통은 화면 끝(--gut)까지, 아이패드 가로는 글 칸 안에서만 스크롤돼 그 칸까지
   const inner = getComputedStyle(body).overflowX !== 'visible';
   const gut = inner ? 0 : parseFloat(getComputedStyle($('#quiz')).getPropertyValue('--gut')) || 0, w = body.clientWidth + gut * 2;
   body.style.setProperty('--ride-gut', gut + 'px');
-  const onLine = line !== null && !!qw, dy = onLine ? midY(card) - line : 0; // 채점 줄이 없어지며 선이 조금 올라가는 만큼 같이 움직임
+  const onLine = line !== null && !!qw, dy = onLine ? midY(qw) - line : 0; // 채점 줄이 없어지며 선이 조금 올라가는 만큼 같이 움직임
   const o = { duration: m.ride, easing: m.easeRide }, from = (x, y) => [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }];
   const anims = [];
   if (onLine) {
@@ -7146,9 +7149,45 @@ function ride({ ghost, line, half }, dir) {
   anims.forEach(playNext);
 }
 
-// ---------- 디자인 '노선도'의 정차 (2026-12-24 사용자와 정함, docs/기능기록서.md '정차 · 노선 카드') ----------
-// 시작하면 이번에 풀 노선도를 보여 주고 첫 역으로 들어감 → 단어를 처음 맞힐 때마다 그 역에서 한 명 내림(틀리면 못 내리고 지나감)
-// → 다 풀면 물러나며 노선도가 카드 한 장이 되고, 진도 탭 '노선 카드'에 모임. 계산은 js/rail.js, 여기는 움직임과 창
+// ---------- 디자인 '승강장'의 정차 (2026-12-24 사용자와 정함, docs/기능기록서.md '정차') ----------
+// 단어를 처음 맞힐 때마다 그 역에서 한 명 내려 섬. 틀리면 못 내리고 지나갔다가, 다시 맞히면 그때 내림. 다 풀면 내린 사람들이 결과판에 모여 서 있음
+// 안내판의 사람 그림: 동그란 머리와 둥근 몸. 옷 색만 사람마다 조금씩 다름 (designs/station.css --man-*)
+const MAN = '<svg viewBox="0 0 20 44" aria-hidden="true"><circle cx="10" cy="6.2" r="6"/><rect x="1.2" y="14" width="17.6" height="17" rx="5.6"/><rect x="2" y="25.6" width="7.4" height="18.4" rx="3.2"/><rect x="10.6" y="25.6" width="7.4" height="18.4" rx="3.2"/></svg>';
+const manOn = () => document.documentElement.dataset.design === 'station';
+function railMan(i) {
+  const man = el('i', 'rail-man');
+  man.innerHTML = MAN;
+  man.style.color = `var(--man-${1 + i % 5})`;
+  return man;
+}
+const manCalm = () => mv().reduce || LOOK.get().react === 'calm';
+const STEP_OFF = [{ opacity: 0, transform: 'translateY(-60%)' }, { opacity: 1, transform: 'translateY(-34%)', offset: .4 }, { opacity: 1, transform: 'none' }];
+// 이번에 처음 맞힌 단어면 한 명 내려 섬. 다음 문제로 가면 역과 함께 지나감. 넘어가는 걸 기다리게 하지 않음
+function railOff() {
+  if (!manOn() || !q || !q.off || current !== 'quiz') return;
+  const man = railMan(session ? session.done.indexOf(q.key || q.w.id) + 1 : 0), m = mv();
+  // 서는 자리는 designs/station.css: 단어 문제는 이름판 아래 승강장 가운데, 예문 문제는 첫 예문 위 승강장의 오른쪽 끝
+  ($('#q-sentences .word-card') || $('#q-sentences')).append(man);
+  if (quietFb || !canAnimate(man)) return;
+  man.animate(manCalm() ? [{ opacity: 0 }, { opacity: 1 }] : STEP_OFF, { duration: m.move, easing: m.ease, fill: 'backwards' });
+}
+// 결과판의 점자블록 위에 이번에 내린 사람들이 차례로 모여 섬
+const CROWD_MAX = 60;
+function railCrowd(n) {
+  const old = $('.res-cheer .rail-crowd');
+  if (old) old.remove();
+  if (!manOn() || !n) return;
+  const box = el('div', 'rail-crowd'), m = mv();
+  box.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < Math.min(n, CROWD_MAX); i++) box.append(railMan(i + 1));
+  $('.res-cheer').append(box);
+  const gap = Math.min(45, 900 / box.children.length);
+  [...box.children].forEach((x, i) => { if (canAnimate(x)) x.animate(manCalm() ? [{ opacity: 0 }, { opacity: 1 }] : STEP_OFF, { duration: m.move, delay: m.move * .5 + (m.reduce ? 0 : i * gap), easing: m.ease, fill: 'backwards' }); });
+}
+
+// ---------- 디자인 '노선도'의 지도 (2026-12-24 사용자와 정함, docs/기능기록서.md '노선도의 지도 · 노선 카드') ----------
+// 시작하면 이번에 풀 단어가 역 이름으로 적힌 노선도 전체를 보여 주고, 그 지도 안의 첫 역으로 그대로 다가감 → 다음 단어로 갈 때 같은 지도의 선을 따라감
+// → 다 풀면 물러나며 지도가 카드 한 장이 되고, 진도 탭 '노선 카드'에 모임. 자리 계산은 js/rail.js, 카메라는 js/rail-cam.js
 const RAIL_KEY = 'voca.railcards.v1'; // 두 모드가 같이 씀. 학습 기록(LOG_KEY)은 14일치라 따로 둠
 const railCards = () => cleanCards(load(RAIL_KEY, []));
 const railOn = () => document.documentElement.dataset.design === 'route';
@@ -7160,126 +7199,131 @@ function keepRailCard(s) {
   return c;
 }
 
-// 안내판의 사람 그림: 동그란 머리와 둥근 몸. 옷 색만 사람마다 조금씩 다름 (designs/route.css --man-*)
-const MAN = '<svg viewBox="0 0 20 44" aria-hidden="true"><circle cx="10" cy="6.2" r="6"/><rect x="1.2" y="14" width="17.6" height="17" rx="5.6"/><rect x="2" y="25.6" width="7.4" height="18.4" rx="3.2"/><rect x="10.6" y="25.6" width="7.4" height="18.4" rx="3.2"/></svg>';
-let railMan = null; // 예문 문제에서 진행 막대 아래에 서 있는 사람
-function railManGone() {
-  if (!railMan) return;
-  const x = railMan;
-  railMan = null;
-  if (!canAnimate(x)) { x.remove(); return; }
-  x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: mv().out, fill: 'forwards' }).onfinish = () => x.remove();
+// 역 이름판의 글꼴 · 크기 · 색: 문제 화면의 .qw가 받는 값 그대로 (글자 크기 · 글꼴 설정, 밝기, 모드를 따름)
+let railRuler = null;
+function railLook() {
+  const card = el('div', 'sent word-card'), qw = el('div', 'qw', 'a');
+  card.style.cssText = 'position: absolute; visibility: hidden';
+  card.append(qw);
+  $('#quiz').append(card);
+  const cs = getComputedStyle(qw), F = parseFloat(cs.fontSize) || 44, font = { family: cs.fontFamily, weight: cs.fontWeight, ls: (parseFloat(cs.letterSpacing) || 0) / F };
+  const D = { padX: (parseFloat(cs.paddingLeft) || 0) / F, padY: (parseFloat(cs.paddingTop) || 0) / F, border: parseFloat(cs.borderTopWidth) || 0, line: parseFloat(getComputedStyle(card, '::before').height) || 26, lead: (parseFloat(cs.lineHeight) || F * 1.1) / F };
+  card.remove();
+  const id = JSON.stringify(font), v = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  if (!railRuler || railRuler.id !== id) railRuler = { id, em: measurer(font) };
+  return { F, D, C: { font, em: railRuler.em, line: v('--route'), again: v('--again'), on: v('--on-primary'), text: v('--text'), bg: v('--bg'), card: v('--card') } };
 }
-// 이번에 처음 맞힌 단어면 그 역에서 한 명 내려 섬. 다음 문제로 가면 역과 함께 지나감. 넘어가는 걸 기다리게 하지 않음
-function railOff() {
-  if (!railOn() || !q || !q.off || current !== 'quiz') return;
-  const man = el('i', 'rail-man'), card = $('#q-sentences .word-card'), qw = card && card.querySelector('.qw'), m = mv();
-  man.innerHTML = MAN;
-  man.style.color = `var(--man-${1 + (session ? session.done.indexOf(q.key || q.w.id) + 1 : 0) % 5})`;
-  let wait = 0;
-  if (qw) {
-    // 단어 문제: 가운데 역 바로 아래 (발음이 있으면 그 아래)
-    const low = card.querySelector('.pron') || qw;
-    man.style.top = `${low.offsetTop + low.offsetHeight + 6}px`;
-    card.append(man);
-  } else {
-    // 예문 문제: 맨 위 작은 노선(진행 막대)의 지금 역 아래. 막대가 그 역에 닿은 다음에
-    railManGone();
-    man.classList.add('small');
-    $('.quiz-top .bar').append(man);
-    railMan = man;
-    wait = m.move * .6;
-  }
-  if (quietFb || !canAnimate(man)) return;
-  const calm = m.reduce || LOOK.get().react === 'calm';
-  man.animate(calm ? [{ opacity: 0 }, { opacity: 1 }]
-    : [{ opacity: 0, transform: 'translateY(-60%)' }, { opacity: 1, transform: 'translateY(-34%)', offset: .4 }, { opacity: 1, transform: 'none' }],
-  { duration: m.move, delay: wait, easing: m.ease, fill: 'backwards' });
+// 역 이름: 예문 문제는 이름이 곧 정답이라, 아직 못 맞힌 역은 빈칸으로 둠
+const railName = (k, hide) => { const p = parseSweepKey(k), w = byId.get(p.id); return !w || (hide && (p.m || railMode()) === 'e') ? '' : w.word; };
+function railView(keys, st, { open = false, maxW = 0, box, rest, kMax }) {
+  const { F, D, C } = railLook(), pills = keys.map((k, i) => railPill(railName(k, !open && !(+st[i] === 1 || +st[i] === 2)), F, maxW || F * 7.6, C.em, D));
+  return { M: railMap(pills, box, rest, kMax, D), st, C };
 }
-
-// 노선도 ↔ 지금 화면의 역: 노선도를 크게 키워 역 하나를 화면의 역에 겹침
-function railSpot() {
-  if (!railOn() || current !== 'quiz' || !session) return null;
+// 지금 문제의 역이 화면 어디에 어떤 크기로 있는지. 단어 문제는 이름판 자리, 예문 문제는 화면이 역의 빈칸 '속'이라 아주 크게
+const railStop = () => (q && current === 'quiz' && session && session.mode !== 'syn' ? q.key || q.w.id : null);
+function railAim(p) {
   const card = $('#q-sentences .word-card'), qw = card && card.querySelector('.qw');
-  if (qw) { const r = qw.getBoundingClientRect(); return { x: r.left + r.width / 2, y: midY(card), line: parseFloat(getComputedStyle(card, '::before').height) || 26 }; }
-  const b = $('.quiz-top .bar').getBoundingClientRect(), f = parseFloat($('#quiz').style.getPropertyValue('--q')) || 0;
-  return { x: b.left + b.width * f + 4, y: b.top + b.height / 2, line: b.height };
+  if (!qw) return { x: innerWidth / 2, y: innerHeight / 2, s: Math.max(innerHeight * 1.25 / p.h, innerWidth * 1.05 / (p.w - p.h)) };
+  const r = qw.getBoundingClientRect();
+  Object.assign(p, { w: r.width, h: r.height }); // 계산한 폭과 화면이 1px쯤 다를 수 있어서 화면 것으로
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: 1 };
 }
-let railZoom = null;
+const railWide = () => { const c = $('#q-sentences .word-card'); return c ? c.clientWidth - 24 : Math.min(innerWidth, 760) - 48; };
+
+// 카메라가 덮고 있는 동안엔 그 화면이 옆에서 들어오는 움직임이 필요 없고, 자리도 다 들어온 데서 재야 함
+const railSettle = sel => $(sel).getAnimations && $(sel).getAnimations({ subtree: true }).forEach(a => a.cancel());
+let railZoom = null, railGo = null; // 화면 전체 카메라(시작 · 끝), 역에서 역으로 가는 중
 function endRailZoom() {
+  endRailGo();
   if (!railZoom) return;
   const z = railZoom;
   railZoom = null;
-  z.anims.forEach(a => a.cancel());
+  z.film.stop();
   z.box.remove();
-  document.removeEventListener('keydown', z.key, true);
+  if (z.key) document.removeEventListener('keydown', z.key, true);
   $('#res-rail').classList.remove('landing');
 }
-const railAt = (svg, pt) => { const r = svg.getBoundingClientRect(), k = r.width / RAIL_W; return { x: r.left + pt[0] * k, y: r.top + pt[1] * k, k }; };
-// box를 화면에 얹고 움직임이 끝나면 치움. 화면을 누르거나 자판을 누르면 바로 건너뜀(그 누름은 문제로 안 감)
-function runRailZoom(box, make, skip) {
-  endRailZoom();
-  document.body.append(box);
-  const me = (railZoom = { box, anims: [], key: null });
-  const over = () => { if (railZoom === me) endRailZoom(); };
-  me.anims = make();
-  if (skip) {
-    me.key = e => { if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); over(); };
-    document.addEventListener('keydown', me.key, true);
-    box.addEventListener('click', over);
-  }
-  me.anims[0].onfinish = over;
-  me.anims.forEach(playNext);
-}
-// 시작: 이번에 풀 노선도 전체 → 첫 역(이어하기면 지금 역)으로. 예문 문제의 정답이 새지 않게 역 이름은 안 씀
+function endRailGo() { if (railGo) { const g = railGo; railGo = null; g.film.stop(); g.cv.remove(); g.card.classList.remove('moving'); } }
+// 시작: 노선도 전체 → 첫 역(이어하기면 지금 역). 화면을 누르거나 자판을 누르면 바로 건너뜀(그 누름은 문제로 안 감)
 function railIntro(short = false) {
-  const to = railSpot(), m = mv();
-  if (!to || !document.body.animate) return;
-  const { keys, st } = railStops(session), at = Math.max(0, keys.indexOf(session.queue[session.pos])), pt = railLayout(keys.length, session.sid).pts[at];
-  const box = el('div', `rail-zoom ${railMode()}`), map = el('div', 'rz-map'), head = el('div', 'rz-head');
+  const m = mv(), key = railStop();
+  if (!railOn() || !key || m.reduce || !document.body.animate) return;
+  endRailZoom();
+  railSettle('#quiz');
+  const { keys, st } = railStops(session), i = Math.max(0, keys.indexOf(key));
+  const w = innerWidth, h = innerHeight, box = el('div', 'rail-zoom'), cv = el('canvas'), head = el('div', 'rz-head');
   head.append(el('b', null, session.label), el('span', null, short ? `${session.done.length}/${session.total} 역` : `${session.total}개 역`));
-  map.innerHTML = railSvg(keys.length, st, session.sid);
-  box.append(el('div', 'rz-bg'), head, map);
-  runRailZoom(box, () => {
-    const hold = short ? m.move : m.railHold, o = { duration: m.ride, delay: hold, easing: m.easeRide, fill: 'both' };
-    const fade = (x, a, b, dur = m.ride) => x.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: a }, { opacity: 0, offset: b }, { opacity: 0, offset: 1 }], { ...o, duration: dur, easing: 'linear' });
-    if (m.reduce) return [fade(box, 0, 1, m.move)];
-    const svg = map.firstChild, r = map.getBoundingClientRect(), p = railAt(svg, pt), k = to.line / (railLayout(keys.length, session.sid).line * p.k);
-    const go = map.animate([{ transform: 'none' }, { transform: `translate(${to.x - r.left - (p.x - r.left) * k}px, ${to.y - r.top - (p.y - r.top) * k}px) scale(${k})` }], o);
-    return [go, fade(map, .5, .82), fade(box.firstChild, .68, 1), fade(head, 0, .3)]; // 노선도가 거의 사라진 다음 문제가 드러남 (글자와 겹쳐 보이지 않게)
-  }, true);
-}
-// 끝: 마지막 역에서 물러나면 노선도가 카드 안에 그려져 있고, 그 카드가 결과 화면 맨 위 제자리에 앉음
-function railOutro(from) {
-  const real = $('#res-rail .rail-card'), m = mv();
-  if (!canAnimate(real) || !real.getClientRects().length) return;
-  if (m.reduce) { enterAnim(real, { dur: m.move }); return; }
-  const r = real.getBoundingClientRect(), svg = real.querySelector('.rail-svg'), n = real._n, L = railLayout(n, real._seed), p = railAt(svg, L.pts[n - 1]);
-  const s = from || { x: innerWidth / 2, y: innerHeight / 2, line: L.line * p.k * 3 }, k = s.line / (L.line * p.k);
-  const box = el('div', 'rail-zoom out'), card = real.cloneNode(true);
-  Object.assign(card.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  card.inert = true;
-  box.setAttribute('aria-hidden', 'true');
-  box.append(el('div', 'rz-bg'), card);
-  runRailZoom(box, () => {
-    $('#res-rail').classList.add('landing');
-    const o = { duration: m.ride, easing: m.easeRide, fill: 'both' };
-    return [
-      card.animate([{ transform: `translate(${s.x - r.left - (p.x - r.left) * k}px, ${s.y - r.top - (p.y - r.top) * k}px) scale(${k})` }, { transform: 'none' }], o),
-      box.firstChild.animate([{ opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0 }], { ...o, easing: 'linear' }),
-    ];
+  box.append(cv, head);
+  document.body.append(box);
+  const top = head.getBoundingClientRect().bottom + 24, pad = w < 700 ? 8 : 40, low = w < 700 ? 28 : 48;
+  const view = railView(keys, st, { maxW: railWide(), box: { w: w - pad * 2, h: h - top - low }, rest: { w, h: ($('#q-sentences .word-card') || box).offsetHeight }, kMax: w < 700 ? .62 : .7 });
+  const aim = railAim(view.M.pills[i]), me = (railZoom = { box });
+  const over = () => { if (railZoom === me) endRailZoom(); };
+  me.key = e => { if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); over(); };
+  document.addEventListener('keydown', me.key, true);
+  box.addEventListener('click', over);
+  me.film = flyIn(cv, view, i, {
+    aim, w, h, mapAt: [w / 2, top + (h - top - low) / 2], hold: short ? m.move : m.railHold, dur: m.railZoom, fade: m.out, ease: curve(m.easeRide), end: over,
+    onFade: (a, b) => { head.style.opacity = 1 - a; box.style.opacity = 1 - b; if (b > 0) box.style.pointerEvents = 'none'; },
   });
 }
+// 다음 단어로: 같은 지도의 선을 따라 그 역까지. 단어 칸 안에서만 그리고, 끝나면 화면의 이름판이 그 자리를 이어받음
+function railRide({ key, line }) {
+  const card = $('#q-sentences .word-card'), to = railStop(), m = mv();
+  if (!card || !to || line === null) return false;
+  const { keys, st } = railStops(session), a = keys.indexOf(key), b = keys.indexOf(to);
+  if (a < 0 || b < 0) return false;
+  const inner = getComputedStyle($('.quiz-body')).overflowX !== 'visible'; // 아이패드 가로는 글 칸 안에서만 보임
+  const gut = inner ? 0 : parseFloat(getComputedStyle($('#quiz')).getPropertyValue('--gut')) || 0, r = card.getBoundingClientRect(), w = r.width + gut * 2, h = r.height;
+  const view = railView(keys, st, { maxW: railWide(), box: { w: innerWidth - 16, h: innerHeight - 140 }, rest: { w, h }, kMax: innerWidth < 700 ? .62 : .7 });
+  const aim = railAim(view.M.pills[b]), cv = el('canvas', 'rail-go');
+  Object.assign(cv.style, { left: -gut + 'px', width: w + 'px', height: h + 'px' });
+  card.prepend(cv);
+  card.classList.add('moving');
+  const me = (railGo = { cv, card });
+  me.film = travel(cv, view, a, b, { x: aim.x - r.left + gut, y0: line - r.top, y1: aim.y - r.top, dur: travelTime(view.M, a, b, m.ride), ease: curve(m.easeRide), w, h, end: () => { if (railGo === me) endRailGo(); } });
+  return true;
+}
+// 끝: 마지막 역에서 물러나면 그 지도가 결과 화면 맨 위의 카드로 앉음
+function railLeave() {
+  const key = railStop();
+  if (!railOn() || !key) return null;
+  const p = { w: 200, h: 90 }, aim = railAim(p);
+  return { key, aim, p };
+}
+function railOutro(from) {
+  const real = $('#res-rail .rail-card'), svg = real && real.querySelector('.rail-svg'), m = mv();
+  if (!from || !canAnimate(real) || !svg || !svg.getClientRects().length) return;
+  if (m.reduce) { enterAnim(real, { dur: m.move }); return; }
+  endRailZoom();
+  railSettle('#result');
+  const r = real.getBoundingClientRect(), g = svg.getBoundingClientRect(), v = real._view, i = Math.max(0, real._keys.indexOf(from.key));
+  const M = { ...v.M, k: v.M.k * Math.min(g.width / svg.viewBox.baseVal.width, g.height / svg.viewBox.baseVal.height), near: { sx: innerWidth, sy: innerHeight * .7, e: innerWidth / 2 }, pills: v.M.pills.slice() };
+  if (from.aim.s === 1) M.pills[i] = { ...M.pills[i], w: from.p.w, h: from.p.h };
+  const box = el('div', 'rail-zoom out'), cv = el('canvas'), me = (railZoom = { box });
+  box.setAttribute('aria-hidden', 'true');
+  box.append(cv);
+  document.body.append(box);
+  $('#res-rail').classList.add('landing');
+  me.film = flyOut(cv, { ...v, M }, i, { from: from.aim, mapAt: [g.left + g.width / 2, g.top + g.height / 2], card: { left: r.left, top: r.top, width: r.width, height: r.height, r: parseFloat(getComputedStyle(real).borderRadius) || 0 }, dur: m.railZoom, ease: curve(m.easeRide), w: innerWidth, h: innerHeight, end: () => { if (railZoom === me) endRailZoom(); } });
+}
 
+// 카드에 넣는 지도: 단어가 다 적혀 있음. 줄이 적으면 낮게
+function railPicture(c, w, hMax) {
+  const keys = c.k.split('\n'), v = railView(keys, c.r, { open: true, box: { w: w - 16, h: hMax - 36 }, kMax: .5 }), H = Math.max(...v.M.pills.map(p => p.h));
+  const h = Math.round(Math.max(96, ((v.M.rows - 1) * v.M.far.sy + H) * v.M.k + 40));
+  return { svg: railSvg(v.M, c.r, w, h), view: v, keys };
+}
 // 카드 한 장 (결과 화면 · 진도 탭 '노선 카드'가 같이 씀)
-function railCardEl(c) {
+function railCardEl(c, w = 320, h = 220) {
   const n = c.r.length, again = c.r.split('2').length - 1;
   const b = el('button', `rail-card ${c.m}`), foot = el('span', 'rail-foot'), d = dateStr(new Date(c.t));
   b.type = 'button';
-  b.innerHTML = railSvg(n, c.r, c.id);
+  const pic = railPicture(c, w, h);
+  b.innerHTML = pic.svg;
   foot.append(el('b', null, c.l || '학습'), el('span', null, `${shortDay(d)} · ${n}역`));
   b.append(foot);
-  Object.assign(b, { _n: n, _seed: c.id });
+  Object.assign(b, { _view: pic.view, _keys: pic.keys });
   b.setAttribute('aria-label', `${fmtDay(d)} ${c.l} 노선 카드. 역 ${n}개, 바로 ${n - again}, 다시 ${again}. 눌러서 기록 보기`);
   b.addEventListener('click', () => openRailCard(c, b));
   return b;
@@ -7291,7 +7335,7 @@ function renderRailCards(cards) {
   const sig = cards.map(c => `${c.id}.${c.t}`).join();
   if (box._sig === sig && box.childNodes.length) return; // 그대로면 다시 안 그림 (300장까지 있음)
   box._sig = sig;
-  box.replaceChildren(...(cards.length ? cards.map(railCardEl) : [el('div', 'rail-empty', '노선도 디자인으로 학습을 끝내면 그날의 노선도가 카드로 모여요')]));
+  box.replaceChildren(...(cards.length ? cards.map(c => railCardEl(c)) : [el('div', 'rail-empty', '학습을 끝내면 그날의 노선도가 카드로 모여요')]));
 }
 // 카드를 누르면 그 학습 기록: 노선도와, 역마다 단어. 역을 누르면 뜻과 예문
 function openRailCard(c, from) {
@@ -7299,7 +7343,7 @@ function openRailCard(c, from) {
   const keys = c.k.split('\n'), again = c.r.split('2').length - 1;
   $('#railbox-title').textContent = c.l || '학습';
   const map = el('div', `rail-map ${c.m}`), line = el('p', 'sched-line'), list = el('div', `rail-list ${c.m}`);
-  map.innerHTML = railSvg(keys.length, c.r, c.id);
+  map.innerHTML = railPicture(c, 340, 420).svg;
   line.textContent = `${fmtDay(day)} · ${/^[we]:/.test(c.k) ? '단어 · 예문 문제' : c.m === 'w' ? '단어 모드' : '예문 모드'}`;
   const sum = el('div', 'rail-sum');
   sum.append(el('span', 'k1', `바로 ${keys.length - again}`), el('span', 'k2', `다시 ${again}`));
@@ -7475,7 +7519,7 @@ function resultComment(s, wrong) {
 
 function finishSession() {
   const s = session;
-  const from = railSpot(), card = keepRailCard(s);
+  const from = railLeave(), card = keepRailCard(s);
   logAct({ ev: 'end', sid: sessId(s), label: s.label, total: s.total });
   sync.now();
   session = null;
@@ -7489,7 +7533,7 @@ function finishSession() {
   $('#res-title').textContent = `${s.label} 끝`;
   const railBox = $('#res-rail');
   railBox.hidden = !card;
-  railBox.replaceChildren(...(card ? [railCardEl(card)] : []));
+  railBox.replaceChildren(...(card ? [railCardEl(card, Math.min(innerWidth, 760) - (innerWidth < 700 ? 32 : 56), innerWidth < 700 ? 220 : innerHeight < 900 ? 210 : 380)] : []));
   $('#res-detail').textContent = '';
   if (s.both && s.mode === 'review') {
     const wn = wrongKeys.filter(k => itemOf(k).m === 'w').length;
@@ -7537,6 +7581,7 @@ function finishSession() {
   $('#btn-res-home').hidden = again.textContent === '홈으로'; // 같은 버튼이 두 개 나오지 않게
   show('result', false);
   if (card) railOutro(from);
+  railCrowd(s.done.length);
 }
 
 // ---------- 단어장 ----------

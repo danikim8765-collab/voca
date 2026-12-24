@@ -1,0 +1,124 @@
+/* 디자인 '승강장' (2026-12-24): 검은 안내판 · 노란 점자블록 · 노란 출구 번호. 단어는 역 이름판이고, 처음 맞힐 때마다 그 역에서 한 명 내려 섬.
+   다 풀면 내린 사람들이 결과판에 모여 섬 (app.js railOff · railCrowd, docs/기능기록서.md '정차') */
+:root[data-design="station"] {
+  --ln: #0074a8; --ln-soft: #d5eaf4; --board: #17191c; --on-board: #ffffff; --yel: #ffc91f; --yel-dot: #d99f00; --floor: #cdd6da;
+  --bg: #e9eff2; --card: #ffffff; --text: #17191c; --text2: #41494f; --muted: #5f6a71; --line: #d3dce0; --fill: #dce4e8; --track: #d3dce0;
+  --primary: var(--ln); --primary-soft: var(--ln-soft); --on-primary: #ffffff;
+  --field: var(--ln); --field-soft: var(--ln-soft); --on-field: #ffffff; --ink-line: var(--ln); --blank: #ffffff;
+  --sheet: #ffffff; --rail: var(--board); --on-rail: #c5cbd0; --marker: #ffe08a; --solo-field: #b8480a; --thumb: #ffffff;
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 10px; --r-xl: 10px; --r-2xl: 18px; --r-slot: 6px;
+  --man-1: #41515c; --man-2: #2368a8; --man-3: #a4582a; --man-4: #3f7f52; --man-5: #8a4a9c; /* 내린 사람의 옷 다섯 가지를 돌아가며 */
+  --tac: 14px; --tactile: radial-gradient(circle at center, var(--yel-dot) 2.6px, transparent 3.2px) 0 0 / 14px 14px, linear-gradient(var(--yel), var(--yel));
+  &[data-mode="word"] { --ln: #7a3ec2; --ln-soft: #e8dcf6; --bg: #efebf5; --line: #dcd5e6; --fill: #e3dcee; --track: #dcd5e6; --floor: #d6cfdf; --text2: #48424f; --muted: #69617a; }
+  &[data-theme="dark"] {
+    --ln: #4db9e8; --ln-soft: #173645; --board: #050607; --yel: #f2bd18; --yel-dot: #b98a00; --floor: #2c3338;
+    --bg: #111416; --card: #1d2226; --text: #eef3f5; --text2: #bcc6cb; --muted: #8f9ba2; --line: #2d3439; --fill: #2a3136; --track: #343c42;
+    --on-primary: #04202d; --on-field: #04202d; --blank: #111416; --sheet: #1d2226; --on-rail: #a9b3b9; --marker: #8a6a00; --thumb: #111416; --solo-field: #ff9c5e;
+    --man-1: #a9b8c2; --man-2: #7fb4ea; --man-3: #dba46c; --man-4: #92c98c; --man-5: #cda0dc;
+    --key-bg: color-mix(in srgb, var(--fill) 88%, var(--text)); --key-fn: var(--fill);
+  }
+  &[data-mode="word"][data-theme="dark"] { --ln: #b98cf0; --ln-soft: #33254a; --bg: #131115; --card: #221e27; --line: #352e3c; --fill: #2f2937; --track: #3a3343; --floor: #332d3a; --text2: #c8c0d0; --muted: #9c93a8; --on-primary: #1d0b35; --on-field: #1d0b35; --blank: #131115; --sheet: #221e27; --thumb: #131115; }
+
+  /* ---- 머리 · 아래 탭: 검은 안내판에 노란 표시 ---- */
+  .logo-c, #home .logo-c { background: none; color: inherit; border: 0; padding: 0; margin: 0; }
+  #home { --on-field: #ffffff; }
+  #home > .top h1 { color: var(--on-board); }
+  #home > .top :is(.mode-thumb) { background: var(--yel); } #home .mode-switch a.on { color: #17191c; }
+  .tabbar button.on { color: var(--text); }
+  .tabbar button.on::before { height: 40px; margin-top: -20px; border: 0; background: var(--yel); border-radius: 8px; } .tabbar button.on { color: #17191c; }
+
+  /* ---- 오늘: 매달린 안내판, 아래 끝은 승강장의 점자블록 ---- */
+  .today { --go-bg: var(--board); --go-fg: var(--on-board); border-bottom: 0; }
+  .today:not(.sweep-mode), #card-today.solo-mode { --go-bg: var(--board); --go-fg: var(--on-board); background: var(--tactile), var(--board); background-size: 14px 14px, 100% var(--tac), auto; background-position: 50% 100%, 0 100%, 0 0; background-repeat: repeat-x, no-repeat, repeat; }
+  .today .today-head .label { padding: 5px 12px; border-radius: 99px; background: var(--ln); color: var(--on-primary); font-size: 16px; }
+  #card-today.solo-mode .today-head .label { background: var(--solo-field); color: #ffffff; }
+  &[data-theme="dark"] #card-today.solo-mode .today-head .label { color: #2b1202; }
+  .today .flow { margin-top: 12px; }
+  .today .flow span.on { color: var(--yel); }
+  .today.go:not(.sweep-mode) .today-go { background: var(--yel); color: #17191c; border-radius: 10px; }
+  .today:not(.sweep-mode) .btn.primary:not(.stretch) { background: var(--yel); color: #17191c; }
+  .today:not(.sweep-mode) .seg button.on { background: var(--yel); color: #17191c; }
+
+  /* ---- DAY: 역 번호표. 아래 줄이 외운 만큼 참 ---- */
+  .hd-day { height: 52px; aspect-ratio: auto; padding-bottom: 6px; background: linear-gradient(to right, var(--ln) calc(var(--p, 0) * 100%), var(--track) 0) 0 100% / 100% 6px no-repeat, var(--card); color: var(--text); font-weight: 700; overflow: hidden; box-shadow: none; }
+  .hd-day::before { content: none; }
+  .hd-day.dense { color: var(--text); box-shadow: none; }
+  .hd-day.solo { --ln: var(--solo-field); }
+  .hd-day.now { background-color: var(--board); color: var(--yel); }
+  .days:not(.heat):not(.lines) .day { min-height: 80px; padding-bottom: 18px; }
+  .days:not(.heat):not(.lines) .day .bar { inset: auto 0 0; height: 8px; border: 0; background: var(--track); }
+  .day-head b { background: var(--board); color: var(--yel); border: 0; }
+
+  /* ---- 문제: 단어 = 역 이름판, 그 아래 승강장 ---- */
+  .quiz-top .bar { position: relative; height: 10px; margin-right: 10px; overflow: visible; border-radius: 99px; background: var(--track); }
+  .quiz-top .bar-fill { overflow: visible; border-radius: 99px; background: var(--ln); box-shadow: none; }
+  .quiz-top .bar::after { content: ""; position: absolute; left: calc(var(--q, 0) * 100%); top: 50%; width: 14px; height: 14px; margin: -12px 0 0 -8px; border: 5px solid var(--ln); border-radius: 50%; background: var(--bg); transition: left var(--t-move) var(--ease); }
+  #quiz { --gut: 16px; --man-h: 48px; --land: 28px; overflow-x: clip; }
+  #quiz .word-card { position: relative; align-content: end; justify-items: center; padding: 56px 0 calc(var(--land) + var(--tac) + var(--man-h) + 18px); background: none; color: var(--text); border-radius: 0; box-shadow: none; }
+  #quiz .word-card::before { content: ""; position: absolute; left: calc(-1 * var(--gut)); right: calc(-1 * var(--gut)); bottom: 0; height: calc(var(--tac) + var(--land)); background: linear-gradient(var(--floor), var(--floor)) 0 100% / 100% var(--land) no-repeat, var(--tactile); }
+  .word-card .qw { position: relative; min-width: min(240px, 100%); max-width: 100%; padding: .42em .6em calc(.36em + 10px); background: linear-gradient(var(--ln), var(--ln)) 0 100% / 100% 10px no-repeat, var(--board); color: var(--on-board); border-radius: 8px; text-align: center; box-sizing: border-box; }
+  .word-card .qw::before, .word-card .qw::after { content: ""; position: absolute; bottom: 100%; width: 5px; height: 44px; background: linear-gradient(transparent, var(--muted)); } /* 천장에 매단 기둥 */
+  .word-card .qw::before { left: 18%; } .word-card .qw::after { right: 18%; }
+  #quiz .word-card .speak { background: var(--card); color: var(--text2); }
+  .rail-man { position: absolute; z-index: 1; left: 50%; bottom: calc(var(--land) + var(--tac)); width: calc(var(--man-h) * 20 / 44); height: var(--man-h); margin-left: calc(var(--man-h) * -10 / 44); pointer-events: none; }
+  .rail-man svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+  /* 예문 문제: 예문 판의 윗변이 승강장, 내린 사람은 그 오른쪽 끝에 섬 */
+  #q-sentences { position: relative; }
+  #q-sentences:has(> .sent:not(.word-card)) { padding-top: var(--tac); }
+  #q-sentences:has(> .sent:not(.word-card))::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: var(--tac); background: var(--tactile); border-radius: 6px 6px 0 0; }
+  #q-sentences > .rail-man { --man-h: 34px; left: auto; right: 22px; bottom: 100%; margin: 0; }
+  #quiz .sent:not(.word-card) { background: var(--card); }
+  #quiz #q-sentences > .sent:not(.word-card) { border-radius: 0; margin: 0; } #quiz #q-sentences > .sent:last-of-type:not(.word-card) { border-radius: 0 0 10px 10px; }
+  #quiz #q-sentences > .sent + .sent { border-top: 1px solid var(--line); }
+  #q-sentences.answered:is(.ok, .bad, .copied, .hint) .sent { box-shadow: none; }
+  .sent .en .blank { border: 0; border-bottom: 4px solid var(--ln); border-radius: 6px 6px 0 0; background: var(--ln-soft); }
+  #q-sentences.answered .sent .en .blank.filled { border: 0; border-radius: 6px; } #q-sentences.answered.ok .blank.filled { background: var(--ok); color: var(--on-ok); } #q-sentences.answered.bad .blank.filled { background: var(--bad); color: var(--on-bad); }
+  /* 보기 = 출구 번호 */
+  .quiz-actions { counter-reset: gate; }
+  .choice { position: relative; counter-increment: gate; padding-left: 48px !important; border: 0; border-radius: 10px; background: var(--card); }
+  .choice .n { display: none; }
+  .choice::before { content: counter(gate); position: absolute; left: 12px; top: 50%; width: 26px; height: 26px; margin-top: -13px; border-radius: 6px; background: var(--yel); color: #17191c; font-size: 16px; font-weight: 800; line-height: 26px; text-align: center; font-variant-numeric: lining-nums; }
+  .choice.correct { background: var(--ok-soft); } .choice.correct::before { background: var(--ok); color: var(--on-ok); }
+  .choice.wrong { background: var(--bad-soft); } .choice.wrong::before { background: var(--bad); color: var(--on-bad); }
+  /* 다음 역으로 (app.js ride): 승강장은 그대로 있고 이름판과 사람이 지나감. 사이에 기둥 하나 */
+  .quiz-body.riding { clip-path: inset(-100vh calc(-1 * var(--ride-gut, 0px))); }
+  .q-ride { position: fixed !important; z-index: 0; margin: 0 !important; pointer-events: none; }
+  .q-ride *, .q-ride .blank.filled, .q-ride .sent { animation: none !important; }
+  #quiz .q-ride .word-card::before { content: none; } #quiz .q-ride .word-card .speak { visibility: hidden; }
+  .ride-stop { position: absolute; left: 50%; top: 0; bottom: calc(var(--land) + var(--tac)); width: 14px; margin-left: -7px; background: linear-gradient(transparent, var(--floor) 30%); }
+
+  /* ---- 정답 시트 · 결과 ---- */
+  .sheet-inner { border-radius: 0; border-top: 8px solid var(--ln); padding-top: 6px; }
+  .fb-word .w { background: linear-gradient(var(--ln), var(--ln)) 0 100% / 100% 6px no-repeat, var(--board); color: var(--on-board); border: 0; padding: 5px 14px 10px; }
+  .fb-card, .fb-pane .sent { background: var(--fill); }
+  .btn.big { border-radius: 10px; }
+  .card.res-cheer { background: var(--tactile), var(--board); background-size: 14px 14px, 100% var(--tac), auto; background-position: 50% 100%, 0 100%, 0 0; background-repeat: repeat-x, no-repeat, repeat; color: var(--on-board); border: 0; border-radius: 10px 10px 0 0; padding-bottom: 38px; }
+  .chat-head { background: var(--board); color: var(--on-board); border-color: var(--yel); }
+  .chat-chips .chip { --on-field: #ffffff; }
+
+  /* 다 풀면 결과판의 점자블록 위에 내린 사람들이 모여 섬 (app.js railCrowd). 많으면 서로 겹쳐 섬 */
+  .res-cheer:has(.rail-crowd) { position: relative; padding-bottom: calc(var(--tac) + 62px); }
+  .rail-crowd { --man-h: 34px; position: absolute; left: 20px; right: 20px; bottom: var(--tac); display: flex; height: var(--man-h); }
+  .rail-crowd .rail-man { position: relative; left: auto; bottom: auto; flex: 0 1 24px; min-width: 0; width: auto; margin: 0; }
+  .rail-crowd .rail-man svg { width: calc(var(--man-h) * 20 / 44); }
+
+  @media (min-width: 700px) {
+    --gut: 28px; --tac: 20px; #quiz { --gut: 28px; --man-h: 84px; --land: 40px; }
+    .tabbar button.on { color: #17191c; }
+    .tabbar button.on::before { height: auto; margin: 0; }
+    .hd-day { height: 60px; }
+    #quiz .word-card { min-height: 44vh; }
+    .word-card .qw { min-width: min(420px, 100%); border-radius: 12px; background-size: 100% 16px, auto; padding-bottom: calc(.36em + 16px); }
+    .word-card .qw::before, .word-card .qw::after { width: 8px; height: 70px; }
+    #q-sentences > .rail-man { --man-h: 52px; right: 34px; }
+    #quiz .choice { padding-left: 72px !important; } .choice::before { left: 20px; width: 36px; height: 36px; margin-top: -18px; border-radius: 8px; font-size: 20px; line-height: 36px; }
+    .ride-stop { width: 24px; margin-left: -12px; }
+    .res-cheer:has(.rail-crowd) { padding-bottom: calc(var(--tac) + 88px) !important; } .rail-crowd { --man-h: 52px; left: 32px; right: 32px; } .rail-crowd .rail-man { flex-basis: 36px; }
+  }
+  @media (min-width: 1000px) and (orientation: landscape) {
+    &:not(.desk) #quiz.active:not(.kb-mode) .word-card::before { left: 0; right: 0; }
+  }
+
+  /* ---- 방울 에이전트 ---- */
+  --drop: var(--yel); .chat-head, .head-ext { border-color: var(--yel); }
+}

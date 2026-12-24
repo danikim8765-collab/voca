@@ -1,98 +1,124 @@
-// 디자인 '노선도'의 노선 카드 (2026-12-24): 한 번 푼 학습을 노선도 한 장으로 그리고 모아 둠.
-// 여기는 화면을 안 건드리는 계산만: 선 모양 · 역 자리 · 카드 만들기 · 기기끼리 합치기. 움직임과 창은 app.js
+// 디자인 '노선도'의 지도와 노선 카드 (2026-12-24): 이번에 풀 단어가 역 이름으로 적힌 노선도 한 장. 다 풀면 카드로 모아 둠.
+// 여기는 화면을 안 건드리는 계산만: 역 자리 · 선 모양 · 카드 만들기 · 기기끼리 합치기. 카메라와 그리기는 js/rail-cam.js, 연결과 창은 app.js
 // 카드 = { id: 학습 번호(시작한 시각), t: 끝낸 시각, m: 'w'|'e' 끝낸 모드, l: 학습 이름, k: 단어 id를 줄바꿈으로 이은 역 차례 ('26|back off'처럼 띄어쓰기가 든 id가 있음), r: '112…' 역마다 1 바로 · 2 다시 }
 
 export const RAIL_MAX = 300; // 모아 두는 장수
-export const RAIL_W = 320, RAIL_H = 180;
 const STOPS_MAX = 600;
 
-// 0~1 사이 섞인 수 (같은 학습이면 언제 그려도 같은 노선)
-function seeded(seed) {
-  let s = (Math.floor(Number(seed) || 1) % 2147483646) + 1;
-  return () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+// ---------- 지도: 역 = 단어가 적힌 알약, 줄을 오가는 굵은 선 하나 ----------
+// 단위 = 문제 화면에서 보이는 크기(px). 화면의 역 이름판(designs/route.css .qw)과 같은 치수라, 배율 1로 다가가면 지도의 역이 그대로 문제의 단어가 됨
+export const PILL = { padX: .62, padY: .34, border: 9, line: 26, lead: 1.1 }; // 폰의 치수. padX · padY · lead는 글자 크기의 배수. 화면에선 app.js railLook이 실제 값을 읽어 넘김 (아이패드는 더 굵음)
+const BLANK_W = 3.6; // 이름을 숨긴 역(예문 문제)의 글자 자리, 글자 크기의 배수
+
+// 알약 하나의 크기. em(글) = 글자 크기 1일 때의 폭. 넓은 단어는 화면의 fitQw처럼 글자를 줄이고, 여러 낱말이면 줄을 바꿈
+export function railPill(text, F, maxW, em, D = PILL) {
+  const out = f => 2 * D.padX * f + 2 * D.border;
+  if (!text) return { lines: [], f: F, w: BLANK_W * F + out(F), h: (D.lead + 2 * D.padY) * F + 2 * D.border };
+  const parts = text.split(/\s+/).filter(Boolean), need = Math.max(...parts.map(em)) * F + out(F);
+  const f = need > maxW ? Math.max(18, Math.floor(F * maxW / need) - 1) : F, room = (maxW - out(f)) / f;
+  const lines = [];
+  for (const x of parts) {
+    const last = lines.length - 1;
+    if (last >= 0 && em(`${lines[last]} ${x}`) <= room) lines[last] += ` ${x}`; else lines.push(x);
+  }
+  return { lines, f, w: lines.length > 1 ? maxW : em(lines[0]) * f + out(f), h: (D.lead * lines.length + 2 * D.padY) * f + 2 * D.border };
 }
 
-// 역 n개의 노선: 줄을 오가며 꺾이는 선 하나 위에 같은 간격으로. 줄 끝을 학습마다 조금씩 다르게 들여서 카드마다 모양이 다름
-// 반환 { d: 선, pts: [[x, y]], r: 역 반지름, line: 선 굵기 }
-export function railLayout(n, seed = 1, w = RAIL_W, h = RAIL_H) {
-  n = Math.max(1, Math.floor(n) || 1);
-  const pad = 22, W = w - pad * 2, H = h - pad * 2, rnd = seeded(seed);
-  // 역 사이 간격과 줄 사이 간격이 비슷해지는 줄 수
-  let rows = 1;
-  if (n > 6) {
-    let best = Infinity;
-    for (let r = 2; r <= 24; r++) {
-      const gap = (W * .92 * r + H) / (n - 1), dy = H / (r - 1), off = Math.abs(Math.log(gap / dy / .72));
-      if (off < best) { best = off; rows = r; }
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp01 = x => Math.max(0, Math.min(1, x));
+// 지도 한 장. pills = 역 차례대로 railPill, box = 지도 전체가 들어갈 화면 크기, rest = 배율 1에서 보이는 크기(다가갔을 때 옆 역 · 옆 줄이 안 보이게 벌어짐)
+// 반환 { pills, cols, rows, k: 전체가 보이는 배율, far: 그때의 간격, near: 배율 1의 간격 }  간격 = { sx 역 사이, sy 줄 사이, e 줄 끝 역에서 꺾이는 곳까지 }
+export function railMap(pills, box, rest = null, kMax = .8, D = PILL) {
+  const n = pills.length, H = Math.max(...pills.map(p => p.h)), W = Math.max(...pills.map(p => p.w));
+  let best = null;
+  for (let cols = n < 4 ? 1 : box.w >= 700 && n > 8 ? 3 : 2; cols <= Math.min(n, 24); cols++) { // 단어마다 꺾이지 않게 한 줄에 둘 이상
+    const rows = Math.ceil(n / cols), gap = H * .5;
+    let sx = 0, end = 0;
+    for (let i = 0; i < n; i++) {
+      if (i % cols && pills[i - 1]) sx = Math.max(sx, (pills[i - 1].w + pills[i].w) / 2 + gap);
+      if (i % cols === 0 || i % cols === cols - 1 || i === n - 1) end = Math.max(end, pills[i].w / 2);
     }
+    const sy = H * 1.75, e = end + 4, bend = rows > 1 ? sy / 2 : 0;
+    const wide = (cols - 1) * sx + 2 * (e + bend) + D.line, tall = (rows - 1) * sy + H;
+    const k = Math.min(box.w / wide, box.h / tall, kMax);
+    if (!best || k > best.k * 1.001) best = { cols, rows, k, far: { sx, sy, e }, wide, tall };
   }
-  const dy = rows > 1 ? H / (rows - 1) : 0, c = Math.min(dy / 2, 16);
-  const inset = () => W * [0, 0, .08, .16][Math.floor(rnd() * 4)];
-  const v = []; // 꺾이는 곳
-  let x = pad + (n > 6 ? inset() : 0);
-  if (n < 5) x = w / 2 - W * (n - 1) / 10; // 역이 몇 개 없으면 가운데에 짧게
-  for (let i = 0; i < rows; i++) {
-    const y = rows > 1 ? pad + dy * i : h / 2;
-    v.push([x, y]);
-    x = n < 5 ? w - x : i % 2 ? pad + inset() : w - pad - inset();
-    v.push([x, y]);
+  const { cols, rows, k, far } = best;
+  // 남는 자리만큼 벌림: 위아래로는 줄 사이를, 옆으로는 역 사이를
+  if (rows > 1) {
+    far.sy = Math.min(H * 2.9, (box.h / k - H) / (rows - 1));
+    const over = (cols - 1) * far.sx + 2 * far.e + far.sy + D.line - box.w / k; // 줄 사이가 벌어지면 꺾이는 원도 커짐
+    if (over > 0) far.sy = Math.max(H * 1.75, far.sy - over);
   }
-  if (n === 1) { v[0][0] = w / 2 - W / 4; v[1][0] = w / 2 + W / 4; }
-  // 모서리를 둥글린 선을 곧은 토막과 4분의 1 원으로 나눔
-  const seg = [], f = a => +a.toFixed(2);
-  let d = `M${f(v[0][0])} ${f(v[0][1])}`, p = v[0];
-  const straight = to => { const l = Math.hypot(to[0] - p[0], to[1] - p[1]); if (l > .01) seg.push({ l, a: p, b: to }); d += `L${f(to[0])} ${f(to[1])}`; p = to; };
-  for (let i = 1; i < v.length; i++) {
-    const at = v[i], nx = v[i + 1];
-    if (!nx) { straight(at); break; }
-    const u = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-    const i1 = u(v[i - 1], at), o1 = u(at, nx);
-    const s = [at[0] - i1[0] * c, at[1] - i1[1] * c], e = [at[0] + o1[0] * c, at[1] + o1[1] * c];
-    straight(s);
-    seg.push({ l: Math.PI * c / 2, o: [s[0] + o1[0] * c, s[1] + o1[1] * c], i1, o1 });
-    d += `A${f(c)} ${f(c)} 0 0 ${i1[0] * o1[1] - i1[1] * o1[0] > 0 ? 1 : 0} ${f(e[0])} ${f(e[1])}`;
-    p = e;
+  if (cols > 1) far.sx = Math.max(far.sx, Math.min(far.sx * 1.35, (box.w / k - 2 * far.e - (rows > 1 ? far.sy : 0) - D.line) / (cols - 1)));
+  const near = rest ? { sx: Math.max(far.sx, rest.w / 2 + W / 2 + 24), sy: Math.max(far.sy, rest.h / 2 + H), e: Math.max(far.e, rest.w / 2 + 12) } : far;
+  return { pills, cols, rows, k, far, near, D };
+}
+// 배율 s에서의 간격: 멀리선 촘촘하게, 다가갈수록 벌어짐
+export function railGeo(M, s) {
+  const t = M.k < 1 ? clamp01((s - M.k) / (1 - M.k)) : 1;
+  return { sx: mix(M.far.sx, M.near.sx, t), sy: mix(M.far.sy, M.near.sy, t), e: mix(M.far.e, M.near.e, t) };
+}
+export function railPos(M, g, i) {
+  const r = Math.floor(i / M.cols), j = i % M.cols;
+  return [(r % 2 ? M.cols - 1 - j : j) * g.sx, r * g.sy];
+}
+// i번 역에서 다음 역까지 선을 따라 f(0~1)만큼 간 자리. 줄 끝이면 바깥으로 나가 반 바퀴 돌아 아랫줄로
+export function railAlong(M, g, i, f) {
+  const a = railPos(M, g, i), b = railPos(M, g, i + 1);
+  if (a[1] === b[1]) return [mix(a[0], b[0], f), a[1]];
+  const d = Math.floor(i / M.cols) % 2 ? -1 : 1, r = g.sy / 2, arc = Math.PI * r, len = 2 * g.e + arc, at = f * len;
+  if (at < g.e) return [a[0] + d * at, a[1]];
+  if (at > g.e + arc) return [b[0] + d * (len - at), b[1]];
+  const q = (at - g.e) / r;
+  return [a[0] + d * (g.e + r * Math.sin(q)), a[1] + r - r * Math.cos(q)];
+}
+// 지도 전체의 가운데 (선이 꺾이는 곳까지 쳐서 좌우가 같음)
+export const railMid = (M, g) => [(M.cols - 1) * g.sx / 2, (M.rows - 1) * g.sy / 2];
+
+// 선: ctx(캔버스 · Path2D 흉내)에 그림. at = 지도 자리 → 화면 자리, s = 배율, bleed = 처음과 끝이 화면 밖으로 이어지는 길이
+export function railTrace(ctx, M, g, at, s, bleed) {
+  const n = M.pills.length, last = Math.ceil(n / M.cols) - 1, end = r => (M.cols - 1) * g.sx + g.e * (r % 2 ? 0 : 1);
+  ctx.moveTo(...at([-bleed, 0]));
+  for (let r = 0; r <= last; r++) {
+    const back = r % 2, y = r * g.sy;
+    if (r === last) { ctx.lineTo(...at([back ? -bleed : (M.cols - 1) * g.sx + bleed, y])); break; }
+    const x = back ? -g.e : end(r), c = at([x, y + g.sy / 2]);
+    ctx.lineTo(...at([x, y]));
+    ctx.arc(c[0], c[1], g.sy / 2 * s, -Math.PI / 2, Math.PI / 2, !!back);
   }
-  const len = seg.reduce((a, s) => a + s.l, 0), gap = n > 1 ? len / (n - 1) : len;
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    let t = n > 1 ? gap * i : len / 2, k = 0;
-    while (k < seg.length - 1 && t > seg[k].l) t -= seg[k++].l;
-    const s = seg[k], q = Math.min(1, t / s.l);
-    if (s.a) pts.push([f(s.a[0] + (s.b[0] - s.a[0]) * q), f(s.a[1] + (s.b[1] - s.a[1]) * q)]);
-    else { // 원 위: 가운데에서 -나가는 쪽 → 들어온 쪽
-      const g = q * Math.PI / 2;
-      pts.push([f(s.o[0] - s.o1[0] * c * Math.cos(g) + s.i1[0] * c * Math.sin(g)), f(s.o[1] - s.o1[1] * c * Math.cos(g) + s.i1[1] * c * Math.sin(g))]);
-    }
-  }
-  const r = Math.max(1.8, Math.min(7.5, gap * .32, dy ? dy * .32 : 99));
-  return { d, pts, r: f(r), line: f(Math.max(1.6, r * .95)) };
 }
 
-// 노선도 그림 (SVG 글). st = 역마다 0 아직 · 1 바로 내림 · 2 다시 들러 내림. 색은 style.css '노선 카드'
-export function railSvg(n, st = '', seed = 1) {
-  const L = railLayout(n, seed), dots = w => L.pts.filter((p, i) => w(+st[i] || 0)).map(p => `M${p[0]} ${p[1]}h.01`).join('');
-  const hole = +(L.r * 1.28).toFixed(2), dot = +(L.r * .8).toFixed(2);
-  const path = (cls, d, w) => (d ? `<path class="${cls}" d="${d}" stroke-width="${w}"/>` : '');
-  return `<svg class="rail-svg" viewBox="0 0 ${RAIL_W} ${RAIL_H}" aria-hidden="true">`
-    + path('rl', L.d, L.line)
-    + path('rl', dots(s => s !== 2), L.r * 2) + path('ra', dots(s => s === 2), L.r * 2)
-    + path('rh', dots(() => true), hole)
-    + path('rl', dots(s => s === 1), dot) + path('ra', dots(s => s === 2), dot)
-    + '</svg>';
+const esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+// 카드에 넣는 그림(SVG 글): 화면의 지도와 같은 모양을 작게. st = 역마다 1 바로 · 2 다시. 색은 style.css '노선 카드'
+export function railSvg(M, st, w, h) {
+  const g = M.far, k = M.k, mid = railMid(M, g), f = x => +x.toFixed(2);
+  const at = p => [w / 2 + (p[0] - mid[0]) * k, h / 2 + (p[1] - mid[1]) * k];
+  let d = '';
+  railTrace({
+    moveTo: (x, y) => { d += `M${f(x)} ${f(y)}`; }, lineTo: (x, y) => { d += `L${f(x)} ${f(y)}`; },
+    arc: (x, y, r, a, b, ccw) => { d += `A${f(r)} ${f(r)} 0 0 ${ccw ? 0 : 1} ${f(x)} ${f(y + r)}`; },
+  }, M, g, at, k, w / k);
+  let out = `<path class="rl" d="${d}" stroke-width="${f(Math.max(1.4, M.D.line * k))}"/>`;
+  M.pills.forEach((p, i) => {
+    const [x, y] = at(railPos(M, g, i)), pw = p.w * k, ph = p.h * k, again = st[i] === '2' ? ' again' : '';
+    out += `<rect class="rp${again}" x="${f(x - pw / 2)}" y="${f(y - ph / 2)}" width="${f(pw)}" height="${f(ph)}" rx="${f(ph / 2)}"/>`;
+    if (p.f * k >= 4.5) p.lines.forEach((t, j) => { out += `<text class="rt${again}" x="${f(x)}" y="${f(y + (j - (p.lines.length - 1) / 2) * M.D.lead * p.f * k + p.f * k * .35)}" font-size="${f(p.f * k)}">${esc(t)}</text>`; });
+  });
+  return `<svg class="rail-svg" viewBox="0 0 ${w} ${h}" aria-hidden="true">${out}</svg>`;
 }
 
-// 이번 학습의 역: 처음 나온 차례대로 한 번씩 (틀려서 다시 나온 건 같은 역)
+// 이번 학습의 역: 처음 나온 차례대로 한 번씩 (틀려서 다시 나온 건 같은 역). st = 0 아직 · 1 바로 · 2 다시 풀어 맞힘 · 3 틀려서 다시 들를 역
 export function railStops(s) {
   const again = new Set([...(s.wrong || []), ...(s.hinted || [])]), done = new Set(s.done || []);
   const keys = [...new Set(s.queue || [])];
-  return { keys, st: keys.map(k => (again.has(k) ? (done.has(k) ? 2 : 0) : done.has(k) ? 1 : 0)).join('') };
+  return { keys, st: keys.map(k => (again.has(k) ? (done.has(k) ? 2 : 3) : done.has(k) ? 1 : 0)).join('') };
 }
 export function railCard(s, m, now) {
   const { keys, st } = railStops(s);
   if (!keys.length) return null;
   // 끝까지 푼 학습이라 아직인 역은 없음 (설정에서 '다시 나오기'를 꺼서 못 맞히고 끝난 역은 '다시'로)
-  return cleanCard({ id: s.sid || now, t: now, m, l: s.label || '', k: keys.join('\n'), r: st.replace(/0/g, '2') });
+  return cleanCard({ id: s.sid || now, t: now, m, l: s.label || '', k: keys.join('\n'), r: st.replace(/[03]/g, '2') });
 }
 export function cleanCard(c) {
   if (!c || typeof c !== 'object' || !(c.id > 0) || typeof c.k !== 'string' || typeof c.r !== 'string') return null;
