@@ -7296,7 +7296,7 @@ function renderRailCards(cards) {
 // 카드를 누르면 그 학습 기록: 노선도와, 역마다 단어. 역을 누르면 뜻과 예문
 function openRailCard(c, from) {
   const d = $('#railbox'), body = $('#railbox-body'), prev = document.activeElement, day = dateStr(new Date(c.t));
-  const keys = c.k.split(' '), again = c.r.split('2').length - 1;
+  const keys = c.k.split('\n'), again = c.r.split('2').length - 1;
   $('#railbox-title').textContent = c.l || '학습';
   const map = el('div', `rail-map ${c.m}`), line = el('p', 'sched-line'), list = el('div', `rail-list ${c.m}`);
   map.innerHTML = railSvg(keys.length, c.r, c.id);

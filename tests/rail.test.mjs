@@ -23,15 +23,15 @@ test('노선: 같은 학습이면 늘 같고, 학습마다 다름', () => {
 });
 
 test('카드: 다시 나온 단어는 한 역, 틀렸거나 힌트를 본 역은 2', () => {
-  const s = { sid: 100, label: '오늘의 복습', queue: ['a', 'b', 'a', 'c', 'a'], done: ['b', 'c', 'a'], wrong: ['a'], hinted: ['c'] };
-  assert.deepEqual(railStops(s), { keys: ['a', 'b', 'c'], st: '212' });
+  const s = { sid: 100, label: '오늘의 복습', queue: ['a', 'b', 'a', 'c d', 'a'], done: ['b', 'c d', 'a'], wrong: ['a'], hinted: ['c d'] }; // 띄어쓰기가 든 단어도 한 역
+  assert.deepEqual(railStops(s), { keys: ['a', 'b', 'c d'], st: '212' });
   assert.deepEqual(railStops({ ...s, done: ['b'] }).st, '010');
-  assert.deepEqual(railCard(s, 'w', 200), { id: 100, t: 200, m: 'w', l: '오늘의 복습', k: 'a b c', r: '212' });
+  assert.deepEqual(railCard(s, 'w', 200), { id: 100, t: 200, m: 'w', l: '오늘의 복습', k: 'a\nb\nc d', r: '212' });
   assert.equal(railCard({ queue: [] }, 'w', 1), null);
 });
 
 test('카드 모음: 새것부터, 같은 학습은 한 장, 고장 난 건 버리고 최근 것만', () => {
-  const c = (id, t = id) => ({ id, t, m: 'e', l: 'x', k: 'a b', r: '12' });
+  const c = (id, t = id) => ({ id, t, m: 'e', l: 'x', k: 'a\nb', r: '12' });
   assert.deepEqual(cleanCards([c(1), c(3), c(2), c(3), null, { id: 9 }, 'x', { ...c(5), k: '' }]).map(x => x.id), [3, 2, 1]);
   assert.deepEqual(cleanCards('고장'), []);
   assert.equal(cleanCards(Array.from({ length: RAIL_MAX + 20 }, (_, i) => c(i + 1))).length, RAIL_MAX);

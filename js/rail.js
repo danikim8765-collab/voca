@@ -1,6 +1,6 @@
 // 디자인 '노선도'의 노선 카드 (2026-12-24): 한 번 푼 학습을 노선도 한 장으로 그리고 모아 둠.
 // 여기는 화면을 안 건드리는 계산만: 선 모양 · 역 자리 · 카드 만들기 · 기기끼리 합치기. 움직임과 창은 app.js
-// 카드 = { id: 학습 번호(시작한 시각), t: 끝낸 시각, m: 'w'|'e' 끝낸 모드, l: 학습 이름, k: 'id id …' 역 차례, r: '112…' 역마다 1 바로 · 2 다시 }
+// 카드 = { id: 학습 번호(시작한 시각), t: 끝낸 시각, m: 'w'|'e' 끝낸 모드, l: 학습 이름, k: 단어 id를 줄바꿈으로 이은 역 차례 ('26|back off'처럼 띄어쓰기가 든 id가 있음), r: '112…' 역마다 1 바로 · 2 다시 }
 
 export const RAIL_MAX = 300; // 모아 두는 장수
 export const RAIL_W = 320, RAIL_H = 180;
@@ -92,13 +92,13 @@ export function railCard(s, m, now) {
   const { keys, st } = railStops(s);
   if (!keys.length) return null;
   // 끝까지 푼 학습이라 아직인 역은 없음 (설정에서 '다시 나오기'를 꺼서 못 맞히고 끝난 역은 '다시'로)
-  return cleanCard({ id: s.sid || now, t: now, m, l: s.label || '', k: keys.join(' '), r: st.replace(/0/g, '2') });
+  return cleanCard({ id: s.sid || now, t: now, m, l: s.label || '', k: keys.join('\n'), r: st.replace(/0/g, '2') });
 }
 export function cleanCard(c) {
   if (!c || typeof c !== 'object' || !(c.id > 0) || typeof c.k !== 'string' || typeof c.r !== 'string') return null;
-  const keys = c.k.split(' ').filter(Boolean).slice(0, STOPS_MAX);
+  const keys = c.k.split('\n').filter(Boolean).slice(0, STOPS_MAX);
   if (!keys.length) return null;
-  return { id: +c.id, t: +c.t > 0 ? +c.t : +c.id, m: c.m === 'w' ? 'w' : 'e', l: String(c.l || '').slice(0, 60), k: keys.join(' '), r: keys.map((_, i) => (c.r[i] === '2' ? '2' : '1')).join('') };
+  return { id: +c.id, t: +c.t > 0 ? +c.t : +c.id, m: c.m === 'w' ? 'w' : 'e', l: String(c.l || '').slice(0, 60), k: keys.join('\n'), r: keys.map((_, i) => (c.r[i] === '2' ? '2' : '1')).join('') };
 }
 // 새것부터, 같은 학습은 한 장만, 최근 RAIL_MAX장
 export function cleanCards(list) {
