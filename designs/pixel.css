@@ -51,13 +51,13 @@
       linear-gradient(var(--cloud), var(--cloud)) 74% 104px / 72px 12px no-repeat, linear-gradient(var(--cloud), var(--cloud)) 73% 92px / 40px 12px no-repeat, linear-gradient(var(--cloud), var(--cloud)) 77% 116px / 108px 12px no-repeat,
       linear-gradient(var(--sky2) 0 0) 0 calc(100% - 64px) / 100% 72px no-repeat, var(--sky) !important;
   }
-  @media (max-width: 699.98px) { .days:not(.heat):not(.lines) .day .muted { font-size: 11px; letter-spacing: -.08em; } }
+  @media (max-width: 699.98px) { .days:not(.heat):not(.lines) .day .muted { font-size: 12px; letter-spacing: -.08em; } }
   @media (max-width: 699.98px) { #home:has(#btn-sched:not([hidden])) > .top .sub { display: none; } } /* 일정 버튼까지 있으면 도트 글꼴이 넓어서 두 줄이 됨 */
   .home-pet { display: block; position: absolute; z-index: 1; right: 22px; bottom: 58px; width: 96px; height: 96px; pointer-events: none; }
   .home-pet svg { width: 100%; height: 100%; display: block; }
   .today .today-head .label { opacity: 1; font-size: 18px; }
   .today .flow span { opacity: 1; color: var(--text2); } .today .flow span.on { color: var(--text); }
-  .today .flow span.on::before { content: "▶"; font-size: 10px; margin-right: 5px; vertical-align: 1px; }
+  .today .flow span.on::before { content: "▶"; font-size: 12px; margin-right: 5px; vertical-align: 1px; }
   .today .plan b, .today.go .plan b { font-size: var(--num, 132px); font-weight: 900; letter-spacing: -.02em; line-height: 1; margin: 0 0 8px; color: var(--cloud); text-shadow: 4px 0 0 var(--o), -4px 0 0 var(--o), 0 4px 0 var(--o), 0 -4px 0 var(--o), 4px 4px 0 var(--o), -4px 4px 0 var(--o), 4px -4px 0 var(--o), -4px -4px 0 var(--o), 4px 10px 0 var(--o); }
   &[data-theme="dark"] .today .plan b { color: #ffffff; }
   .today .plan:has(> :nth-child(2)) { --num: 72px; } .today .plan:has(> :nth-child(3)) { --num: 48px; }
@@ -69,7 +69,7 @@
   #card-today.sweep-mode.go { --go-fg: #ffffff; background: var(--go-bg) !important; } #card-today.sweep-mode #home-pet { display: none; }
   @media (max-width: 699.98px) { #card-today.sweep-mode { padding-bottom: 30px !important; } } /* 총정리 카드엔 땅 · 고양이가 없어서 그 자리를 안 비움 */
 
-  .plan-sum-range { font-size: 19px; letter-spacing: 0; } .prog-num b { letter-spacing: 0; font-size: 28px; }
+  .plan-sum-range { font-size: 20px; letter-spacing: 0; } .prog-num b { letter-spacing: 0; font-size: 30px; }
   /* 막대 = 체력 칸 */
   .bar { height: 14px; border-radius: 0; background: var(--track); box-shadow: 0 -2px 0 var(--o), 0 2px 0 var(--o), -2px 0 0 var(--o), 2px 0 0 var(--o); }
   .bar-fill { border-radius: 0; background: repeating-linear-gradient(90deg, var(--grass) 0 8px, var(--grass2) 8px 10px); }
@@ -77,9 +77,9 @@
 
   /* ---- DAY 블록 ---- */
   .home-days { display: block; } #home-days { background: none; padding: 0; }
-  #home-days .hd-head .label { font-size: 17px; color: var(--text); font-weight: 800; }
+  #home-days .hd-head .label { font-size: 18px; color: var(--text); font-weight: 800; }
   .hd-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; padding: 6px 3px; }
-  .hd-day { aspect-ratio: auto; height: 50px; border-radius: 0; font-size: 17px; background: var(--card); color: var(--text); box-shadow: var(--pix) !important; isolation: isolate; }
+  .hd-day { aspect-ratio: auto; height: 50px; border-radius: 0; font-size: 18px; background: var(--card); color: var(--text); box-shadow: var(--pix) !important; isolation: isolate; }
   .hd-day::before { inset: 0; border-radius: 0; opacity: 1; background: linear-gradient(var(--grass) 0 0) 0 100% / 100% calc(var(--p, 0) * 100%) no-repeat; z-index: -1; }
   .hd-day.dense { color: var(--on-field); }
   .hd-day.now { color: #2b1f00; } .hd-day.now::before { background: var(--gold); box-shadow: inset 0 -5px 0 var(--gold2); }
@@ -137,7 +137,7 @@
     .home-pet { width: 192px; height: 192px; right: 9%; bottom: 58px; }
     .today .plan b, .today.go .plan b { font-size: var(--num, 168px); }
     .today:not(.sweep-mode) .go-row { flex-wrap: nowrap; align-items: flex-end; justify-content: flex-start; } .today:not(.sweep-mode) .plan { flex: 0 0 auto; }
-    .today.go:not(.sweep-mode) .today-go { flex: 0 0 auto; margin: 0 0 12px 34px; min-height: 68px; padding: 0 28px 6px 34px; font-size: 22px; }
+    .today.go:not(.sweep-mode) .today-go { flex: 0 0 auto; margin: 0 0 12px 34px; min-height: 68px; padding: 0 28px 6px 34px; font-size: 24px; }
     .today #today-note { padding-right: 300px; }
     &:not(.sweep-on) #home .home-main > #home-days { grid-column: 1 / -1; grid-row: 2; display: flex; flex-direction: column; }
     .hd-grid { flex: 1; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); grid-auto-rows: minmax(52px, 1fr); gap: 12px; }
@@ -150,7 +150,7 @@
     #plan-sum-card, #prog-card { min-height: 124px; padding: 16px; } .prog-num b { font-size: 30px; }
     #range-practice { grid-template-columns: 1fr; height: 100%; } .menu-row { min-height: 52px; }
     .days:not(.heat):not(.lines) { gap: 18px; }
-    .day b { font-size: 18px; } .day .muted { font-size: 13px; }
+    .day b { font-size: 18px; } .day .muted { font-size: 14px; }
     .word-card .qw { font-size: calc(66px * var(--fz)); }
     #quiz .word-card { background-size: 100% 52px, 100% 3px, auto; background-position: 0 100%, 0 calc(100% - 52px), 0 0; }
     .sent .en .blank { font-size: .92em; }

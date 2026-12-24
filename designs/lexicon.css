@@ -33,13 +33,13 @@
   /* 굵은 선 + 가는 선 = 사전 쪽머리 */
   .today .today-head { border-top: 3px solid var(--rule); padding-top: 14px; background: var(--thin) 0 2px / 100% 1px no-repeat; }
   /* 안내어: 지금 배우는 DAY의 첫 낱말 – 끝 낱말 (시험 표시 같은 게 있으면 자리를 비켜 줌) */
-  #card-today:has(#stage-learn:not([hidden])):not(.sweep-mode) .today-head:not(:has(.tag:not([hidden]), .btn:not([hidden])))::after { content: attr(data-guide); min-width: 0; font-size: 15px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #card-today:has(#stage-learn:not([hidden])):not(.sweep-mode) .today-head:not(:has(.tag:not([hidden]), .btn:not([hidden])))::after { content: attr(data-guide); min-width: 0; font-size: 16px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .today .today-head .label { opacity: 1; font-weight: 900; font-size: 20px; }
-  .today .flow { opacity: 1; font-size: 15px; }
+  .today .flow { opacity: 1; font-size: 16px; }
   .today .flow span { opacity: 1; color: var(--muted); }
   .today .flow span.on { color: var(--spot); font-weight: 900; }
   .today .plan b, .today.go .plan b { font-weight: 900; letter-spacing: -.06em; line-height: .9; margin-bottom: 8px; font-size: var(--num, 168px); }
-  .today .plan > div, .today .plan > .editable { font-size: 17px; }
+  .today .plan > div, .today .plan > .editable { font-size: 18px; }
   .today.go .today-go { background: var(--rule); color: var(--bg); border-radius: 0; font-weight: 900; }
   .today:not(.sweep-mode) .tag.dday { color: var(--bg); } /* 오늘 칸 바탕이 투명이라 그 색을 글자로 못 씀 */
   .today .btn.primary:not(.stretch) { color: var(--on-primary); background: var(--primary); }
@@ -55,7 +55,7 @@
   .home-main > #card-today, .card.menu { border-top: 0; }
   #plan-sum-card, #prog-card { padding: 14px 0 18px; }
   .plan-sum-range, .prog-num b { font-weight: 900; }
-  .menu-row { padding: 0; border-top: 1px solid var(--line); min-height: 58px; font-size: 17px; }
+  .menu-row { padding: 0; border-top: 1px solid var(--line); min-height: 58px; font-size: 18px; }
   #range-practice { gap: 0; }
   #wrong-count { background: none; color: var(--spot); font-size: 18px; font-weight: 900; padding: 0; }
   .bar, .bar-fill { border-radius: 0; }
@@ -70,7 +70,7 @@
 
   .home-days { display: block; }
   #home-days { border-top: 1px solid var(--rule); padding: 14px 0 18px; }
-  #home-days .hd-head .label { font-size: 17px; font-weight: 900; color: var(--text); }
+  #home-days .hd-head .label { font-size: 18px; font-weight: 900; color: var(--text); }
   .hd-grid { --moon-w: 58px; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 0; margin-top: 4px; }
   .hd-day, .hd-day.dense { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; aspect-ratio: auto; height: auto; width: auto; background: none; border-radius: 0; border-top: 2px solid var(--rule); font-size: 16px; font-weight: 700; line-height: 1.25; overflow: visible; color: var(--text); box-shadow: none; }
   .hd-day::before { content: none; }
@@ -104,12 +104,12 @@
 
   /* ---- 단어장 = 두 단 사전 ---- */
   .day-head { margin: 30px 0 0; border-top: 3px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 9px 0 7px; background: var(--thin) 0 2px / 100% 1px no-repeat; align-items: baseline; }
-  .day-head b { border: 0; background: none; color: var(--text); font-weight: 900; font-size: 19px; padding: 0; flex: none; white-space: nowrap; }
-  .day-head[data-guide]::after { content: attr(data-guide); order: 1; margin-left: auto; padding-left: 12px; min-width: 0; font-size: 15px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day-head b { border: 0; background: none; color: var(--text); font-weight: 900; font-size: 20px; padding: 0; flex: none; white-space: nowrap; }
+  .day-head[data-guide]::after { content: attr(data-guide); order: 1; margin-left: auto; padding-left: 12px; min-width: 0; font-size: 16px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .day-head span { flex: none; } .day-head .day-del { order: 2; margin-left: 12px; flex: none; }
   .item .item-main { line-height: 1.6; }
-  .item .w { display: inline; font-size: 19px; font-weight: 900; margin-right: 6px; letter-spacing: -.02em; }
-  .item .m { padding-left: 14px; font-size: 15px; color: var(--text2); }
+  .item .w { display: inline; font-size: 20px; font-weight: 900; margin-right: 6px; letter-spacing: -.02em; }
+  .item .m { padding-left: 14px; font-size: 16px; color: var(--text2); }
   .item .rel { padding-left: 14px; }
   .w-state { background: none; padding: 0; color: var(--spot); }
   /* 단어마다 작은 반원: 복습 단계만큼 각도 */
@@ -124,20 +124,20 @@
   /* ---- 문제 ---- */
   .quiz-top .bar { height: 3px; } .quiz-top .bar-fill { box-shadow: none; background: var(--rule); }
   #quiz .sent { background: none; padding: 18px 0; border-radius: 0; border-top: 1px solid var(--rule); }
-  .sent .en { font-size: calc(21px * var(--fz)); line-height: 1.75; font-weight: 500; }
+  .sent .en { font-size: calc(20px * var(--fz)); line-height: 1.75; font-weight: 500; }
   .sent .ko { color: var(--text2); }
   .sent .en .blank { background: none; border: 0; border-bottom: 2px solid var(--rule); min-width: 4.4em; color: var(--spot); font-weight: 900; }
   .sent .en .blank:not(.typing):not(.filled) .fl:empty::before { content: "~"; display: block; text-align: center; font-weight: 500; } /* 사전에서 표제어 자리를 대신하는 물결표 */
   #q-sentences.answered.ok .sent, #q-sentences.answered.bad .sent, #q-sentences.answered.copied .sent, #q-sentences.answered.hint .sent { box-shadow: none; border-radius: 0; }
   #q-sentences.answered.ok .blank.filled { background: none; color: var(--ok); border-color: var(--ok); }
   #q-sentences.answered.bad .blank.filled { background: none; color: var(--bad); border-color: var(--bad); }
-  .choice { background: none; border: 0; border-top: 2px solid var(--rule); font-weight: 900; padding-left: 2px !important; font-size: calc(19px * var(--fz)); }
+  .choice { background: none; border: 0; border-top: 2px solid var(--rule); font-weight: 900; padding-left: 2px !important; font-size: calc(20px * var(--fz)); }
   &[data-mode="word"] .choice { font-weight: 500; border-top-width: 1px; }
   .choice:active { background: var(--fill); }
   .choice.correct { background: none; color: var(--ok); border-color: var(--ok); } .choice.wrong { background: none; color: var(--bad); border-color: var(--bad); text-decoration: line-through; }
   #quiz .word-card { background: var(--thin) 0 2px / 100% 1px no-repeat; color: var(--text); box-shadow: none; border-top: 3px solid var(--rule); border-bottom: 1px solid var(--rule); justify-items: start; text-align: left; align-content: end; padding: 24px 0; }
   .word-card .qw { font-size: calc(58px * var(--fz)); font-weight: 900; letter-spacing: -.045em; overflow-wrap: anywhere; }
-  .word-card .pron { font-size: 19px; opacity: 1; color: var(--text2); }
+  .word-card .pron { font-size: 20px; opacity: 1; color: var(--text2); }
   #quiz .word-card .speak { background: none; }
 
   /* ---- 정답 시트 = 표제어 항목 ---- */
@@ -169,27 +169,27 @@
     &:not(.sweep-on) #home .home-main { --hero: 44%; grid-template-columns: var(--hero) minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px; padding: calc(env(safe-area-inset-top) + 84px) var(--gut) 28px 0; }
     &:not(.sweep-on) #home .home-main > * { grid-column: 2 / -1; }
     &:not(.sweep-on) #home .home-main > #card-today { background: linear-gradient(90deg, transparent calc(100% - 44px), color-mix(in srgb, var(--rule) 9%, transparent)) !important; border-right: 1px solid var(--line); padding-right: 40px; margin-right: 8px; padding-top: calc(env(safe-area-inset-top) + 84px); }
-    .today .today-head { padding-top: 16px; } .today .today-head .label { font-size: 26px; }
+    .today .today-head { padding-top: 16px; } .today .today-head .label { font-size: 24px; }
     .today .plan b, .today.go .plan b { font-size: var(--num, clamp(170px, 25vw, 290px)); margin-left: -.05em; }
     .today .plan:has(> :nth-child(2)) { --num: clamp(84px, 11vw, 130px); }
     #home-days .hd-head .label { font-size: 20px; }
     .hd-grid { --moon-w: 62px; row-gap: 34px; }
-    .hd-day, .hd-day.dense { font-size: 19px; border-top-width: 3px; gap: 5px; }
+    .hd-day, .hd-day.dense { font-size: 20px; border-top-width: 3px; gap: 5px; }
     .today .today-head { flex-wrap: wrap; column-gap: 16px; row-gap: 2px; } .today .today-head .label { white-space: nowrap; }
     #plan-sum-card, #prog-card { padding: 16px 0 20px; min-height: 134px; }
     #days .days:not(.heat):not(.lines) { display: block; columns: 2; column-gap: 56px; column-rule: 1px solid var(--line); }
     .days:not(.heat):not(.lines) .day-wrap { break-inside: avoid; }
     .days:not(.heat):not(.lines) { --moon-w: 84px; } .days:not(.heat):not(.lines) .day { min-height: clamp(72px, 7.4vh, 88px); }
-    .days:not(.heat):not(.lines) .day b { font-size: 22px; }
+    .days:not(.heat):not(.lines) .day b { font-size: 24px; }
     .days:not(.heat):not(.lines) .day .muted, .days:not(.heat):not(.lines) .day::after { font-size: 16px; }
-    .item .w { font-size: 22px; } .item .m { font-size: 17px; }
+    .item .w { font-size: 24px; } .item .m { font-size: 18px; }
     #settings .set-tabs button.on { background: var(--rule); color: var(--bg); box-shadow: none; border-radius: 0 99px 99px 0; }
     #quiz .sent { padding: 26px 0; }
-    #quiz .sent .en { font-size: calc(31px * var(--fz)); }
+    #quiz .sent .en { font-size: calc(30px * var(--fz)); }
     .word-card .qw { font-size: calc(108px * var(--fz)); }
-    .word-card .pron { font-size: 26px; }
-    #quiz .choice { font-size: calc(27px * var(--fz)); padding-left: 2px; }
-    &[data-mode="word"] #quiz .choice { font-size: calc(21px * var(--fz)); }
+    .word-card .pron { font-size: 24px; }
+    #quiz .choice { font-size: calc(30px * var(--fz)); padding-left: 2px; }
+    &[data-mode="word"] #quiz .choice { font-size: calc(20px * var(--fz)); }
   }
   @media (min-width: 1000px) {
     #days .days:not(.heat):not(.lines) { columns: 3; }
@@ -206,11 +206,11 @@
   }
   @media (min-width: 1000px) and (orientation: portrait) { .hd-grid { --moon-w: 86px; grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 48px; } }
   @media (min-width: 1000px) and (orientation: landscape) {
-    #quiz .sent .en { font-size: calc(29px * var(--fz)); }
+    #quiz .sent .en { font-size: calc(30px * var(--fz)); }
     &:not(.desk) #quiz.active:not(.kb-mode) { column-gap: 56px; }
     &:not(.desk) #quiz.active:not(.kb-mode) .quiz-actions { gap: 0; }
-    &:not(.desk) #quiz.active:not(.kb-mode) .choice { min-height: 88px; font-size: calc(28px * var(--fz)); }
-    &[data-mode="word"]:not(.desk) #quiz.active:not(.kb-mode) .choice { font-size: calc(21px * var(--fz)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice { min-height: 88px; font-size: calc(30px * var(--fz)); }
+    &[data-mode="word"]:not(.desk) #quiz.active:not(.kb-mode) .choice { font-size: calc(20px * var(--fz)); }
   }
 
   /* ---- 방울 에이전트: 잉크 칸 위 별색 한 방울, 별색 줄에 앉음 ---- */

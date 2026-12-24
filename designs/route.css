@@ -29,13 +29,13 @@
   #card-today.solo-mode { background: var(--bg); --go-bg: var(--bg); --go-fg: var(--text); --route: var(--solo-field); }
   #card-today.solo-mode #today-title { color: var(--route); }
   .today .today-head .label { opacity: 1; color: var(--route); font-weight: 800; }
-  .today .flow { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 18px -20px 0; padding: 0; font-size: 15px; }
+  .today .flow { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 18px -20px 0; padding: 0; font-size: 16px; }
   .today .flow i { display: none; }
   .today .flow::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 14px; background: var(--route); }
   .today .flow span { position: relative; padding: 40px 0 0; text-align: center; opacity: 1; color: var(--muted); text-decoration: none; }
   .today .flow span::before { content: ""; position: absolute; left: 50%; top: 5px; width: 14px; height: 14px; margin-left: -11px; border: 4px solid var(--route); border-radius: 50%; background: var(--bg); }
   .today .flow span.link { color: var(--text2); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--off); }
-  .today .flow span.on { color: var(--text); font-weight: 800; font-size: 17px; }
+  .today .flow span.on { color: var(--text); font-weight: 800; font-size: 18px; }
   .today .flow span.on::before { width: 24px; height: 24px; top: -2px; margin-left: -18px; border-width: 6px; box-shadow: 0 0 0 4px var(--bg); }
   .today .plan b, .today.go .plan b { font-weight: 900; letter-spacing: -.05em; }
   .today.go .today-go { background: var(--route); color: var(--on-primary); border-radius: 14px; }
@@ -48,7 +48,7 @@
   /* ---- DAY 노선: 다섯 역마다 꺾여 이어지는 선. 다 배운 역은 채워지고, 지금 역은 크게 ---- */
   .home-days { display: block; }
   #home-days { background: none; padding: 6px 0 4px; }
-  #home-days .hd-head .label { font-size: 17px; font-weight: 800; color: var(--text); }
+  #home-days .hd-head .label { font-size: 18px; font-weight: 800; color: var(--text); }
   .hd-grid { --n: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 6px 0; }
   .hd-day { position: relative; isolation: isolate; height: 66px; aspect-ratio: auto; padding: 36px 0 0; background: none; border-radius: 0; box-shadow: none !important; font-size: 14px; font-weight: 700; color: var(--muted); overflow: visible; }
   /* 역과 다음 역 사이 선 */
@@ -59,7 +59,7 @@
   .hd-day.full::after { border-color: var(--route); }
   .hd-day.dense::after { background: var(--route); box-shadow: inset 0 0 0 2px var(--bg); }
   .hd-day.now { color: var(--on-primary); font-weight: 800; }
-  .hd-day.now { padding-top: 0; align-items: flex-start; display: flex; justify-content: center; font-size: 15px; line-height: 42px; }
+  .hd-day.now { padding-top: 0; align-items: flex-start; display: flex; justify-content: center; font-size: 16px; line-height: 42px; }
   .hd-day.now::after { width: 42px; height: 42px; top: 0; margin-left: -21px; border: 0; background: var(--route); box-shadow: 0 0 0 5px var(--bg); }
   .hd-day.solo::after { border-color: var(--solo-field); background: var(--solo-field); }
   .hd-day:last-child::before { content: none; }
@@ -162,11 +162,11 @@
     .today .today-head { grid-column: 2; grid-row: 1; align-self: end; }
     .today.sweep-mode .today-head { align-self: stretch; }
     &.sweep-on #home > .top { position: absolute; }
-    .today .flow { grid-column: 2; grid-row: 2; margin: 14px calc(-1 * var(--gut)) 0 0; font-size: 17px; }
+    .today .flow { grid-column: 2; grid-row: 2; margin: 14px calc(-1 * var(--gut)) 0 0; font-size: 18px; }
     .today .flow::before { height: 18px; top: 9px; }
     .today .flow span { padding-top: 48px; }
     .today .flow span::before { width: 18px; height: 18px; top: 5px; margin-left: -13px; }
-    .today .flow span.on { font-size: 21px; }
+    .today .flow span.on { font-size: 20px; }
     .today .flow span.on::before { width: 32px; height: 32px; top: -4px; margin-left: -22px; }
     .today > [id^="stage-"]:not([hidden]) { grid-column: 1; grid-row: 1 / span 3; margin: 0; }
     .today #today-note { grid-column: 2; grid-row: 3; margin-top: 12px; }
@@ -189,7 +189,7 @@
     .hd-day { height: clamp(74px, 9.4vh, 116px); font-size: 18px; padding-top: 46px; }
     .hd-day::before { height: 16px; top: 16px; }
     .hd-day::after { width: 18px; height: 18px; top: 11px; margin-left: -14px; border-width: 5px; }
-    .hd-day.now { font-size: 21px; line-height: 56px; }
+    .hd-day.now { font-size: 20px; line-height: 56px; }
     .hd-day.now::after { width: 56px; height: 56px; top: -4px; margin-left: -28px; } .hd-day.now { line-height: 49px; }
     .days:not(.heat):not(.lines) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 13), auto); }
     .days:not(.heat):not(.lines) .day { min-height: clamp(62px, 6.9vh, 88px); }
