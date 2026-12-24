@@ -1587,13 +1587,18 @@ function renderHome() {
   grid.hidden = view === 'card';
   renderRailCards(view === 'card' ? railCards() : null);
   const from = Math.min(settings.from, settings.to), to = Math.max(settings.from, settings.to);
+  let now = false;
   for (const d of days) {
     const dw = dayWords(d);
     let seen = 0, m = 0, wr = 0;
     for (const w of dw) { const s = stats[w.id]; if (s) seen++; if (isMastered(s)) m++; if (isWrongNote(s)) wr++; }
     const wrap = el('div', 'day-wrap');
     const b = el('button', 'day' + (d >= from && d <= to ? ' sel' : ''));
-    if (view === 'heat') { const p = (seen + m) / (2 * dw.length || 1); b.style.setProperty('--p', p.toFixed(3)); b.classList.toggle('dense', p > .55); }
+    const p = (seen + m) / (2 * dw.length || 1);
+    b.classList.toggle('dense', p > .55);
+    if (view === 'heat') b.style.setProperty('--p', p.toFixed(3));
+    // 디자인 '노선도'의 칠해진 선 · 지금 역 (홈의 DAY 노선 renderHomeDays와 같은 셈)
+    if (seen >= dw.length) b.classList.add('full'); else if (!now && d >= from && d <= to) { now = true; b.classList.add('now'); }
     b.append(el('b', null, view === 'heat' ? String(d) : `DAY ${d}`), el('span', 'muted', `${seen}/${dw.length}` + (wr ? ` · 다시 ${wr}` : '')));
     b.title = `학습 ${seen} · 암기 완료 ${m} · 다시 볼 것 ${wr}`;
     b.dataset.guide = guideWords(dw);

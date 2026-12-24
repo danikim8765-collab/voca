@@ -31,8 +31,9 @@
   #card-today.solo-mode { background: var(--bg); --go-bg: var(--bg); --go-fg: var(--text); --route: var(--solo-field); }
   #card-today.solo-mode #today-title { color: var(--route); }
   .today .today-head .label { opacity: 1; color: var(--route); font-weight: 800; }
-  .today .flow { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 18px -20px 0; padding: 0; font-size: 16px; }
+  .today .flow { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; gap: 0; margin: 18px -20px 0; padding: 0; font-size: 16px; line-height: 27px; }
   .today .flow i { display: none; }
+  @media (max-width: 699.98px) { #home .home-main > #card-today:not(.sweep-mode) { padding-left: 16px; padding-right: 16px; } .today:not(.sweep-mode) .flow { margin-left: -16px; margin-right: -16px; } } /* 바탕 칸이 없어서 아래 카드 · 로고와 왼쪽 끝을 맞춤 */
   .today .flow::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 14px; background: var(--route); }
   .today .flow span { position: relative; padding: 40px 0 0; text-align: center; opacity: 1; color: var(--muted); text-decoration: none; }
   .today .flow span::before { content: ""; position: absolute; left: 50%; top: 5px; width: 14px; height: 14px; margin-left: -11px; border: 4px solid var(--route); border-radius: 50%; background: var(--bg); }
@@ -51,10 +52,10 @@
   .home-days { display: block; }
   #home-days { background: none; padding: 6px 0 4px; }
   #home-days .hd-head .label { font-size: 18px; font-weight: 800; color: var(--text); }
-  .hd-grid { --n: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 6px 0; }
-  .hd-day { position: relative; isolation: isolate; height: 66px; aspect-ratio: auto; padding: 36px 0 0; background: none; border-radius: 0; box-shadow: none !important; font-size: 14px; font-weight: 700; color: var(--muted); overflow: visible; }
+  .hd-grid { --n: 5; --hd-h: 66px; --hd-w: 10px; display: grid; align-content: center; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 6px 0; }
+  .hd-day { position: relative; isolation: isolate; height: var(--hd-h); aspect-ratio: auto; padding: 36px 0 0; background: none; border-radius: 0; box-shadow: none !important; font-size: 14px; font-weight: 700; color: var(--muted); overflow: visible; }
   /* 역과 다음 역 사이 선 */
-  .hd-day::before { content: ""; position: absolute; z-index: -2; inset: auto; top: 16px; left: 50%; width: 100%; height: 10px; border-radius: 0; opacity: 1; background: var(--off); }
+  .hd-day::before { content: ""; position: absolute; z-index: -2; inset: auto; top: 16px; left: 50%; width: 100%; height: var(--hd-w); border-radius: 0; opacity: 1; background: var(--off); }
   .hd-day.full::before { background: var(--route); }
   .hd-day::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 11px; width: 12px; height: 12px; margin-left: -10px; border: 4px solid var(--off); border-radius: 50%; background: var(--bg); }
   .hd-day.full { color: var(--text); }
@@ -74,9 +75,10 @@
     .hd-day:nth-child(n+21):nth-child(-n+25) { grid-row: 5; } .hd-day:nth-child(n+26):nth-child(-n+30) { grid-row: 6; } .hd-day:nth-child(n+31):nth-child(-n+35) { grid-row: 7; } .hd-day:nth-child(n+36):nth-child(-n+40) { grid-row: 8; }
     .hd-day:nth-child(n+41):nth-child(-n+45) { grid-row: 9; } .hd-day:nth-child(n+46):nth-child(-n+50) { grid-row: 10; }
     .hd-day:nth-child(10n+6)::before, .hd-day:nth-child(10n+7)::before, .hd-day:nth-child(10n+8)::before, .hd-day:nth-child(10n+9)::before { left: auto; right: 50%; }
-    /* 줄 끝: 아래 줄로 둥글게 */
-    .hd-day:nth-child(10n+5):not(:last-child)::before { left: 50%; width: 32%; height: calc(100% + 10px); background: none; border: 10px solid var(--off); border-left: 0; border-radius: 0 26px 26px 0; box-sizing: border-box; }
-    .hd-day:nth-child(10n+10):not(:last-child)::before { left: auto; right: 50%; width: 32%; height: calc(100% + 10px); background: none; border: 10px solid var(--off); border-right: 0; border-radius: 26px 0 0 26px; box-sizing: border-box; }
+    /* 줄 끝: 다음 줄로 반원 (노선 카드의 지도와 같은 굽이). 폭 = 높이의 반이라 칸이 커져도 반원이고, DAY 숫자와 안 부딪힘 */
+    .hd-day:nth-child(5n):not(:last-child)::before { width: calc((var(--hd-h) + var(--hd-w)) / 2); height: calc(var(--hd-h) + var(--hd-w)); background: none; border: var(--hd-w) solid var(--off); box-sizing: border-box; }
+    .hd-day:nth-child(10n+5):not(:last-child)::before { left: 50%; border-left: 0; border-radius: 0 999px 999px 0; }
+    .hd-day:nth-child(10n+10):not(:last-child)::before { left: auto; right: 50%; border-right: 0; border-radius: 999px 0 0 999px; }
     .hd-day.full:nth-child(5n):not(:last-child)::before { border-color: var(--route); }
   }
 
@@ -89,6 +91,7 @@
   .tabbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--route); }
   .tabbar button.on { color: var(--on-primary); }
   .tabbar button.on::before { width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 0; border-radius: 50%; background: var(--route); }
+  @media (max-width: 699.98px) { .tabbar button.on::before { margin-top: -30px; box-shadow: 0 0 0 4px var(--bg); } .tabbar button.on .ic { position: relative; top: -8px; } } /* 역이 노선 위에 얹힘 (선에 닿을 듯 말 듯 떠 있지 않게) */
 
   /* ---- 진도: 세로 노선. 넓으면 여러 줄로 나란히 ---- */
   .days:not(.heat):not(.lines) { grid-template-columns: 1fr; gap: 0; }
@@ -103,7 +106,16 @@
   .days:not(.heat):not(.lines) .day .bar { position: relative; inset: auto; z-index: auto; grid-column: 1 / -1; align-self: start; height: 6px; border: 0; border-radius: 99px; background: var(--fill); margin: -8px 0 0; width: 100%; }
   .days:not(.heat):not(.lines) .day .bar-fill { background: var(--route); border-radius: 99px; }
   .days:not(.heat):not(.lines) .day .bar-fill.seen { background: color-mix(in srgb, var(--route) 38%, var(--bg)); }
+  /* 다 배운 역부터 다음 역까지 칠해지고(홈의 DAY 노선과 같음), 지금 역은 크게, 외운 역은 속까지 */
+  .days:not(.heat):not(.lines) .day.full::before { background: linear-gradient(var(--off) 50%, var(--route) 0); }
+  .days:not(.heat):not(.lines) .day-wrap:has(> .day.full) + .day-wrap > .day::before { background: linear-gradient(var(--route) 50%, var(--off) 0); }
+  .days:not(.heat):not(.lines) .day-wrap:has(> .day.full) + .day-wrap > .day.full::before, .days:not(.heat):not(.lines) .day-wrap:first-child > .day.full::before { background: var(--route); }
+  .days:not(.heat):not(.lines) .day-wrap:last-child:has(> .day.full) > .day::before { background: var(--off); }
+  .days:not(.heat):not(.lines) .day-wrap:has(> .day.full) + .day-wrap:last-child > .day::before { background: var(--route); }
   .days:not(.heat):not(.lines) .day.none::after { border-color: var(--off); }
+  .days:not(.heat):not(.lines) .day.dense::after { background: var(--route); box-shadow: inset 0 0 0 2px var(--bg); }
+  .days:not(.heat):not(.lines) .day.now::after { left: 7px; width: 32px; height: 32px; margin-top: -16px; border: 0; background: var(--route); box-shadow: 0 0 0 4px var(--bg); }
+  .days:not(.heat):not(.lines) .day.now b { color: var(--route); }
   .days.heat .day { border-radius: 50%; aspect-ratio: 1; }
   .day.solo { background: var(--bg); }
 
@@ -196,9 +208,8 @@
     &:not(.sweep-on) #home .home-main:has(> #card-range) > #home-menu, &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #home-menu { grid-column: 1 / -1; }
     &:not(.sweep-on) #home .home-main:has(> #card-range) #range-practice, &[data-hide~="plan"]:not(.sweep-on) #home #range-practice { grid-template-columns: 1fr 1fr; }
     &[data-hide~="plan"]:not(.sweep-on) #home .home-main > #home-menu { align-self: start; } &[data-hide~="practice"]:not(.sweep-on) #home .home-main > #prog-card { grid-column: 2 / -1; }
-    .hd-grid { flex: 1; align-content: space-evenly; }
-    .hd-day { height: clamp(74px, 9.4vh, 116px); font-size: 18px; padding-top: 46px; }
-    .hd-day::before { height: 16px; top: 16px; }
+    .hd-grid { --hd-h: clamp(74px, 9.4vh, 116px); --hd-w: 16px; flex: 1; }
+    .hd-day { font-size: 18px; padding-top: 46px; }
     .hd-day::after { width: 18px; height: 18px; top: 11px; margin-left: -14px; border-width: 5px; }
     .hd-day.now { font-size: 20px; line-height: 56px; }
     .hd-day.now::after { width: 56px; height: 56px; top: -4px; margin-left: -28px; } .hd-day.now { line-height: 49px; }
@@ -212,14 +223,10 @@
     .word-card .qw { border-width: 14px; }
     #quiz .word-card::before { height: 40px; margin-top: -20px; }
   }
-  @media (max-width: 999.98px) and (min-width: 700px) {
-    .hd-day:nth-child(5n):not(:last-child)::before { border-width: 16px !important; height: calc(100% + 16px) !important; border-radius: 0 44px 44px 0 !important; }
-    .hd-day:nth-child(10n+10):not(:last-child)::before { border-radius: 44px 0 0 44px !important; }
-  }
   @media (min-width: 1000px) {
     /* 가로: 열 역마다 꺾임 */
     .hd-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
-    .hd-grid { flex: 1 0 auto; } .hd-day { height: clamp(78px, 8.2vh, 116px); }
+    .hd-grid { --hd-h: clamp(78px, 8.2vh, 116px); flex: 1 0 auto; }
     .today .plan b, .today.go .plan b { --num: clamp(120px, 14vw, 190px); }
     #plan-sum-card, #prog-card { min-height: 116px; padding: 16px 18px; } .menu-row { min-height: 50px; }
     .hd-day:nth-child(20n+11) { grid-column: 10; } .hd-day:nth-child(20n+12) { grid-column: 9; } .hd-day:nth-child(20n+13) { grid-column: 8; } .hd-day:nth-child(20n+14) { grid-column: 7; } .hd-day:nth-child(20n+15) { grid-column: 6; }
@@ -227,8 +234,9 @@
     .hd-day:nth-child(-n+10) { grid-row: 1; } .hd-day:nth-child(n+11):nth-child(-n+20) { grid-row: 2; } .hd-day:nth-child(n+21):nth-child(-n+30) { grid-row: 3; } .hd-day:nth-child(n+31):nth-child(-n+40) { grid-row: 4; } .hd-day:nth-child(n+41):nth-child(-n+50) { grid-row: 5; } .hd-day:nth-child(n+51):nth-child(-n+60) { grid-row: 6; }
     .hd-day:nth-child(20n+11)::before, .hd-day:nth-child(20n+12)::before, .hd-day:nth-child(20n+13)::before, .hd-day:nth-child(20n+14)::before, .hd-day:nth-child(20n+15)::before,
     .hd-day:nth-child(20n+16)::before, .hd-day:nth-child(20n+17)::before, .hd-day:nth-child(20n+18)::before, .hd-day:nth-child(20n+19)::before { left: auto; right: 50%; }
-    .hd-day:nth-child(20n+10):not(:last-child)::before { left: 50%; width: 46%; height: calc(100% + 16px); background: none; border: 16px solid var(--off); border-left: 0; border-radius: 0 44px 44px 0; box-sizing: border-box; }
-    .hd-day:nth-child(20n+20):not(:last-child)::before { left: auto; right: 50%; width: 46%; height: calc(100% + 16px); background: none; border: 16px solid var(--off); border-right: 0; border-radius: 44px 0 0 44px; box-sizing: border-box; }
+    .hd-day:nth-child(10n):not(:last-child)::before { width: calc((var(--hd-h) + var(--hd-w)) / 2); height: calc(var(--hd-h) + var(--hd-w)); background: none; border: var(--hd-w) solid var(--off); box-sizing: border-box; }
+    .hd-day:nth-child(20n+10):not(:last-child)::before { left: 50%; border-left: 0; border-radius: 0 999px 999px 0; }
+    .hd-day:nth-child(20n+20):not(:last-child)::before { left: auto; right: 50%; border-right: 0; border-radius: 999px 0 0 999px; }
     .hd-day.full:nth-child(10n):not(:last-child)::before { border-color: var(--route); }
     .days:not(.heat):not(.lines) { grid-template-columns: repeat(3, minmax(0, 1fr)); --rows: 9; }
     .days:not(.heat):not(.lines) .day { min-height: clamp(62px, 9.2vh, 96px); }
