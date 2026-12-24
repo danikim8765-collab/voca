@@ -13,7 +13,7 @@
     font: ['sans', 'serif'],               // 영어 예문 글꼴
     react: ['calm', 'mid', 'fun'],         // 정답 반응
     kb: ['s', 'm', 'l'],                   // 앱 키보드 키 높이
-    days: ['grid', 'lines', 'heat'],       // 홈 DAY별 진도: 격자 · 줄 막대 · 잔디
+    days: ['grid', 'lines', 'heat', 'card'], // 진도 탭 보기: 격자 · 줄 막대 · 잔디 · 노선 카드
     quiz: ['card', 'read'],                // 문제 화면: 기본(예문 카드) · 읽기 중심(카드 없이 큰 예문, 보기는 아래)
   };
   var HIDE = ['coach', 'plan', 'practice', 'book', 'days']; // 홈에서 숨길 수 있는 덩어리 ('오늘' 카드는 늘 보임)
@@ -28,11 +28,12 @@
   // 디자인 (2026-12-22): 오리지널 테마의 모습을 통째로 바꿈. <html data-design>, 모양은 designs/<이름>.css. '빈칸'은 style.css 그대로라 속성 없음.
   // '일반'은 새 디자인을 만들기 전의 오리지널. 네온도 그때 모습 그대로라, 둘은 <html class="lay-old">(예전 배치), 나머지는 lay-new (style.css 맨 위 설명)
   // 고른 값은 이 기기에만 따로(voca.design.v1) 두어서 꾸미기 저장 형식·동기화는 그대로. 주소에 ?design=route 를 붙여 열어도 그 안으로 바뀜
-  // bar = [예문 밝게, 예문 어둡게, 단어 밝게, 단어 어둡게] 상태 표시줄 색 (page = 홈이 아닌 화면이 다를 때)
+  // bar = [예문 밝게, 예문 어둡게, 단어 밝게, 단어 어둡게] 상태 표시줄 색 (page = 홈이 아닌 화면이 다를 때, home = 폰 홈만 다를 때)
   var DESIGN_KEY = 'voca.design.v1';
   var DESIGNS = {
     slot: { name: '빈칸' },
     route: { name: '노선도', bar: ['#ffffff', '#10151a', '#ffffff', '#15110f'] },
+    station: { name: '승강장', bar: ['#e9eff2', '#111416', '#efebf5', '#131115'], home: ['#17191c', '#050607', '#17191c', '#050607'] },
     lexicon: { name: '사전', bar: ['#eceff1', '#14171a', '#eceff1', '#14171a'] },
     pixel: { name: '픽셀', bar: ['#cfeaf2', '#12162b', '#f6d9c4', '#22142b'] },
     blocks: { name: '색종이', bar: ['#ff7a45', '#a8431c', '#35a876', '#1d6d4a'], page: ['#ffffff', '#15111f', '#ffffff', '#15111f'] },
@@ -108,6 +109,7 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) return;
     var own = cur.skin === 'orig' && DESIGNS[design].bar;
+    if (own && DESIGNS[design].home && root.innerWidth < 700 && !doc.classList.contains('sweep-on') && (!document.body || document.body.getAttribute('data-screen') === 'home')) own = DESIGNS[design].home; // 폰 홈만 위쪽 색이 다른 디자인
     if (own && DESIGNS[design].page && document.body && document.body.getAttribute('data-screen') !== 'home') own = DESIGNS[design].page; // 홈만 위쪽 색이 다른 디자인
     if (own) { meta.setAttribute('content', own[(m === 'word' ? 2 : 0) + (dark ? 1 : 0)]); return; }
     var home = cur.skin === 'orig' && root.innerWidth < 700 && !doc.classList.contains('sweep-on') && (!document.body || document.body.getAttribute('data-screen') === 'home');

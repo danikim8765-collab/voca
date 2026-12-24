@@ -8,6 +8,8 @@ import {
   rankWrong, wrongCSV, restoreStats, reviveStats } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, unitRange, packRange, unitIn, parseUnitRange, unitRangeFromText, unitRangeLabel, waitsForRange, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
 import { createSync } from './sync.js';
+import { railPill, railMap, railSvg, railStops, railCard, cleanCards, mergeCards, sameCards } from './rail.js';
+import { curve, measurer, flyIn, travel, travelTime, flyOut } from './rail-cam.js';
 import { hangulInput, DUBEOL_ROWS, DUBEOL_SHIFT, jamoOfCode } from './hangul.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel, keyFromText } from './keys.js';
@@ -60,6 +62,7 @@ const ICON = {
   edit: svgIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
   grid: svgIcon('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
   lines: svgIcon('<path d="M4 6h4M11 6h9M4 12h4M11 12h6M4 18h4M11 18h8"/>'),
+  card: svgIcon('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 14.5h3.2a2 2 0 0 0 2-2v-1a2 2 0 0 1 2-2h1.8"/><circle cx="7.5" cy="14.5" r="1" fill="currentColor"/><circle cx="16.5" cy="9.5" r="1" fill="currentColor"/>'),
   heat: svgIcon('<rect x="3.5" y="3.5" width="4" height="4" rx="1"/><rect x="10" y="3.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="16.5" y="3.5" width="4" height="4" rx="1"/><rect x="3.5" y="10" width="4" height="4" rx="1" fill="currentColor"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16.5" y="10" width="4" height="4" rx="1" fill="currentColor"/><rect x="3.5" y="16.5" width="4" height="4" rx="1"/><rect x="10" y="16.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="16.5" y="16.5" width="4" height="4" rx="1"/>'),
   down: svgIcon('<path d="m6 9 6 6 6-6"/>'),
   flag: svgIcon('<path d="M6.5 21V4.5"/><path d="M6.5 4.5c4-2 7 2 11 0v9c-4 2-7-2-11 0"/>'), // 신고 (깃대·천을 합쳐 가운데에)
@@ -396,6 +399,13 @@ const sync = createSync({
     },
     merge: (l, r) => mergeCoachData(l, r),
     same: sameCoachData,
+  }, {
+    // 노선 카드 (js/rail.js): 두 모드가 같이 씀. 한 장도 없는 기기도 받음
+    file: 'voca-cards.json',
+    get: () => ({ v: 1, cards: railCards() }),
+    set: m => { save(RAIL_KEY, m.cards); if (current === 'days') renderHome(); },
+    merge: mergeCards,
+    same: sameCards,
   }],
   // 내 단어 (voca-mywords.json): 단어마다 더 최근에 고친 쪽으로
   mine: {
@@ -429,19 +439,96 @@ function mv() {
   return (motionCache = {
     reduce: !!(reduceMq && reduceMq.matches),
     ease: v('--ease') || 'ease-out', exit: v('--ease-exit') || 'ease-in',
-    tIn: ms('--t-in'), move: ms('--t-move'), out: ms('--t-out'), moveOut: ms('--t-move-out'), rise: ms('--rise'),
+    tIn: ms('--t-in'), move: ms('--t-move'), out: ms('--t-out'), moveOut: ms('--t-move-out'), rise: ms('--rise'), shift: ms('--shift'),
+    ride: ms('--t-ride'), railHold: ms('--t-rail-hold'), railZoom: ms('--t-rail-zoom'), easeRide: v('--ease-ride') || 'ease-in-out',
   });
 }
 const canAnimate = el => !!(el && el.animate && el.isConnected);
-// 화면·다음 문제가 뚝 바뀌지 않게: 옅게 시작해 제자리로 (rise=true면 조금 아래에서 올라오며)
-function enterAnim(el, { rise = false, dur } = {}) {
-  if (!canAnimate(el)) return;
-  const m = mv(), y = rise ? m.rise : 0;
-  const a = el.animate(y ? [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: 'none' }] : [{ opacity: 0 }, { opacity: 1 }],
-    { duration: dur || m.tIn, easing: m.ease });
-  // 새 화면을 그리는 일(문제 만들기 등)이 길어도 움직임이 그새 흘러가 버리지 않게: 첫 장면은 시작 모습에 멈춰 두고 다음 장면부터
+// 새 화면을 그리는 일(문제 만들기 등)이 길어도 움직임이 그새 흘러가 버리지 않게: 첫 장면은 시작 모습에 멈춰 두고 다음 장면부터
+function playNext(a) {
   a.pause();
   requestAnimationFrame(() => { if (a.playState === 'paused') a.play(); });
+  return a;
+}
+// 화면·다음 문제가 뚝 바뀌지 않게: 옅게 시작해 제자리로 (x · y만큼 떨어진 데서 들어옴)
+function enterAnim(el, { x = 0, y = 0, dur, fade = true } = {}) {
+  if (!canAnimate(el)) return;
+  const m = mv(), go = x || y;
+  playNext(el.animate([{ ...(fade && { opacity: 0 }), ...(go && { transform: `translate(${x}px, ${y}px)` }) }, { ...(fade && { opacity: 1 }), ...(go && { transform: 'none' }) }],
+    { duration: dur || m.tIn, easing: m.ease }));
+}
+// 화면이 들어간 쪽에서 나옴: 화면 전체는 옅게 시작하고, 안의 칸들만 옆(또는 위아래)에서 제자리로.
+// 화면째 옮기면 안에 고정된 것(보기 줄 · 시트 · 아래 버튼)이 흔들려서, 고정된 것과 그걸 품은 칸은 그대로 둠
+const PINNED = '.sheet, .sticky-bottom, .quiz-actions, .kb';
+function enterKids(box, dx, dy) {
+  const m = mv(), x = Math.sign(dx) * m.shift, y = Math.sign(dy) * m.shift;
+  if (m.reduce || !(x || y) || !canAnimate(box)) return;
+  const kids = [...box.children].filter(k => {
+    const r = k.getBoundingClientRect();
+    return r.width && r.height && r.top < innerHeight && r.bottom > 0 && !k.matches(PINNED) && !k.querySelector(PINNED) && getComputedStyle(k).position !== 'fixed';
+  });
+  for (const k of kids) enterAnim(k, { x, y, dur: m.move, fade: false });
+}
+// 고른 칸이 앞 칸에서 새 칸으로 미끄러짐 (아래 탭 · 고르기 버튼 · 설정 탭 · 정답 시트 탭).
+// 디자인마다 고른 칸의 모양(색 · 줄 · 빛)이 달라서, 켜진 버튼의 모양을 그대로 읽어 움직이는 동안만 쓰고 지움. 멈춘 모습은 CSS 그대로.
+const sliding = new WeakMap();
+const seeThrough = c => c === 'transparent' || /,\s*0\)$|\/\s*0\)$/.test(c);
+function slidePick(from, to) {
+  if (!from || !to || from === to || !canAnimate(to) || !from.isConnected) return;
+  const m = mv(), group = to.parentElement;
+  if (m.reduce || from.parentElement !== group) return;
+  const last = sliding.get(group), a = last ? last.rect() : from.getBoundingClientRect(); // 미끄러지는 중에 또 누르면 그 자리부터
+  if (last) last.end();
+  const b = to.getBoundingClientRect();
+  if (!a.width || !b.width) return;
+  const on = getComputedStyle(to), off = getComputedStyle(from), opt = { duration: m.tIn, easing: m.ease };
+  const keep = [to, group].map(e => [e, e.getAttribute('style')]);
+  const set = (e, k, v) => e.style.setProperty(k, v, 'important');
+  const colors = [on.color, off.color], anims = [];
+  const lookOf = c => [c.backgroundColor, c.backgroundImage, c.boxShadow, parseFloat(c.borderBottomWidth) ? c.borderBottomColor : ''].join('|'); // 테두리가 없으면 그 색(글자색)은 안 봄
+  let pill = null;
+  if (lookOf(on) !== lookOf(off)) {
+    // 버튼 자신이 색칠된 칸: 같은 모양의 조각을 버튼 뒤에 깔고 버튼은 꺼진 모습으로
+    pill = el('span', 'pick-pill');
+    pill.setAttribute('aria-hidden', 'true');
+    const side = k => on[`border${k}Width`];
+    pill.style.cssText = `inset:-${side('Top')} -${side('Right')} -${side('Bottom')} -${side('Left')};border-style:${on.borderStyle};border-width:${on.borderWidth};border-color:${on.borderColor};border-radius:${on.borderRadius};background:${on.background};box-shadow:${on.boxShadow}`;
+    const offLook = [['background-color', off.backgroundColor], ['background-image', off.backgroundImage], ['box-shadow', off.boxShadow], ['border-color', off.borderColor]];
+    const solid = !seeThrough(off.backgroundColor) || off.backgroundImage !== 'none'; // 칸마다 바탕이 있는 칩 줄: 뒤로 지나가면 안 보이므로 제자리에서 옅게 나타남
+    for (const [k, v] of offLook) set(to, k, v);
+    if (on.position === 'static') set(to, 'position', 'relative');
+    set(to, 'isolation', 'isolate');
+    if (!solid) { set(to, 'z-index', '-1'); set(group, 'isolation', 'isolate'); }
+    to.appendChild(pill);
+    anims.push(pill.animate([solid ? { opacity: 0 } : { transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` }, solid ? { opacity: 1 } : { transform: 'none' }], opt));
+  }
+  // 고른 표시가 버튼의 ::before · ::after인 디자인 (아래 탭)
+  for (const pe of ['::before', '::after']) {
+    const p = getComputedStyle(to, pe);
+    if (p.content === 'none' || p.content === 'normal' || p.display === 'none' || p.position !== 'absolute' || !/^(none|normal)$/.test(getComputedStyle(from, pe).content)) continue;
+    const x = a.left + a.width / 2 - b.left - b.width / 2, y = a.top + a.height / 2 - b.top - b.height / 2, own = p.transform === 'none' ? '' : ` ${p.transform}`;
+    if (!pill && on.position !== 'static') set(to, 'z-index', '-1'); // 다른 탭의 그림 뒤로 지나가게
+    try { anims.push(to.animate([{ transform: `translate(${x}px, ${y}px)${own}` }, { transform: own.trim() || 'none' }], { ...opt, pseudoElement: pe })); } catch {}
+  }
+  if (colors[0] !== colors[1]) {
+    to.animate([{ color: colors[1] }, { color: colors[0] }], opt);
+    from.animate([{ color: colors[0] }, { color: colors[1] }], opt);
+  }
+  if (!anims.length) { for (const [e, st] of keep) if (st === null) e.removeAttribute('style'); else e.setAttribute('style', st); return; }
+  anims.forEach(playNext);
+  const me = {
+    rect: () => (pill ? pill.getBoundingClientRect() : to.getBoundingClientRect()),
+    end: () => {
+      if (sliding.get(group) !== me) return;
+      sliding.delete(group);
+      clearTimeout(timer);
+      anims.forEach(x => x.cancel());
+      if (pill) pill.remove();
+      for (const [e, st] of keep) if (st === null) e.removeAttribute('style'); else e.setAttribute('style', st);
+    },
+  };
+  const timer = setTimeout(me.end, m.tIn + 60); // 그새 화면이 숨어도 꼭 원래 모습으로
+  sliding.set(group, me);
 }
 // 막대 채우기: 폭은 한 번에 바꾸고, 보이는 건 가로 늘이기(scaleX)로 전 길이에서 새 길이까지 (폭을 움직이면 매 장면 배치를 다시 함)
 function fillTo(fill, r, width) {
@@ -586,12 +673,13 @@ let current = 'home';
 function setTint(t) { if (t) document.body.dataset.tint = t; else delete document.body.dataset.tint; }
 function show(id, push = true) {
   if (id === 'home') setTint(null);
+  endRailZoom();
   if (current === 'coach' && id !== 'coach' && coachLeave) { const f = coachLeave; coachLeave = null; f(); }
   if (current === 'coach' && id !== 'coach' && dropMod) dropMod.close();
   if (id === 'quiz' && current !== 'quiz' && dropOn() && settings.coach) setTimeout(() => loadDrop().then(m => m && m.warm()), 700); // 첫 정답 시트에서 안 멈칫하게 미리
   const was = current;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
-  if (was !== id) enterAnim(document.getElementById(id)); // 화면이 뚝 바뀌지 않게 옅게 시작 (옮겨 가며 움직이면 화면 안 고정된 것들이 흔들려서 투명도만)
+  if (was !== id) enterAnim(document.getElementById(id)); // 화면이 뚝 바뀌지 않게 옅게 시작
   document.body.dataset.screen = id; // 화면별 CSS (style.css body[data-screen])
   LOOK.bar(); // 상태 표시줄 색: 폰 홈은 오늘 칸 색, 다른 화면은 바탕색
   document.documentElement.classList.toggle('no-ptr', id === 'quiz'); // 퀴즈 중엔 당겨서 새로고침 막기 (정답 시트를 끌어내리다 홈으로 가지 않게)
@@ -601,12 +689,29 @@ function show(id, push = true) {
   current = id;
   if (id === 'home') maybeTour();
   if (kindsHome) placeSweepKinds(); // 총정리 홈 카드에 옮겨 둔 '총정리 문제' 칸을 학습 계획 화면으로 (또는 그 반대)
+  let tabWas = null, tabNow = null;
   document.querySelectorAll('#tabbar [data-tab]').forEach(b => {
     const on = b.dataset.tab === id;
+    if (b.classList.contains('on')) tabWas = b;
+    if (on) tabNow = b;
     b.classList.toggle('on', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
   window.scrollTo(0, 0);
+  if (was !== id) {
+    const [dx, dy] = enterFrom(was, id, tabWas, tabNow);
+    if (id !== 'coach') enterKids(document.getElementById(id), dx, dy); // 에이전트 탭은 화면째 고정이라 옅게만
+    slidePick(tabWas, tabNow);
+  }
+}
+// 새 화면이 들어올 쪽: 탭끼리는 누른 탭이 있는 쪽(아래 탭은 좌우, 왼쪽 메뉴는 위아래), 더 들어가는 화면은 오른쪽, 돌아올 땐 왼쪽
+const DEPTH = { home: 0, days: 0, list: 0, coach: 0, settings: 0, plan: 1, account: 1, myimport: 1, quiz: 2, result: 3 };
+function enterFrom(was, id, tabWas, tabNow) {
+  if (tabWas && tabNow) {
+    const a = tabWas.getBoundingClientRect(), b = tabNow.getBoundingClientRect(), x = b.left - a.left, y = b.top - a.top;
+    if (a.width && b.width) return Math.abs(x) >= Math.abs(y) ? [x, 0] : [0, y];
+  }
+  return [(DEPTH[id] || 0) >= (DEPTH[was] || 0) ? 1 : -1, 0];
 }
 // 아래 탭: 진도 · 단어장 · 홈 · 에이전트 · 설정. 에이전트를 끄면 에이전트 탭을 숨기고 홈이 가운데 오게 다시 놓음
 let coachLeave = null; // 에이전트 탭을 떠날 때 할 일 (채팅 정리)
@@ -1472,10 +1577,15 @@ function renderHome() {
   const grid = $('#day-grid');
   grid.innerHTML = '';
   // 보기 방식: 격자 · 줄 막대 · 잔디 (설정은 js/look.js, 제목 옆 버튼으로 바꿈)
-  const view = LOOK.get().days;
+  const useCards = railOn(); // '노선 카드'는 디자인 '노선도'에서만 (다른 디자인에선 버튼도 없음)
+  $('#seg-days [data-v="card"]').hidden = !useCards;
+  const view = LOOK.get().days === 'card' && !useCards ? 'grid' : LOOK.get().days;
   grid.className = 'days' + (view === 'grid' ? '' : ' ' + view);
   setSeg('#seg-days', view);
   $('#heat-legend').hidden = view !== 'heat';
+  $('#days-title').textContent = view === 'card' ? '노선 카드' : 'DAY별 진도';
+  grid.hidden = view === 'card';
+  renderRailCards(view === 'card' ? railCards() : null);
   const from = Math.min(settings.from, settings.to), to = Math.max(settings.from, settings.to);
   for (const d of days) {
     const dw = dayWords(d);
@@ -2750,7 +2860,7 @@ function quizWords(q) {
 // ---------- 에이전트가 바꿀 수 있는 설정 (설정·학습 계획 화면에 가지 않고 말로) ----------
 // 화면의 그 버튼·스위치를 대신 눌러서 바꿈 → 화면에서 바꿀 때와 똑같이 저장·동기화·다시 그리기. 고를 값의 이름도 화면 글자 그대로.
 // 새 설정이 생기면 여기에 한 줄 더하면 에이전트도 바로 다룸 (docs/기능기록서.md '에이전트가 바꾸는 설정·바로 가기')
-const segVals = sel => [...document.querySelectorAll(`${sel} button[data-v]`)].map(b => [b.dataset.v, b.textContent.trim() || b.getAttribute('aria-label') || b.dataset.v]);
+const segVals = sel => [...document.querySelectorAll(`${sel} button[data-v]`)].filter(b => !b.hidden).map(b => [b.dataset.v, b.textContent.trim() || b.getAttribute('aria-label') || b.dataset.v]);
 const pressSeg = (sel, v) => { const b = [...document.querySelectorAll(`${sel} button[data-v]`)].find(x => x.dataset.v === v); if (b) b.click(); };
 const flipSwitch = (sel, on) => { const e = $(sel); if (!e) return; e.checked = on; e.dispatchEvent(new Event('change', { bubbles: true })); };
 const ON_OFF = [['on', '켜기'], ['off', '끄기']];
@@ -4934,7 +5044,14 @@ function settingsRows() {
 }
 
 function setSeg(sel, v) {
-  document.querySelectorAll(`${sel} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  let was = null, now = null;
+  document.querySelectorAll(`${sel} button`).forEach(b => {
+    const on = b.dataset.v === v;
+    if (b.classList.contains('on')) was = b;
+    if (on) now = b;
+    b.classList.toggle('on', on);
+  });
+  slidePick(was, now);
 }
 function onSeg(sel, fn) {
   $(sel).addEventListener('click', e => {
@@ -5037,6 +5154,7 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
   saveSession();
   show('quiz');
   renderQuestion();
+  railIntro();
 }
 
 // 범위 순서대로 연습: 몇 개 할지 고름. 지난번에 한 데 다음부터 이어서 (범위를 바꾸면 처음부터)
@@ -5071,6 +5189,7 @@ function resumeSession() {
   if (session.pos >= session.queue.length) { finishSession(); return; }
   show('quiz');
   renderQuestion();
+  railIntro(true);
 }
 
 // ---------- 유반의어 테스트 (DAY 박스를 왼쪽으로 밀면) ----------
@@ -5231,6 +5350,7 @@ function comingAgain(id) {
 function synAnswer(correct, given, kind) {
   q.answered = true;
   const id = q.w.id;
+  const got = session.done.length;
   let label;
   if (!correct && kind !== 'hint') {
     if (!session.wrong.includes(id)) session.wrong.push(id);
@@ -5247,6 +5367,7 @@ function synAnswer(correct, given, kind) {
   session.pos++;
   logAct({ sid: sessId(session), id, o: correct ? 'ok' : kind === 'hint' ? 'hint' : 'wrong', ...(kind ? { k: kind } : {}), ...(!correct && typeof given === 'string' && given ? { g: given.slice(0, 30) } : {}) });
   showProgress();
+  q.off = session.done.length > got;
   showSynFeedback(correct, given, kind, label);
 }
 
@@ -5267,6 +5388,7 @@ function showSynFeedback(correct, given, kind, label) {
   box.innerHTML = '';
   box.className = 'answered ' + state;
   box.appendChild(synCard(sq, w, true)); fitQw();
+  railOff();
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
   $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
@@ -5407,7 +5529,8 @@ function choiceNotes(choices, right, picked) {
     const ok = c === right, mine = c === picked && !ok;
     const row = el('div', 'opt' + (ok ? ' ok' : '') + (mine ? ' picked' : ''));
     row.append(el('span', 'opt-ic', ok ? '✓' : mine ? '✕' : '·'), el('b', null, qWord() ? c.word : displayAnswer(c)),
-      el('span', 'muted', `${shortMeaning(c.meaning) || c.meaning} · ${dayTag(c)}`));
+      el('span', 'muted'));
+    row.lastChild.append(el('span', 'opt-m', shortMeaning(c.meaning) || c.meaning), ` · ${dayTag(c)}`); // 뜻은 읽을 글이라 DAY보다 또렷하게 (style.css .opt-m)
     card.appendChild(row);
   }
   return card;
@@ -6365,6 +6488,7 @@ function answer(correct, given, kind) {
   let label;
   // 총정리: 맞힌 단어의 다음 복습일(외운 단어는 간격이 두 배씩이라 '31일 뒤'처럼 나옴)은 시험 앞에선 쓸모없어서,
   // 대신 주황 불꽃 표시로 기운을 북돋움 (일정에는 그대로 반영). 연속으로 맞힌 수를 셈
+  const got = session.done.length;
   session.streak = outcome === 'ok' ? (session.streak || 0) + 1 : 0;
   q.fire = !!session.both && outcome === 'ok' && !graduated;
   if (outcome === 'wrong') {
@@ -6389,6 +6513,7 @@ function answer(correct, given, kind) {
   showProgress();
   sync.soon();
   saveSession();
+  q.off = session.done.length > got; // 이번에 처음 맞힘 = 디자인 '승강장'에서 한 명 내림 (railOff)
   showFeedback(correct, given, kind, label);
 }
 
@@ -6437,6 +6562,7 @@ function showFeedback(correct, given, kind, label) {
       if (b && b.segs.length) box.appendChild(sentenceCard(b, ko, i + 1, true, state === 'bad', w, i ? w.ex2src : w.ex1src));
     });
   }
+  railOff();
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
   $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
@@ -6505,8 +6631,12 @@ function openSheet(w, more = []) {
   $('#fb-tab-ai').hidden = !canAsk;
   if (canAsk) aiPane.appendChild(askBox(q));
   setFbTab('mean');
-  $('#feedback').classList.remove('peek'); // 새 문제의 시트는 펼친 채로
-  $('#fb-grab').setAttribute('aria-expanded', 'true');
+  $('#feedback').classList.remove('peek'); // 새 문제의 시트는 접힌 채로 시작하지 않음
+  // 폰에서 맞힌 문제는 낮게: 단어와 뜻만 보여서 뒤의 예문 · 해석이 가리지 않음. 틀리면 보기 풀이까지 펼침 (2026-12-23 사용자와 정함)
+  const low = lowSheet();
+  $('#feedback').classList.toggle('low', low);
+  $('#fb-more').textContent = `${w.extras.slice(0, 2).map(([k]) => k).join(' · ') || '예문'} 더 보기`;
+  $('#fb-grab').setAttribute('aria-expanded', String(!low));
 
   $('#feedback').hidden = false;
   fitFbWord();
@@ -6856,6 +6986,14 @@ function slideSheet(change) {
 // 정답 시트 접기: 위쪽 회색 막대(또는 단어 줄)를 아래로 끌면 단어 줄과 '계속하기'만 남기고 접혀서 예문이 다시 보임.
 // 위로 끌거나 막대·단어 줄을 누르면 다시 펼침. 예전엔 막대가 모양뿐이라 끌면 브라우저의 '당겨서 새로고침'이 돼 홈으로 갔음
 // (퀴즈 중엔 그것도 막음: show()의 no-ptr). 넓은 컴퓨터 화면은 시트가 오른쪽 칸이라 접지 않음
+const lowSheet = () => !!(q && q.fbCorrect) && !oldLook() && !DESK && window.innerWidth < 700;
+// 낮은 시트를 다 펼침 ('더 보기' · 막대를 누르거나 위로 끌면)
+function openLow() {
+  const fb = $('#feedback');
+  if (fb.hidden || !fb.classList.contains('low')) return;
+  slideSheet(() => fb.classList.remove('low'));
+  $('#fb-grab').setAttribute('aria-expanded', 'true');
+}
 function setPeek(on) {
   const fb = $('#feedback');
   if (fb.hidden || fb.classList.contains('peek') === on) return;
@@ -6875,9 +7013,9 @@ function setupSheetDrag() {
     dy = e.clientY - y0;
     if (!moved && Math.abs(dy) < 8) return;
     if (!moved) { moved = true; try { inner.setPointerCapture(id); } catch {} inner.classList.add('dragging'); }
-    const peek = fb.classList.contains('peek');
-    // 펼친 채로는 아래로 손가락을 따라오고, 접힌 채로는 위로 조금만 (반대쪽은 안 움직임)
-    inner.style.transform = `translateY(${peek ? Math.min(0, dy) * 0.25 : Math.max(0, dy)}px)`;
+    const peek = fb.classList.contains('peek'), low = fb.classList.contains('low');
+    // 펼친 채로는 아래로 손가락을 따라오고, 접힌 채로는 위로 조금만 (반대쪽은 안 움직임). 낮은 시트는 둘 다
+    inner.style.transform = `translateY(${peek || (low && dy < 0) ? Math.min(0, dy) * 0.25 : Math.max(0, dy)}px)`;
   });
   const end = e => {
     if (!on || e.pointerId !== id) return;
@@ -6889,6 +7027,7 @@ function setupSheetDrag() {
     const v = dy / Math.max(1, e.timeStamp - t0); // 빠르게 튕기면 조금만 끌어도
     const peek = fb.classList.contains('peek');
     if (!peek && (dy > 70 || v > 0.5)) setPeek(true);
+    else if (!peek && fb.classList.contains('low') && (dy < -24 || v < -0.4)) openLow();
     else if (peek && (dy < -24 || v < -0.4)) setPeek(false);
   };
   inner.addEventListener('pointerup', end);
@@ -6898,13 +7037,20 @@ function setupSheetDrag() {
     // 접혀 있을 때 단어 줄(버튼 말고)을 누르면 펼침
     if (fb.classList.contains('peek') && e.target.closest('.fb-word') && !e.target.closest('button')) setPeek(false);
   }, true);
-  grab.addEventListener('click', () => { if (can()) setPeek(!fb.classList.contains('peek')); });
+  grab.addEventListener('click', () => {
+    if (!can()) return;
+    if (fb.classList.contains('low') && !fb.classList.contains('peek')) openLow();
+    else setPeek(!fb.classList.contains('peek'));
+  });
+  $('#fb-more').addEventListener('click', openLow);
 }
 function setFbTab(t) {
   const fb = $('#feedback');
   if (fb.dataset.tab === t && !fb.hidden) return;
   slideSheet(() => {
-    document.querySelectorAll('#fb-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    const was = $('#fb-tabs button.on'), now = $(`#fb-tabs [data-t="${t}"]`);
+    document.querySelectorAll('#fb-tabs button').forEach(b => b.classList.toggle('on', b === now));
+    if (!fb.hidden) slidePick(was, now);
     $('#fb-mean').hidden = t !== 'mean';
     $('#fb-ex').hidden = t !== 'ex';
     $('#fb-ai').hidden = t !== 'ai';
@@ -6926,16 +7072,327 @@ function quitQuiz() {
 function next() {
   if (!session) return;
   if (backFrom && backFrom.s === session) { backToNow(); return; }
-  const fromAns = !!(q && q.answered);
+  const fromAns = !!(q && q.answered), was = fromAns ? rideFrom() : null;
   if (fromAns) prevQ = { s: session, q: keepView(q) };
   if (session.pos >= session.queue.length) finishSession();
-  else { renderQuestion(); if (fromAns) enterQuestion(); }
+  else { renderQuestion(); if (fromAns) enterQuestion(false, was); }
 }
-// 다음 문제: 정답 시트가 내려가는 동안 새 문제가 살짝 올라오며 나타남 (내용이 뚝 바뀌지 않게)
-function enterQuestion() {
+// 다음 문제: 정답 시트가 내려가는 동안 새 문제가 오른쪽에서 이어서 들어옴 (내용이 뚝 바뀌지 않게). 앞 문제를 다시 볼 땐 왼쪽에서
+function enterQuestion(back = false, was = null) {
   if (current !== 'quiz') return;
-  enterAnim($('.quiz-body'), { rise: true, dur: mv().move });
-  enterAnim($('#q-actions'), { rise: true, dur: mv().move });
+  const m = mv(), o = { x: back ? -m.shift : m.shift, dur: m.move };
+  if (was) {
+    for (const k of $('.quiz-body').children) if (k.id !== 'q-sentences') enterAnim(k, o);
+    enterAnim($('#q-actions'), o);
+    ride(was, back ? -1 : 1);
+    return;
+  }
+  enterAnim($('.quiz-body'), o);
+  enterAnim($('#q-actions'), o);
+}
+
+// 디자인 '노선도' · '승강장'의 다음 문제 (2026-12-24 사용자 요청): 뚝 바뀌지 않고 전철이 다음 역으로 가듯 지나감.
+// 단어 모드는 선이 그대로 있고 앞 단어(역)가 빠지는 만큼 다음 단어가 들어옴. 예문 모드는 선이 없어서 예문이 통째로 이어서 지나감.
+// 보기는 바로 누를 수 있게 다른 디자인처럼 짧게 들어옴. 새 문제를 그리기 전에 rideFrom으로 앞 문제를 떠 두고, 그린 뒤 ride
+let riding = null;
+function endRide() {
+  if (!riding) return;
+  const r = riding;
+  riding = null;
+  for (const a of r.anims) a.cancel();
+  r.ghost.remove();
+  $('.quiz-body').classList.remove('riding');
+  $('.quiz-body').style.removeProperty('--ride-gut');
+}
+const midY = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+function rideFrom() {
+  endRide();
+  endRailGo();
+  const box = $('#q-sentences');
+  if (!['route', 'station'].includes(document.documentElement.dataset.design) || current !== 'quiz' || mv().reduce || !canAnimate(box)) return null;
+  const at = box.getBoundingClientRect(), card = box.querySelector('.word-card'), qw = card && card.querySelector('.qw');
+  if (!at.width || !at.height) return null;
+  const ghost = box.cloneNode(true); // 같은 id라 같은 CSS를 받음. 원본 뒤에 넣어서 $()는 원본을 먼저 찾음
+  ghost.classList.add('q-ride');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  Object.assign(ghost.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px' });
+  return { ghost, line: qw ? midY(qw) : null, x: qw ? qw.getBoundingClientRect().left + qw.offsetWidth / 2 : 0, half: qw ? qw.offsetWidth / 2 : 0, key: railOn() ? railStop() : null };
+}
+function ride(was, dir) {
+  if (was.key && railRide(was)) return; // 디자인 '노선도'의 단어 문제
+  const { ghost, line, half } = was;
+  const m = mv(), body = $('.quiz-body'), box = $('#q-sentences'), card = box.querySelector('.word-card'), qw = card && card.querySelector('.qw');
+  // 선이 보이는 데까지만 지나감: 보통은 화면 끝(--gut)까지, 아이패드 가로는 글 칸 안에서만 스크롤돼 그 칸까지
+  const inner = getComputedStyle(body).overflowX !== 'visible';
+  const gut = inner ? 0 : parseFloat(getComputedStyle($('#quiz')).getPropertyValue('--gut')) || 0, w = body.clientWidth + gut * 2;
+  body.style.setProperty('--ride-gut', gut + 'px');
+  const onLine = line !== null && !!qw, dy = onLine ? midY(qw) - line : 0; // 채점 줄이 없어지며 선이 조금 올라가는 만큼 같이 움직임
+  const o = { duration: m.ride, easing: m.easeRide }, from = (x, y) => [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }];
+  const anims = [];
+  if (onLine) {
+    const gap = w - half - qw.offsetWidth / 2; // 두 역 사이 선의 길이. 좁으면 작은 역은 뺌
+    if (gap > 90) {
+      const stop = el('i', 'ride-stop');
+      stop.style.transform = `translateX(${dir * (half + gap / 2)}px)`;
+      ghost.querySelector('.word-card').append(stop);
+    }
+    if (dy) anims.push(card.animate(from(0, -dy), o));
+    for (const k of card.children) if (!k.matches('.speak')) anims.push(k.animate(from(dir * w, 0), o));
+  } else anims.push(box.animate(from(dir * w, 0), o));
+  body.append(ghost);
+  body.classList.add('riding');
+  const out = ghost.animate([{ transform: 'none' }, { transform: `translate(${-dir * w}px, ${dy}px)` }], { ...o, fill: 'forwards' });
+  anims.push(out);
+  const me = (riding = { ghost, anims });
+  out.onfinish = () => { if (riding === me) endRide(); };
+  anims.forEach(playNext);
+}
+
+// ---------- 디자인 '승강장'의 정차 (2026-12-24 사용자와 정함, docs/기능기록서.md '정차') ----------
+// 단어를 처음 맞힐 때마다 그 역에서 한 명 내려 섬. 틀리면 못 내리고 지나갔다가, 다시 맞히면 그때 내림. 다 풀면 내린 사람들이 결과판에 모여 서 있음
+// 안내판의 사람 그림: 동그란 머리와 둥근 몸. 옷 색만 사람마다 조금씩 다름 (designs/station.css --man-*)
+const MAN = '<svg viewBox="0 0 20 44" aria-hidden="true"><circle cx="10" cy="6.2" r="6"/><rect x="1.2" y="14" width="17.6" height="17" rx="5.6"/><rect x="2" y="25.6" width="7.4" height="18.4" rx="3.2"/><rect x="10.6" y="25.6" width="7.4" height="18.4" rx="3.2"/></svg>';
+const manOn = () => document.documentElement.dataset.design === 'station';
+function railMan(i) {
+  const man = el('i', 'rail-man');
+  man.innerHTML = MAN;
+  man.style.color = `var(--man-${1 + i % 5})`;
+  return man;
+}
+const manCalm = () => mv().reduce || LOOK.get().react === 'calm';
+const STEP_OFF = [{ opacity: 0, transform: 'translateY(-60%)' }, { opacity: 1, transform: 'translateY(-34%)', offset: .4 }, { opacity: 1, transform: 'none' }];
+// 이번에 처음 맞힌 단어면 한 명 내려 섬. 다음 문제로 가면 역과 함께 지나감. 넘어가는 걸 기다리게 하지 않음
+function railOff() {
+  if (!manOn() || !q || !q.off || current !== 'quiz') return;
+  const man = railMan(session ? session.done.indexOf(q.key || q.w.id) + 1 : 0), m = mv();
+  // 서는 자리는 designs/station.css: 단어 문제는 이름판 아래 승강장 가운데, 예문 문제는 첫 예문 위 승강장의 오른쪽 끝
+  ($('#q-sentences .word-card') || $('#q-sentences')).append(man);
+  if (quietFb || !canAnimate(man)) return;
+  man.animate(manCalm() ? [{ opacity: 0 }, { opacity: 1 }] : STEP_OFF, { duration: m.move, easing: m.ease, fill: 'backwards' });
+}
+// 결과판의 점자블록 위에 이번에 내린 사람들이 차례로 모여 섬
+const CROWD_MAX = 60;
+function railCrowd(n) {
+  const old = $('.res-cheer .rail-crowd');
+  if (old) old.remove();
+  if (!manOn() || !n) return;
+  const box = el('div', 'rail-crowd'), m = mv();
+  box.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < Math.min(n, CROWD_MAX); i++) box.append(railMan(i + 1));
+  $('.res-cheer').append(box);
+  const gap = Math.min(45, 900 / box.children.length);
+  [...box.children].forEach((x, i) => { if (canAnimate(x)) x.animate(manCalm() ? [{ opacity: 0 }, { opacity: 1 }] : STEP_OFF, { duration: m.move, delay: m.move * .5 + (m.reduce ? 0 : i * gap), easing: m.ease, fill: 'backwards' }); });
+}
+
+// ---------- 디자인 '노선도'의 지도 (2026-12-24 사용자와 정함, docs/기능기록서.md '노선도의 지도 · 노선 카드') ----------
+// 시작하면 이번에 풀 단어가 역 이름으로 적힌 노선도 전체를 보여 주고, 그 지도 안의 첫 역으로 그대로 다가감 → 다음 단어로 갈 때 같은 지도의 선을 따라감
+// → 다 풀면 물러나며 지도가 카드 한 장이 되고, 진도 탭 '노선 카드'에 모임. 자리 계산은 js/rail.js, 카메라는 js/rail-cam.js
+const RAIL_KEY = 'voca.railcards.v1'; // 두 모드가 같이 씀. 학습 기록(LOG_KEY)은 14일치라 따로 둠
+const railCards = () => cleanCards(load(RAIL_KEY, []));
+const railOn = () => document.documentElement.dataset.design === 'route';
+const railMode = () => (WORD ? 'w' : 'e');
+function keepRailCard(s) {
+  if (!railOn() || s.noSave || s.mode === 'syn') return null;
+  const c = railCard(s, railMode(), Date.now());
+  if (c) save(RAIL_KEY, cleanCards([c, ...railCards()]));
+  return c;
+}
+
+// 역 이름판의 글꼴 · 크기 · 색: 문제 화면의 .qw가 받는 값 그대로 (글자 크기 · 글꼴 설정, 밝기, 모드를 따름)
+let railRuler = null;
+function railLook() {
+  const card = el('div', 'sent word-card'), qw = el('div', 'qw', 'a');
+  card.style.cssText = 'position: absolute; visibility: hidden';
+  card.append(qw);
+  $('#quiz').append(card);
+  const cs = getComputedStyle(qw), F = parseFloat(cs.fontSize) || 44, font = { family: cs.fontFamily, weight: cs.fontWeight, ls: (parseFloat(cs.letterSpacing) || 0) / F };
+  const D = { padX: (parseFloat(cs.paddingLeft) || 0) / F, padY: (parseFloat(cs.paddingTop) || 0) / F, border: parseFloat(cs.borderTopWidth) || 0, line: parseFloat(getComputedStyle(card, '::before').height) || 26, lead: (parseFloat(cs.lineHeight) || F * 1.1) / F };
+  card.remove();
+  const id = JSON.stringify(font), v = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  if (!railRuler || railRuler.id !== id) railRuler = { id, em: measurer(font) };
+  return { F, D, C: { font, em: railRuler.em, line: v('--route'), again: v('--again'), on: v('--on-primary'), text: v('--text'), bg: v('--bg'), card: v('--card') } };
+}
+// 역 이름: 예문 문제는 이름이 곧 정답이라, 아직 못 맞힌 역은 빈칸으로 둠
+const railName = (k, hide) => { const p = parseSweepKey(k), w = byId.get(p.id); return !w || (hide && (p.m || railMode()) === 'e') ? '' : w.word; };
+function railView(keys, st, { open = false, maxW = 0, box, rest, kMax }) {
+  const { F, D, C } = railLook(), pills = keys.map((k, i) => railPill(railName(k, !open && !(+st[i] === 1 || +st[i] === 2)), F, maxW || F * 7.6, C.em, D));
+  return { M: railMap(pills, box, rest, kMax, D), st, C };
+}
+// 지금 문제의 역이 화면 어디에 어떤 크기로 있는지. 단어 문제는 이름판 자리, 예문 문제는 화면이 역의 빈칸 '속'이라 아주 크게
+const railStop = () => (q && current === 'quiz' && session && session.mode !== 'syn' ? q.key || q.w.id : null);
+function railAim(p) {
+  const card = $('#q-sentences .word-card'), qw = card && card.querySelector('.qw');
+  if (!qw) return { x: innerWidth / 2, y: innerHeight / 2, s: Math.max(innerHeight * 1.25 / p.h, innerWidth * 1.05 / (p.w - p.h)) };
+  const r = qw.getBoundingClientRect();
+  Object.assign(p, { w: r.width, h: r.height }); // 계산한 폭과 화면이 1px쯤 다를 수 있어서 화면 것으로
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: 1 };
+}
+const railWide = () => { const c = $('#q-sentences .word-card'); return c ? c.clientWidth - 24 : Math.min(innerWidth, 760) - 48; };
+
+// 카메라가 덮고 있는 동안엔 그 화면이 옆에서 들어오는 움직임이 필요 없고, 자리도 다 들어온 데서 재야 함
+const railSettle = sel => $(sel).getAnimations && $(sel).getAnimations({ subtree: true }).forEach(a => a.cancel());
+let railZoom = null, railGo = null; // 화면 전체 카메라(시작 · 끝), 역에서 역으로 가는 중
+function endRailZoom() {
+  endRailGo();
+  if (!railZoom) return;
+  const z = railZoom;
+  railZoom = null;
+  z.film.stop();
+  z.box.remove();
+  if (z.key) document.removeEventListener('keydown', z.key, true);
+  $('#res-rail').classList.remove('landing');
+}
+function endRailGo() { if (railGo) { const g = railGo; railGo = null; g.film.stop(); g.cv.remove(); g.card.classList.remove('moving'); } }
+// 시작: 노선도 전체 → 첫 역(이어하기면 지금 역). 화면을 누르거나 자판을 누르면 바로 건너뜀(그 누름은 문제로 안 감)
+function railIntro(short = false) {
+  const m = mv(), key = railStop();
+  if (!railOn() || !key || m.reduce || !document.body.animate) return;
+  endRailZoom();
+  railSettle('#quiz');
+  const { keys, st } = railStops(session), i = Math.max(0, keys.indexOf(key));
+  const w = innerWidth, h = innerHeight, box = el('div', 'rail-zoom'), cv = el('canvas'), head = el('div', 'rz-head');
+  head.append(el('b', null, session.label), el('span', null, short ? `${session.done.length}/${session.total} 역` : `${session.total}개 역`));
+  box.append(cv, head);
+  document.body.append(box);
+  const top = head.getBoundingClientRect().bottom + 24, pad = w < 700 ? 8 : 40, low = w < 700 ? 28 : 48;
+  const view = railView(keys, st, { maxW: railWide(), box: { w: w - pad * 2, h: h - top - low }, rest: { w, h: ($('#q-sentences .word-card') || box).offsetHeight }, kMax: w < 700 ? .62 : .7 });
+  const aim = railAim(view.M.pills[i]), me = (railZoom = { box });
+  const over = () => { if (railZoom === me) endRailZoom(); };
+  me.key = e => { if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); over(); };
+  document.addEventListener('keydown', me.key, true);
+  box.addEventListener('click', over);
+  me.film = flyIn(cv, view, i, {
+    aim, w, h, mapAt: [w / 2, top + (h - top - low) / 2], hold: short ? m.move : m.railHold, dur: m.railZoom, fade: m.out, ease: curve(m.easeRide), end: over,
+    onFade: (a, b) => { head.style.opacity = 1 - a; box.style.opacity = 1 - b; if (b > 0) box.style.pointerEvents = 'none'; },
+  });
+}
+// 다음 단어로: 같은 지도의 선을 따라 그 역까지. 단어 칸 안에서만 그리고, 끝나면 화면의 이름판이 그 자리를 이어받음
+function railRide({ key, line, x }) {
+  const card = $('#q-sentences .word-card'), to = railStop(), m = mv();
+  if (!card || !to || line === null) return false;
+  const { keys, st } = railStops(session), a = keys.indexOf(key), b = keys.indexOf(to);
+  if (a < 0 || b < 0) return false;
+  const inner = getComputedStyle($('.quiz-body')).overflowX !== 'visible'; // 아이패드 가로: 글 칸(왼쪽 화면 끝 ~ 보기 노선) 안에서만 보임
+  const r = card.getBoundingClientRect(), gut = parseFloat(getComputedStyle($('#quiz')).getPropertyValue('--gut')) || 0, z = $('.quiz-body').getBoundingClientRect();
+  const left = inner ? z.left : r.left - gut, w = inner ? z.width : r.width + gut * 2, h = r.height, mid = r.left + r.width / 2 - left;
+  const view = railView(keys, st, { maxW: railWide(), box: { w: innerWidth - 16, h: innerHeight - 140 }, rest: { w: Math.max(mid, w - mid) * 2, h }, kMax: innerWidth < 700 ? .62 : .7 });
+  const aim = railAim(view.M.pills[b]), cv = el('canvas', 'rail-go');
+  Object.assign(cv.style, { left: left - r.left + 'px', width: w + 'px', height: h + 'px' });
+  card.prepend(cv);
+  card.classList.add('moving');
+  const me = (railGo = { cv, card });
+  me.film = travel(cv, view, a, b, { x0: x - left, x1: aim.x - left, y0: line - r.top, y1: aim.y - r.top, dur: travelTime(view.M, a, b, m.ride), ease: curve(m.easeRide), w, h, end: () => { if (railGo === me) endRailGo(); } });
+  return true;
+}
+// 끝: 마지막 역에서 물러나면 그 지도가 결과 화면 맨 위의 카드로 앉음
+function railLeave() {
+  const key = railStop();
+  if (!railOn() || !key) return null;
+  const p = { w: 200, h: 90 }, aim = railAim(p);
+  return { key, aim, p };
+}
+function railOutro(from) {
+  const real = $('#res-rail .rail-card'), svg = real && real.querySelector('.rail-svg'), m = mv();
+  if (!from || !canAnimate(real) || !svg || !svg.getClientRects().length) return;
+  if (m.reduce) { enterAnim(real, { dur: m.move }); return; }
+  endRailZoom();
+  railSettle('#result');
+  const r = real.getBoundingClientRect(), g = svg.getBoundingClientRect(), v = real._view, i = Math.max(0, real._keys.indexOf(from.key));
+  const M = { ...v.M, k: v.M.k * Math.min(g.width / svg.viewBox.baseVal.width, g.height / svg.viewBox.baseVal.height), near: { sx: innerWidth, sy: innerHeight * .7, e: innerWidth / 2 }, pills: v.M.pills.slice() };
+  if (from.aim.s === 1) M.pills[i] = { ...M.pills[i], w: from.p.w, h: from.p.h };
+  const box = el('div', 'rail-zoom out'), cv = el('canvas'), me = (railZoom = { box });
+  box.setAttribute('aria-hidden', 'true');
+  box.append(cv);
+  document.body.append(box);
+  $('#res-rail').classList.add('landing');
+  me.film = flyOut(cv, { ...v, M }, i, { from: from.aim, mapAt: [g.left + g.width / 2, g.top + g.height / 2], card: { left: r.left, top: r.top, width: r.width, height: r.height, r: parseFloat(getComputedStyle(real).borderRadius) || 0 }, dur: m.railZoom, ease: curve(m.easeRide), w: innerWidth, h: innerHeight, end: () => { if (railZoom === me) endRailZoom(); } });
+}
+
+// 카드에 넣는 지도: 단어가 다 적혀 있음. 줄이 적으면 낮게
+function railPicture(c, w, hMax) {
+  const keys = c.k.split('\n'), v = railView(keys, c.r, { open: true, box: { w: w - 16, h: hMax - 36 }, kMax: .5 }), H = Math.max(...v.M.pills.map(p => p.h));
+  const h = Math.round(Math.max(96, ((v.M.rows - 1) * v.M.far.sy + H) * v.M.k + 40));
+  return { svg: railSvg(v.M, c.r, w, h), view: v, keys };
+}
+// 결과 화면 카드의 [폭, 지도 최대 높이]. 가로 화면은 왼쪽 칸을 다 씀 (style.css '노선 카드' .res-rail)
+const railLand = () => innerWidth >= 1000 && innerWidth > innerHeight;
+const railResSize = () => (railLand() ? [Math.min(innerWidth, 1240) - 56 - 24 - 400, innerHeight - 250] : [Math.min(innerWidth, 760) - (innerWidth < 700 ? 32 : 56), innerWidth < 700 ? 220 : 380]);
+// 카드 한 장 (결과 화면 · 진도 탭 '노선 카드'가 같이 씀)
+function railCardEl(c, w = 320, h = 220) {
+  const n = c.r.length, again = c.r.split('2').length - 1;
+  const b = el('button', `rail-card ${c.m}`), foot = el('span', 'rail-foot'), d = dateStr(new Date(c.t));
+  b.type = 'button';
+  const pic = railPicture(c, w, h);
+  b.innerHTML = pic.svg;
+  foot.append(el('b', null, c.l || '학습'), el('span', null, `${shortDay(d)} · ${n}역`));
+  b.append(foot);
+  Object.assign(b, { _view: pic.view, _keys: pic.keys });
+  b.setAttribute('aria-label', `${fmtDay(d)} ${c.l} 노선 카드. 역 ${n}개, 바로 ${n - again}, 다시 ${again}. 눌러서 기록 보기`);
+  b.addEventListener('click', () => openRailCard(c, b));
+  return b;
+}
+function renderRailCards(cards) {
+  const box = $('#rail-cards');
+  box.hidden = !cards;
+  if (!cards) { box.replaceChildren(); box._sig = ''; return; }
+  const sig = cards.map(c => `${c.id}.${c.t}`).join();
+  if (box._sig === sig && box.childNodes.length) return; // 그대로면 다시 안 그림 (300장까지 있음)
+  box._sig = sig;
+  box.replaceChildren(...(cards.length ? cards.map(c => railCardEl(c)) : [el('div', 'rail-empty', '학습을 끝내면 그날의 노선도가 카드로 모여요')]));
+}
+// 카드를 누르면 그 학습 기록: 노선도와, 역마다 단어. 역을 누르면 뜻과 예문
+function openRailCard(c, from) {
+  const d = $('#railbox'), body = $('#railbox-body'), prev = document.activeElement, day = dateStr(new Date(c.t));
+  const keys = c.k.split('\n'), again = c.r.split('2').length - 1;
+  $('#railbox-title').textContent = c.l || '학습';
+  const map = el('div', `rail-map ${c.m}`), line = el('p', 'sched-line'), list = el('div', `rail-list ${c.m}`);
+  map.innerHTML = railPicture(c, ...(railLand() ? [500, innerHeight - 260] : [340, 420])).svg;
+  line.textContent = `${fmtDay(day)} · ${/^[we]:/.test(c.k) ? '단어 · 예문 문제' : c.m === 'w' ? '단어 모드' : '예문 모드'}`;
+  const sum = el('div', 'rail-sum');
+  sum.append(el('span', 'k1', `바로 ${keys.length - again}`), el('span', 'k2', `다시 ${again}`));
+  keys.forEach((k, i) => {
+    const p = parseSweepKey(k), w = byId.get(p.id), row = el('div', 'rail-row' + (c.r[i] === '2' ? ' again' : '')), b = el('button', 'rail-stop');
+    b.type = 'button';
+    b.append(el('b', null, w ? w.word : '지운 단어'));
+    if (p.m) b.append(el('span', null, p.m === 'w' ? '단어 문제' : '예문 문제'));
+    if (c.r[i] === '2') b.append(el('span', 'tag2', '다시'));
+    row.append(b);
+    if (w) {
+      b.setAttribute('aria-expanded', 'false');
+      b.addEventListener('click', () => {
+        let more = row.querySelector('.rail-more');
+        if (!more) {
+          more = el('div', 'rail-more');
+          more.hidden = true;
+          more.append(el('div', 'rail-mean', formatMeaning(w.meaning)));
+          for (const [en, ko] of [[w.ex1, w.ex1ko], [w.ex2, w.ex2ko]]) if (en) { more.append(el('p', 'en', en)); if (ko) more.append(el('p', 'ko', ko)); }
+          row.append(more);
+        }
+        more.hidden = !more.hidden;
+        b.setAttribute('aria-expanded', String(!more.hidden));
+        if (!more.hidden) enterAnim(more, { y: -mv().rise });
+      });
+    } else b.disabled = true;
+    list.append(row);
+  });
+  body.replaceChildren(map, line, sum, list);
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
+  const close = () => { d.hidden = true; d.onclick = $('#railbox-close').onclick = null; document.removeEventListener('keydown', key, true); if (prev && prev.focus) prev.focus({ preventScroll: true }); };
+  const done = () => { close(); modalDone(() => {}); };
+  d.hidden = false;
+  modalOpen(close);
+  $('#railbox-close').onclick = done;
+  d.onclick = e => { if (e.target === d) done(); };
+  document.addEventListener('keydown', key, true);
+  $('#railbox-close').focus({ preventScroll: true });
+  // 누른 카드가 그대로 커지는 것처럼: 창을 그 카드 자리·크기에서 시작
+  const card = d.firstElementChild, m = mv();
+  card.scrollTop = 0;
+  if (from && !m.reduce && canAnimate(card)) {
+    const a = from.getBoundingClientRect(), z = card.getBoundingClientRect(), k = a.width / z.width;
+    card.animate([{ transform: `translate(${a.left - z.left}px, ${a.top - z.top}px) scale(${k})`, transformOrigin: '0 0', opacity: .4 }, { opacity: 1, offset: .4 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: m.move, easing: m.ease });
+  }
 }
 
 // ---------- 앞 문제 다시 보기 (← 키, 설정 > 단축키) ----------
@@ -6961,12 +7418,14 @@ function goBack() {
   if (!q.answered && (q.usedHint || q.letterHint || (q.typing && q.typing.get && q.typing.get()))) { toast('푸는 중엔 앞 문제로 못 가요'); return true; }
   if (window.speechSynthesis) speechSynthesis.cancel();
   const cur = q.answered ? keepView(q) : q;
+  const was = rideFrom();
   backFrom = { s: session, q: cur };
   drawAnswered(prevQ.q);
   $('#quiz').classList.add('looking-back');
   $('#q-back').hidden = false;
   $('#btn-next').textContent = '지금 문제로';
   window.scrollTo(0, 0);
+  enterQuestion(true, was);
   return true;
 }
 function endBack() {
@@ -6976,12 +7435,13 @@ function endBack() {
   $('#btn-next').textContent = '계속하기';
 }
 function backToNow() {
-  const cur = backFrom && backFrom.q;
+  const cur = backFrom && backFrom.q, was = rideFrom();
   endBack();
   if (window.speechSynthesis) speechSynthesis.cancel();
   // 답하기 전이던 문제는 처음 모습으로 (4지선다 보기는 session.opts, 유반의어 문제는 synKept로 같게)
   if (cur && cur.answered) drawAnswered(cur); else renderQuestion();
   window.scrollTo(0, 0);
+  enterQuestion(false, was);
 }
 // 답한 문제를 답한 직후 모습으로 다시 그림 (소리·진동·자동 발음 없이)
 function drawAnswered(x) {
@@ -7063,6 +7523,7 @@ function resultComment(s, wrong) {
 
 function finishSession() {
   const s = session;
+  const from = railLeave(), card = keepRailCard(s);
   logAct({ ev: 'end', sid: sessId(s), label: s.label, total: s.total });
   sync.now();
   session = null;
@@ -7074,6 +7535,9 @@ function finishSession() {
   // 에이전트가 먼저 제안: 다음에 에이전트 화면을 열면 '틀린 N개 형광펜 칠해 둘까요?' (유반의어·형광펜 테스트는 빼고, 두 개부터)
   if (settings.coach && !['syn', 'unknown'].includes(s.mode) && wrong.filter(id => !isUnknown(id)).length >= 2) save(OFFER_KEY, { t: Date.now(), ids: wrong.slice(0, 30), label: s.label });
   $('#res-title').textContent = `${s.label} 끝`;
+  const railBox = $('#res-rail');
+  railBox.hidden = !card;
+  railBox.replaceChildren(...(card ? [railCardEl(card, ...railResSize())] : []));
   $('#res-detail').textContent = '';
   if (s.both && s.mode === 'review') {
     const wn = wrongKeys.filter(k => itemOf(k).m === 'w').length;
@@ -7120,6 +7584,8 @@ function finishSession() {
   }
   $('#btn-res-home').hidden = again.textContent === '홈으로'; // 같은 버튼이 두 개 나오지 않게
   show('result', false);
+  if (card) railOutro(from);
+  railCrowd(s.done.length);
 }
 
 // ---------- 단어장 ----------
@@ -7631,7 +8097,8 @@ function dropStats(ids, now = Date.now()) {
 
 // 단어장 목록은 길어서(1000단어) 처음 몇 십 개만 바로 그리고 나머지는 화면이 멈추지 않게 조금씩 이어 그림
 let listRun = 0;
-const LIST_FIRST = 30, LIST_STEP = 60;
+const LIST_STEP = 60, LIST_MS = 6; // 나머지 줄은 한 번에 6ms어치만 (더 길면 움직임·스크롤이 끊김)
+const listFirst = () => Math.ceil(innerHeight / 60) * (innerWidth >= 700 ? 2 : 1); // 첫 화면을 채울 만큼 (패드는 두 줄로 서는 디자인이 있음)
 const qyHit = (w, qy) => w.word.toLowerCase().includes(qy) || w.meaning.toLowerCase().includes(qy) || w.extras.some(([, v]) => String(v).toLowerCase().includes(qy))
   || [w.ex1, w.ex2].some(x => String(x || '').toLowerCase().includes(qy));
 function renderList(scrollToSel) {
@@ -7770,12 +8237,16 @@ function renderList(scrollToSel) {
     group.appendChild(wordItem(r.w, view, updateTest, { book, date: myb && !qy && !unitb ? r.d : '', dates: r.all || null, unit: unitb ? r.u : '' }));
   };
   let i = 0;
-  const step = n => {
+  const step = (n, first) => {
     if (run !== listRun) return;
-    for (const end = Math.min(filtered.length, i + n); i < end; i++) add(filtered[i]);
-    if (i < filtered.length) setTimeout(() => step(LIST_STEP), 0);
+    const t0 = performance.now();
+    for (const end = Math.min(filtered.length, i + n); i < end && (first || performance.now() - t0 < LIST_MS); i++) add(filtered[i]);
+    if (i < filtered.length) setTimeout(() => step(LIST_STEP), late());
   };
-  step(LIST_FIRST);
+  // 화면이 들어오는 동안엔 나머지 줄을 그리지 않고 기다림: 같이 하면 갤럭시에서 움직임이 끊김 (첫 화면 몫은 listFirst로 이미 그림)
+  const calmAt = performance.now() + (scrollToSel ? mv().move + 60 : 0);
+  const late = () => Math.max(0, calmAt - performance.now());
+  step(listFirst(), true);
   updateTest();
 }
 
@@ -8362,7 +8833,7 @@ function exportProgress() {
   const other = { stats: load(OTHER_P + 'stats.v1', {}), settings: load(OTHER_P + 'settings.v1', {}) };
   const lk = LOOK.get().share ? { look: LOOK.shared(LOOK.get()) } : {}; // 화면 꾸미기 ('꾸미기도 동기화·백업하기'를 껐으면 뺌)
   mine.bookResetAt = bookResetAt; other.bookResetAt = load(OTHER_P + 'bookResetAt.v1', 0);
-  const data = JSON.stringify({ app: 'voca-all', v: 2, at: new Date().toISOString(), ex: WORD ? other : mine, word: WORD ? mine : other, marks, mywords: myStore, ...lk }, null, 0);
+  const data = JSON.stringify({ app: 'voca-all', v: 2, at: new Date().toISOString(), ex: WORD ? other : mine, word: WORD ? mine : other, marks, mywords: myStore, cards: railCards(), ...lk }, null, 0);
   const blob = new Blob([data], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -8425,6 +8896,7 @@ async function importProgress(file) {
         localStorage.removeItem(OTHER_P + 'session.v1');
       }
     }
+    if (Array.isArray(data.cards)) save(RAIL_KEY, mergeCards({ cards: railCards() }, data).cards); // 노선 카드는 지금 있는 것에 더함
     if (data.marks && typeof data.marks === 'object') { marks = mergeMarks(marks, data.marks); save(KEY.marks, marks); }
     // 내 단어: 백업의 것으로 (동기화 중이면 고친 시각을 지금으로 해서 다른 기기에도 백업이 남게)
     if (data.mywords && typeof data.mywords === 'object' && data.mywords.my) {
@@ -8914,7 +9386,12 @@ function bind() {
     document.querySelectorAll('#settings .card[data-tab]').forEach(c => c.classList.toggle('tab-off', c.dataset.tab !== t));
     $('#set-tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === t));
   };
-  onSeg('#set-tabs', v => { showSetTab(v); scrollTo(0, 0); });
+  onSeg('#set-tabs', v => {
+    const order = [...$('#set-tabs').children].map(b => b.dataset.v), d = order.indexOf(v) - order.indexOf(setTab);
+    showSetTab(v);
+    scrollTo(0, 0);
+    if (d) for (const c of document.querySelectorAll('#settings .card[data-tab]:not(.tab-off)')) if (c.getBoundingClientRect().top < innerHeight) enterAnim(c); // 새 묶음은 옅게 나타남
+  });
   showSetTab(setTab);
   $('#btn-set-plan').addEventListener('click', () => { if (ui.simpleHome) { renderHome(); planFrom = 'settings'; show('plan', false); } else goHome(); });
   onSeg('#seg-ko', v => { settings.showKo = v === 'show'; saveSettings(); renderHome(); });

@@ -6,13 +6,15 @@
   --primary: var(--route); --primary-soft: var(--route-soft); --on-primary: #ffffff;
   --field: var(--route); --field-soft: var(--route-soft); --on-field: #ffffff; --ink-line: var(--route); --blank: #ffffff;
   --sheet: #ffffff; --rail: #ffffff; --on-rail: var(--text2); --marker: #ffd84a; --solo-field: #d9480f; --thumb: #ffffff;
-  --r-slot: 10px; --r-xl: 14px;
-  &[data-mode="word"] { --route: #cc4e00; --route-soft: #fde6d8; --card: #f7f4f2; --fill: #ece6e2; --line: #e6dfda; --off: #dcd5d0; --text: #241a14; --text2: #54463d; --muted: #766a62; --marker: #8fd4ff; --solo-field: #7048e8; }
+  --r-slot: 10px; --r-xl: 14px; --again: #d9480f;
+  --map-e: #00805f; --map-w: #cc4e00; --map-e2: #d9480f; --map-w2: #7048e8; --map-on: #ffffff; --map-on2: #ffffff; /* 노선 카드: 예문 · 단어 노선의 선, 다시 푼 역(2), 그 위 글자 */
+  &[data-mode="word"] { --route: #cc4e00; --route-soft: #fde6d8; --card: #f7f4f2; --fill: #ece6e2; --line: #e6dfda; --off: #dcd5d0; --text: #241a14; --text2: #54463d; --muted: #766a62; --marker: #8fd4ff; --solo-field: #7048e8; --again: #7048e8; }
   &[data-theme="dark"] {
     --route: #2fc79a; --route-soft: #173a30; --off: #35443f; --bg: #10151a; --card: #1a2127; --text: #eaf2ef; --text2: #b9c8c3; --muted: #8b9c97; --line: #2a343a; --fill: #27313a;
-    --on-primary: #06251b; --on-field: #06251b; --blank: #10151a; --sheet: #1a2127; --rail: #10151a; --on-rail: #a7b6b1; --marker: #e2c12c;
+    --on-primary: #06251b; --on-field: #06251b; --blank: #10151a; --sheet: #1a2127; --rail: #10151a; --on-rail: #a7b6b1; --marker: #e2c12c; --again: #ff9552;
+    --map-e: #2fc79a; --map-w: #ff9552; --map-e2: #ff9552; --map-w2: #b197fc; --map-on: #14110e; --map-on2: #14110e;
   }
-  &[data-mode="word"][data-theme="dark"] { --route: #ff9552; --route-soft: #43291a; --off: #463b34; --bg: #15110f; --card: #211b18; --text: #f7efe9; --text2: #d3c4ba; --muted: #a39489; --line: #342b26; --fill: #322923; --on-primary: #2b1202; --on-field: #2b1202; --blank: #15110f; --sheet: #211b18; --rail: #15110f; }
+  &[data-mode="word"][data-theme="dark"] { --route: #ff9552; --route-soft: #43291a; --off: #463b34; --bg: #15110f; --card: #211b18; --text: #f7efe9; --text2: #d3c4ba; --muted: #a39489; --line: #342b26; --fill: #322923; --on-primary: #2b1202; --on-field: #2b1202; --blank: #15110f; --sheet: #211b18; --rail: #15110f; --again: #b197fc; }
   &[data-theme="dark"] { --key-bg: color-mix(in srgb, var(--fill) 88%, var(--text)); --key-fn: var(--fill); } /* 앱 키보드도 이 디자인의 색으로 (안 정하면 빈칸의 남색이 나옴) */
 
   .logo-c { background: none !important; color: inherit !important; border: 0; padding: 0; margin: 0; position: relative; }
@@ -29,13 +31,13 @@
   #card-today.solo-mode { background: var(--bg); --go-bg: var(--bg); --go-fg: var(--text); --route: var(--solo-field); }
   #card-today.solo-mode #today-title { color: var(--route); }
   .today .today-head .label { opacity: 1; color: var(--route); font-weight: 800; }
-  .today .flow { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 18px -20px 0; padding: 0; font-size: 15px; }
+  .today .flow { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 18px -20px 0; padding: 0; font-size: 16px; }
   .today .flow i { display: none; }
   .today .flow::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 14px; background: var(--route); }
   .today .flow span { position: relative; padding: 40px 0 0; text-align: center; opacity: 1; color: var(--muted); text-decoration: none; }
   .today .flow span::before { content: ""; position: absolute; left: 50%; top: 5px; width: 14px; height: 14px; margin-left: -11px; border: 4px solid var(--route); border-radius: 50%; background: var(--bg); }
   .today .flow span.link { color: var(--text2); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--off); }
-  .today .flow span.on { color: var(--text); font-weight: 800; font-size: 17px; }
+  .today .flow span.on { color: var(--text); font-weight: 800; font-size: 18px; }
   .today .flow span.on::before { width: 24px; height: 24px; top: -2px; margin-left: -18px; border-width: 6px; box-shadow: 0 0 0 4px var(--bg); }
   .today .plan b, .today.go .plan b { font-weight: 900; letter-spacing: -.05em; }
   .today.go .today-go { background: var(--route); color: var(--on-primary); border-radius: 14px; }
@@ -48,7 +50,7 @@
   /* ---- DAY 노선: 다섯 역마다 꺾여 이어지는 선. 다 배운 역은 채워지고, 지금 역은 크게 ---- */
   .home-days { display: block; }
   #home-days { background: none; padding: 6px 0 4px; }
-  #home-days .hd-head .label { font-size: 17px; font-weight: 800; color: var(--text); }
+  #home-days .hd-head .label { font-size: 18px; font-weight: 800; color: var(--text); }
   .hd-grid { --n: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 6px 0; }
   .hd-day { position: relative; isolation: isolate; height: 66px; aspect-ratio: auto; padding: 36px 0 0; background: none; border-radius: 0; box-shadow: none !important; font-size: 14px; font-weight: 700; color: var(--muted); overflow: visible; }
   /* 역과 다음 역 사이 선 */
@@ -59,7 +61,7 @@
   .hd-day.full::after { border-color: var(--route); }
   .hd-day.dense::after { background: var(--route); box-shadow: inset 0 0 0 2px var(--bg); }
   .hd-day.now { color: var(--on-primary); font-weight: 800; }
-  .hd-day.now { padding-top: 0; align-items: flex-start; display: flex; justify-content: center; font-size: 15px; line-height: 42px; }
+  .hd-day.now { padding-top: 0; align-items: flex-start; display: flex; justify-content: center; font-size: 16px; line-height: 42px; }
   .hd-day.now::after { width: 42px; height: 42px; top: 0; margin-left: -21px; border: 0; background: var(--route); box-shadow: 0 0 0 5px var(--bg); }
   .hd-day.solo::after { border-color: var(--solo-field); background: var(--solo-field); }
   .hd-day:last-child::before { content: none; }
@@ -134,6 +136,15 @@
   .word-card .qw { position: relative; max-width: calc(100% - 24px); padding: .34em .62em; border: 9px solid var(--route); border-radius: 99px; background: var(--bg); }
   .word-card .pron { position: relative; background: var(--bg); padding: 0 8px; }
   #quiz .word-card .speak { background: var(--card); color: var(--text2); }
+  /* 다음 단어로 가는 동안(app.js railRide): 단어 칸 전체를 지도(캔버스)가 대신 그리고, 닿으면 이 이름판이 그 자리를 이어받음 */
+  .rail-go { position: absolute; top: 0; -webkit-mask-image: linear-gradient(transparent, #000 32px calc(100% - 32px), transparent); mask-image: linear-gradient(transparent, #000 32px calc(100% - 32px), transparent); }
+  #quiz .word-card.moving::before, .word-card.moving > :is(.qw, .pron) { visibility: hidden; }
+  /* 예문 문제끼리, 또는 예문과 단어 문제 사이(app.js ride): 문제가 통째로 이어서 지나감 */
+  .quiz-body.riding { clip-path: inset(-100vh calc(-1 * var(--ride-gut, 0px))); }
+  .q-ride { position: fixed; z-index: 0; margin: 0 !important; pointer-events: none; }
+  .q-ride *, .q-ride .blank.filled, .q-ride .sent { animation: none !important; }
+  #quiz .q-ride .word-card { background: none; } #quiz .q-ride .word-card::before { content: none; } #quiz .q-ride .word-card .speak { visibility: hidden; }
+  .ride-stop { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--bg); }
 
   /* ---- 정답 시트 ---- */
   .sheet-inner { border-top: 12px solid var(--route); border-radius: 0; padding-top: 6px; }
@@ -162,11 +173,11 @@
     .today .today-head { grid-column: 2; grid-row: 1; align-self: end; }
     .today.sweep-mode .today-head { align-self: stretch; }
     &.sweep-on #home > .top { position: absolute; }
-    .today .flow { grid-column: 2; grid-row: 2; margin: 14px calc(-1 * var(--gut)) 0 0; font-size: 17px; }
+    .today .flow { grid-column: 2; grid-row: 2; margin: 14px calc(-1 * var(--gut)) 0 0; font-size: 18px; }
     .today .flow::before { height: 18px; top: 9px; }
     .today .flow span { padding-top: 48px; }
     .today .flow span::before { width: 18px; height: 18px; top: 5px; margin-left: -13px; }
-    .today .flow span.on { font-size: 21px; }
+    .today .flow span.on { font-size: 20px; }
     .today .flow span.on::before { width: 32px; height: 32px; top: -4px; margin-left: -22px; }
     .today > [id^="stage-"]:not([hidden]) { grid-column: 1; grid-row: 1 / span 3; margin: 0; }
     .today #today-note { grid-column: 2; grid-row: 3; margin-top: 12px; }
@@ -189,7 +200,7 @@
     .hd-day { height: clamp(74px, 9.4vh, 116px); font-size: 18px; padding-top: 46px; }
     .hd-day::before { height: 16px; top: 16px; }
     .hd-day::after { width: 18px; height: 18px; top: 11px; margin-left: -14px; border-width: 5px; }
-    .hd-day.now { font-size: 21px; line-height: 56px; }
+    .hd-day.now { font-size: 20px; line-height: 56px; }
     .hd-day.now::after { width: 56px; height: 56px; top: -4px; margin-left: -28px; } .hd-day.now { line-height: 49px; }
     .days:not(.heat):not(.lines) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 13), auto); }
     .days:not(.heat):not(.lines) .day { min-height: clamp(62px, 6.9vh, 88px); }
@@ -222,14 +233,26 @@
     .days:not(.heat):not(.lines) { grid-template-columns: repeat(3, minmax(0, 1fr)); --rows: 9; }
     .days:not(.heat):not(.lines) .day { min-height: clamp(62px, 9.2vh, 96px); }
   }
-  /* 가로 문제: 보기 넷이 세로 선 위의 역 */
+  /* 한 기둥 문제(세로 큰 아이패드 · 가로에서 앱 키보드): 노선이 화면 끝에서 끝까지 이어지게 칸 옆 여백(--gut)을 화면 끝까지로 */
+  @media (min-width: 821px) and (orientation: portrait) { &:not(.desk) #quiz { --gut: max(28px, calc((100vw - 764px) / 2)); max-width: none !important; padding-left: var(--gut); padding-right: var(--gut); } }
+  @media (min-width: 821px) and (orientation: landscape) { &:not(.desk) #quiz.kb-mode { --gut: max(28px, calc((100vw - 764px) / 2)); max-width: none !important; padding-left: var(--gut); padding-right: var(--gut); } }
+  /* 아이패드 가로 문제: 보기 넷은 세로 노선의 역. 단어 문제의 노선은 화면 왼쪽 끝에서 들어와 그 세로 노선에 이어짐 */
   @media (min-width: 1000px) and (orientation: landscape) {
-    &:not(.desk) #quiz.active:not(.kb-mode) .choice { background: none; border-radius: 0; margin: 0; min-height: 84px; }
-    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions { gap: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) { --out: max(var(--gut), calc((100vw - 1320px) / 2 + var(--gut))); --join: 63px; } /* --join: 단어 칸 끝 → 세로 노선(칸 사이 36 + 왼쪽 26, 1px 겹침) */
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-body { display: flex; flex-direction: column; }
+    &:not(.desk) #quiz.active:not(.kb-mode) #q-sentences { margin-block: auto; }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-body:has(.word-card) { margin-left: calc(-1 * var(--out)); margin-right: calc(-1 * var(--join)); padding: 0 var(--join) 0 var(--out) !important; }
+    &:not(.desk) #quiz.active:not(.kb-mode) #q-sentences:has(> .word-card) { flex: 1 0 auto; display: flex; flex-direction: column; margin-block: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .word-card { flex: 1; min-height: 0; margin-bottom: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .word-card::before { left: calc(-1 * var(--out)); right: calc(-1 * var(--join)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .sent .en { font-size: calc(30px * var(--fz)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .sent .ko { font-size: calc(20px * var(--fz)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions:has(.choice) { position: relative; align-self: stretch; justify-content: center; gap: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions:has(.choice) .pin-row { position: absolute; right: 0; bottom: calc(env(safe-area-inset-bottom) + 20px); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice { isolation: isolate; flex: 1 1 0; min-height: 72px; max-height: min(128px, calc((100dvh - 296px) / 4)); margin: 0; background: none; border-radius: 0; }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice::after { content: ""; position: absolute; z-index: -1; left: 26px; top: 0; bottom: 0; width: 10px; background: var(--route); }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice:first-of-type::after { top: 50%; }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice:last-of-type::after { bottom: 50%; }
-    &:not(.desk) #quiz.active:not(.kb-mode) .choice { isolation: isolate; }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice::before { width: 20px; height: 20px; left: 17px; margin-top: -14px; }
   }
 

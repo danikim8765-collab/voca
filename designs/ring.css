@@ -37,23 +37,23 @@
   #card-today:not(.sweep-mode)::after { background: radial-gradient(circle at 34px 34px, var(--desk) 9px, transparent 9.7px), var(--paper); }
   .today-head::before { content: ""; position: absolute; z-index: 2; left: -5px; top: -28px; width: 42px; height: 62px; border: 6px solid var(--metal); border-radius: 50%; box-sizing: border-box; clip-path: polygon(0 0, 100% 0, 100% 78%, 56% 78%, 56% 100%, 0 100%); transform: rotate(-10deg); pointer-events: none; }
   .today .today-head { padding-left: 46px; }
-  .today .today-head .label { opacity: 1; font-size: 21px; }
+  .today .today-head .label { opacity: 1; font-size: 20px; }
   .today .flow { padding-left: 46px; opacity: 1; } .today .flow span { opacity: 1; color: var(--muted); } .today .flow span.on { color: var(--ink); }
   .today .plan { justify-content: center; text-align: center; margin-top: 8px; }
   .today .plan b, .today.go .plan b { font-size: var(--num, 178px); line-height: .86; margin: 0 0 6px; letter-spacing: -.02em; }
-  .today .plan > div, .today .plan > .editable { font-size: 19px; text-align: center; }
-  .today.go .today-go { flex: 1 1 100%; justify-content: center; margin: 14px 0 0; min-height: 60px; border-radius: 14px; background: var(--sun); color: #2b2200; font-size: 22px; }
+  .today .plan > div, .today .plan > .editable { font-size: 20px; text-align: center; }
+  .today.go .today-go { flex: 1 1 100%; justify-content: center; margin: 14px 0 0; min-height: 60px; border-radius: 14px; background: var(--sun); color: #2b2200; font-size: 24px; }
   .today #today-note { opacity: 1; color: var(--text2); text-align: center; }
   .today .btn.primary:not(.stretch) { background: var(--sun); color: #2b2200; }
   .today .seg button.on { background: var(--primary); color: var(--on-primary); }
   #card-today.sweep-mode.go { --go-fg: #ffffff; background: var(--go-bg); } .sweep-mode .today-head::before { content: none; } .sweep-mode .today-head, .sweep-mode .flow { padding-left: 0 !important; }
 
-  .prog-num b { font-size: 36px; } .plan-sum-range { font-size: 23px; }
+  .prog-num b { font-size: 36px; } .plan-sum-range { font-size: 24px; }
   .bar, .bar-fill { border-radius: 99px; } .bar-fill { background: var(--sun); } #prog-card .bar { height: 10px; }
   #wrong-count { background: var(--sun); color: #2b2200; }
 
   /* ---- DAY: 작은 카드 ---- */
-  .home-days { display: block; } #home-days { background: none; padding: 8px 0; } #home-days .hd-head .label { font-size: 19px; }
+  .home-days { display: block; } #home-days { background: none; padding: 8px 0; } #home-days .hd-head .label { font-size: 20px; }
   .hd-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
   .hd-day { aspect-ratio: auto; height: 60px; padding: 8px 0 0; border-radius: 9px; font-size: 20px; box-shadow: none !important; isolation: isolate; overflow: hidden; color: var(--ink); background: var(--paper); }
   .hd-day::before { inset: 0; border-radius: inherit; opacity: 1; z-index: -1; background: radial-gradient(circle at 50% 10px, var(--desk) 3.6px, transparent 4.2px), linear-gradient(0deg, var(--done-c) calc(var(--p, 0) * 100%), transparent 0); }
@@ -117,13 +117,13 @@
     /* 총정리 기간의 모드 홈도 카드가 로고 아래에 놓임 (안 그러면 흰 카드가 흰 로고를 덮음) */
     &:not([data-view="sweep"]) #home .home-main { --hero: 44%; padding-left: var(--gut); padding-top: calc(env(safe-area-inset-top) + 88px); gap: 14px; grid-template-columns: calc(var(--hero) - 28px) minmax(0, 1fr) minmax(0, 1fr); }
     &:not([data-view="sweep"]) #home .home-main > #card-today { margin: 14px 26px 0 0; top: calc(env(safe-area-inset-top) + 102px); height: calc(100dvh - env(safe-area-inset-top) - 162px); overflow: visible; padding: 24px 26px 26px; }
-    .today .today-head, .today .flow { padding-left: 56px; } .today .today-head .label { font-size: 26px; }
+    .today .today-head, .today .flow { padding-left: 56px; } .today .today-head .label { font-size: 24px; }
     #card-today:not(.sweep-mode)::after { background: radial-gradient(circle at 44px 46px, var(--desk) 13px, transparent 13.7px), var(--paper); } #card-today:not(.sweep-mode)::before { transform-origin: 44px 46px; transform: rotate(2.4deg); }
     .today-head::before { left: -13px; top: -46px; width: 62px; height: 92px; border-width: 8px; }
     .today .plan b, .today.go .plan b { font-size: var(--num, clamp(210px, 27vw, 330px)); } .today .plan:has(> :nth-child(2)) { --num: clamp(90px, 11vw, 130px); }
-    .today .plan > div, .today .plan > .editable { font-size: 24px; } .today.go .today-go { font-size: 28px; border-radius: 18px; }
+    .today .plan > div, .today .plan > .editable { font-size: 24px; } .today.go .today-go { font-size: 30px; border-radius: 18px; }
     .hd-day { height: clamp(62px, 8.6vh, 112px); font-size: 24px; border-radius: 12px; padding-top: 12px; } .hd-day::before { background: radial-gradient(circle at 50% 13px, var(--desk) 4.6px, transparent 5.2px), linear-gradient(0deg, var(--done-c) calc(var(--p, 0) * 100%), transparent 0); }
-    .days:not(.heat):not(.lines) .day { border-radius: 16px; padding-top: 34px; } .days:not(.heat):not(.lines) .day::before { top: 12px; width: 13px; height: 13px; } .day b { font-size: 23px; }
+    .days:not(.heat):not(.lines) .day { border-radius: 16px; padding-top: 34px; } .days:not(.heat):not(.lines) .day::before { top: 12px; width: 13px; height: 13px; } .day b { font-size: 24px; }
     #settings .set-tabs button.on { background: var(--sun); color: #2b2200; box-shadow: none; border-radius: 12px; } #settings .set-tabs { background: none; }
     #quiz .sent { padding: 28px 30px 28px 66px; background: radial-gradient(circle at 34px 40px, var(--desk) 10px, transparent 10.7px), var(--paper); }
     &:root[data-quiz="read"] #quiz #q-sentences.answered .sent:not(.word-card) { background: radial-gradient(circle at 34px 40px, var(--desk) 10px, transparent 10.7px), var(--paper); }
