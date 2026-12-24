@@ -430,6 +430,7 @@ function mv() {
     reduce: !!(reduceMq && reduceMq.matches),
     ease: v('--ease') || 'ease-out', exit: v('--ease-exit') || 'ease-in',
     tIn: ms('--t-in'), move: ms('--t-move'), out: ms('--t-out'), moveOut: ms('--t-move-out'), rise: ms('--rise'), shift: ms('--shift'),
+    ride: ms('--t-ride'), easeRide: v('--ease-ride') || 'ease-in-out',
   });
 }
 const canAnimate = el => !!(el && el.animate && el.isConnected);
@@ -7047,17 +7048,78 @@ function quitQuiz() {
 function next() {
   if (!session) return;
   if (backFrom && backFrom.s === session) { backToNow(); return; }
-  const fromAns = !!(q && q.answered);
+  const fromAns = !!(q && q.answered), was = fromAns ? rideFrom() : null;
   if (fromAns) prevQ = { s: session, q: keepView(q) };
   if (session.pos >= session.queue.length) finishSession();
-  else { renderQuestion(); if (fromAns) enterQuestion(); }
+  else { renderQuestion(); if (fromAns) enterQuestion(false, was); }
 }
 // 다음 문제: 정답 시트가 내려가는 동안 새 문제가 오른쪽에서 이어서 들어옴 (내용이 뚝 바뀌지 않게). 앞 문제를 다시 볼 땐 왼쪽에서
-function enterQuestion(back = false) {
+function enterQuestion(back = false, was = null) {
   if (current !== 'quiz') return;
   const m = mv(), o = { x: back ? -m.shift : m.shift, dur: m.move };
+  if (was) {
+    for (const k of $('.quiz-body').children) if (k.id !== 'q-sentences') enterAnim(k, o);
+    enterAnim($('#q-actions'), o);
+    ride(was, back ? -1 : 1);
+    return;
+  }
   enterAnim($('.quiz-body'), o);
   enterAnim($('#q-actions'), o);
+}
+
+// 디자인 '노선도'의 다음 문제 (2026-12-24 사용자 요청): 뚝 바뀌지 않고 전철이 다음 역으로 가듯 지나감.
+// 단어 모드는 선이 그대로 있고 앞 단어(역)가 빠지는 만큼 다음 단어가 들어옴. 예문 모드는 선이 없어서 예문이 통째로 이어서 지나감.
+// 보기는 바로 누를 수 있게 다른 디자인처럼 짧게 들어옴. 새 문제를 그리기 전에 rideFrom으로 앞 문제를 떠 두고, 그린 뒤 ride
+let riding = null;
+function endRide() {
+  if (!riding) return;
+  const r = riding;
+  riding = null;
+  for (const a of r.anims) a.cancel();
+  r.ghost.remove();
+  $('.quiz-body').classList.remove('riding');
+  $('.quiz-body').style.removeProperty('--ride-gut');
+}
+const midY = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+function rideFrom() {
+  endRide();
+  const box = $('#q-sentences');
+  if (document.documentElement.dataset.design !== 'route' || current !== 'quiz' || mv().reduce || !canAnimate(box)) return null;
+  const at = box.getBoundingClientRect(), card = box.querySelector('.word-card'), qw = card && card.querySelector('.qw');
+  if (!at.width || !at.height) return null;
+  const ghost = box.cloneNode(true); // 같은 id라 같은 CSS를 받음. 원본 뒤에 넣어서 $()는 원본을 먼저 찾음
+  ghost.classList.add('q-ride');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  Object.assign(ghost.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px' });
+  return { ghost, line: qw ? midY(card) : null, half: qw ? qw.offsetWidth / 2 : 0 };
+}
+function ride({ ghost, line, half }, dir) {
+  const m = mv(), body = $('.quiz-body'), box = $('#q-sentences'), card = box.querySelector('.word-card'), qw = card && card.querySelector('.qw');
+  // 선이 보이는 데까지만 지나감: 보통은 화면 끝(--gut)까지, 아이패드 가로는 글 칸 안에서만 스크롤돼 그 칸까지
+  const inner = getComputedStyle(body).overflowX !== 'visible';
+  const gut = inner ? 0 : parseFloat(getComputedStyle($('#quiz')).getPropertyValue('--gut')) || 0, w = body.clientWidth + gut * 2;
+  body.style.setProperty('--ride-gut', gut + 'px');
+  const onLine = line !== null && !!qw, dy = onLine ? midY(card) - line : 0; // 채점 줄이 없어지며 선이 조금 올라가는 만큼 같이 움직임
+  const o = { duration: m.ride, easing: m.easeRide }, from = (x, y) => [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }];
+  const anims = [];
+  if (onLine) {
+    const gap = w - half - qw.offsetWidth / 2; // 두 역 사이 선의 길이. 좁으면 작은 역은 뺌
+    if (gap > 90) {
+      const stop = el('i', 'ride-stop');
+      stop.style.transform = `translateX(${dir * (half + gap / 2)}px)`;
+      ghost.querySelector('.word-card').append(stop);
+    }
+    if (dy) anims.push(card.animate(from(0, -dy), o));
+    for (const k of card.children) if (!k.matches('.speak')) anims.push(k.animate(from(dir * w, 0), o));
+  } else anims.push(box.animate(from(dir * w, 0), o));
+  body.append(ghost);
+  body.classList.add('riding');
+  const out = ghost.animate([{ transform: 'none' }, { transform: `translate(${-dir * w}px, ${dy}px)` }], { ...o, fill: 'forwards' });
+  anims.push(out);
+  const me = (riding = { ghost, anims });
+  out.onfinish = () => { if (riding === me) endRide(); };
+  anims.forEach(playNext);
 }
 
 // ---------- 앞 문제 다시 보기 (← 키, 설정 > 단축키) ----------
@@ -7083,13 +7145,14 @@ function goBack() {
   if (!q.answered && (q.usedHint || q.letterHint || (q.typing && q.typing.get && q.typing.get()))) { toast('푸는 중엔 앞 문제로 못 가요'); return true; }
   if (window.speechSynthesis) speechSynthesis.cancel();
   const cur = q.answered ? keepView(q) : q;
+  const was = rideFrom();
   backFrom = { s: session, q: cur };
   drawAnswered(prevQ.q);
   $('#quiz').classList.add('looking-back');
   $('#q-back').hidden = false;
   $('#btn-next').textContent = '지금 문제로';
   window.scrollTo(0, 0);
-  enterQuestion(true);
+  enterQuestion(true, was);
   return true;
 }
 function endBack() {
@@ -7099,13 +7162,13 @@ function endBack() {
   $('#btn-next').textContent = '계속하기';
 }
 function backToNow() {
-  const cur = backFrom && backFrom.q;
+  const cur = backFrom && backFrom.q, was = rideFrom();
   endBack();
   if (window.speechSynthesis) speechSynthesis.cancel();
   // 답하기 전이던 문제는 처음 모습으로 (4지선다 보기는 session.opts, 유반의어 문제는 synKept로 같게)
   if (cur && cur.answered) drawAnswered(cur); else renderQuestion();
   window.scrollTo(0, 0);
-  enterQuestion();
+  enterQuestion(false, was);
 }
 // 답한 문제를 답한 직후 모습으로 다시 그림 (소리·진동·자동 발음 없이)
 function drawAnswered(x) {

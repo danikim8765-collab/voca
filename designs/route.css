@@ -134,6 +134,12 @@
   .word-card .qw { position: relative; max-width: calc(100% - 24px); padding: .34em .62em; border: 9px solid var(--route); border-radius: 99px; background: var(--bg); }
   .word-card .pron { position: relative; background: var(--bg); padding: 0 8px; }
   #quiz .word-card .speak { background: var(--card); color: var(--text2); }
+  /* 다음 단어로 가는 동안(app.js ride): 선은 그대로 있고 앞 역이 빠지며 다음 역이 들어옴. 사이에 작은 역 하나가 지나감 */
+  .quiz-body.riding { clip-path: inset(-100vh calc(-1 * var(--ride-gut, 0px))); }
+  .q-ride { position: fixed; z-index: 0; margin: 0 !important; pointer-events: none; }
+  .q-ride *, .q-ride .blank.filled, .q-ride .sent { animation: none !important; }
+  #quiz .q-ride .word-card { background: none; } #quiz .q-ride .word-card::before { content: none; } #quiz .q-ride .word-card .speak { visibility: hidden; }
+  .ride-stop { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--bg); }
 
   /* ---- 정답 시트 ---- */
   .sheet-inner { border-top: 12px solid var(--route); border-radius: 0; padding-top: 6px; }
