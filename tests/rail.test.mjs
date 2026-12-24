@@ -69,3 +69,12 @@ test('카드 모음: 새것부터, 같은 학습은 한 장, 고장 난 건 버�
 test('노선 카드 파일이 오프라인 저장 목록에 있음', () => {
   for (const f of ['js/rail.js', 'js/rail-cam.js', 'designs/station.css']) assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'${f}'`));
 });
+
+test('다음 역으로 가는 시간: 이웃 < 줄 바뀜 < 먼 역', async () => {
+  const { travelTime } = await import('../js/rail-cam.js');
+  const M = { cols: 3 };
+  assert.equal(travelTime(M, 0, 1, 640), 640);
+  assert.equal(travelTime(M, 1, 0, 640), 640);
+  assert.ok(travelTime(M, 2, 3, 640) > 640);
+  assert.ok(travelTime(M, 0, 9, 640) > travelTime(M, 2, 3, 640));
+});

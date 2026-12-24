@@ -233,14 +233,26 @@
     .days:not(.heat):not(.lines) { grid-template-columns: repeat(3, minmax(0, 1fr)); --rows: 9; }
     .days:not(.heat):not(.lines) .day { min-height: clamp(62px, 9.2vh, 96px); }
   }
-  /* 가로 문제: 보기 넷이 세로 선 위의 역 */
+  /* 한 기둥 문제(세로 큰 아이패드 · 가로에서 앱 키보드): 노선이 화면 끝에서 끝까지 이어지게 칸 옆 여백(--gut)을 화면 끝까지로 */
+  @media (min-width: 821px) and (orientation: portrait) { &:not(.desk) #quiz { --gut: max(28px, calc((100vw - 764px) / 2)); max-width: none !important; padding-left: var(--gut); padding-right: var(--gut); } }
+  @media (min-width: 821px) and (orientation: landscape) { &:not(.desk) #quiz.kb-mode { --gut: max(28px, calc((100vw - 764px) / 2)); max-width: none !important; padding-left: var(--gut); padding-right: var(--gut); } }
+  /* 아이패드 가로 문제: 보기 넷은 세로 노선의 역. 단어 문제의 노선은 화면 왼쪽 끝에서 들어와 그 세로 노선에 이어짐 */
   @media (min-width: 1000px) and (orientation: landscape) {
-    &:not(.desk) #quiz.active:not(.kb-mode) .choice { background: none; border-radius: 0; margin: 0; min-height: 84px; }
-    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions { gap: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) { --out: max(var(--gut), calc((100vw - 1320px) / 2 + var(--gut))); --join: 63px; } /* --join: 단어 칸 끝 → 세로 노선(칸 사이 36 + 왼쪽 26, 1px 겹침) */
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-body { display: flex; flex-direction: column; }
+    &:not(.desk) #quiz.active:not(.kb-mode) #q-sentences { margin-block: auto; }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-body:has(.word-card) { margin-left: calc(-1 * var(--out)); margin-right: calc(-1 * var(--join)); padding: 0 var(--join) 0 var(--out) !important; }
+    &:not(.desk) #quiz.active:not(.kb-mode) #q-sentences:has(> .word-card) { flex: 1 0 auto; display: flex; flex-direction: column; margin-block: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .word-card { flex: 1; min-height: 0; margin-bottom: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .word-card::before { left: calc(-1 * var(--out)); right: calc(-1 * var(--join)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .sent .en { font-size: calc(30px * var(--fz)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .sent .ko { font-size: calc(20px * var(--fz)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions:has(.choice) { position: relative; align-self: stretch; justify-content: center; gap: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions:has(.choice) .pin-row { position: absolute; right: 0; bottom: calc(env(safe-area-inset-bottom) + 20px); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice { isolation: isolate; flex: 1 1 0; min-height: 72px; max-height: min(128px, calc((100dvh - 296px) / 4)); margin: 0; background: none; border-radius: 0; }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice::after { content: ""; position: absolute; z-index: -1; left: 26px; top: 0; bottom: 0; width: 10px; background: var(--route); }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice:first-of-type::after { top: 50%; }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice:last-of-type::after { bottom: 50%; }
-    &:not(.desk) #quiz.active:not(.kb-mode) .choice { isolation: isolate; }
     &:not(.desk) #quiz.active:not(.kb-mode) .choice::before { width: 20px; height: 20px; left: 17px; margin-top: -14px; }
   }
 

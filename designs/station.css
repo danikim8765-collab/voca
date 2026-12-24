@@ -116,8 +116,26 @@
     .res-cheer:has(.rail-crowd) { padding-bottom: calc(var(--tac) + 88px) !important; } .rail-crowd { --man-h: 52px; left: 32px; right: 32px; } .rail-crowd .rail-man { flex-basis: 36px; }
   }
   @media (min-width: 1000px) and (orientation: landscape) {
-    &:not(.desk) #quiz.active:not(.kb-mode) .word-card::before { left: 0; right: 0; }
+    &:not(.desk) #quiz.active.kb-mode { --man-h: 48px; --land: 14px; }
+    &:not(.desk) #quiz.active.kb-mode .word-card { min-height: 0; padding: 48px 0 calc(var(--land) + var(--tac) + var(--man-h) + 8px); }
+    /* 가로 문제: 승강장 바닥이 화면 끝에서 끝까지, 보기는 가운데 높이 */
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-body { display: flex; flex-direction: column; }
+    &:not(.desk) #quiz.active:not(.kb-mode) #q-sentences { margin-block: auto; }
+    &:not(.desk) #quiz.active:not(.kb-mode) #q-sentences:has(> .word-card) { flex: 1 0 auto; display: flex; flex-direction: column; margin-block: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .word-card { flex: 1; min-height: 0; margin-bottom: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode):has(#q-sentences > .word-card) { padding-bottom: 0; }
+    &:not(.desk) #quiz.active:not(.kb-mode) .word-card::before { content: none; }
+    &:not(.desk) #quiz.active:not(.kb-mode):has(#q-sentences > .word-card)::before { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--tac) + var(--land)); background: linear-gradient(var(--floor), var(--floor)) 0 100% / 100% var(--land) no-repeat, var(--tactile); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .sent .en { font-size: calc(30px * var(--fz)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .sent .ko { font-size: calc(20px * var(--fz)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions:has(.choice) { position: relative; align-self: stretch; justify-content: center; padding: 0 0 calc(var(--tac) + var(--land)); }
+    &:not(.desk) #quiz.active:not(.kb-mode) > .quiz-actions:has(.choice) .pin-row { position: absolute; right: 0; bottom: calc(var(--tac) + var(--land) + 16px); }
+    &:not(.desk) #quiz.active:not(.kb-mode) .choice { flex: 1 1 0; min-height: 72px; max-height: min(104px, calc((100dvh - 340px) / 4)); }
   }
+
+  /* 한 기둥 문제(세로 큰 아이패드 · 가로에서 앱 키보드): 바닥이 화면 끝에서 끝까지 이어지게 칸 옆 여백(--gut)을 화면 끝까지로 */
+  @media (min-width: 821px) and (orientation: portrait) { &:not(.desk) #quiz { --gut: max(28px, calc((100vw - 764px) / 2)); max-width: none !important; padding-left: var(--gut); padding-right: var(--gut); } }
+  @media (min-width: 821px) and (orientation: landscape) { &:not(.desk) #quiz.kb-mode { --gut: max(28px, calc((100vw - 764px) / 2)); max-width: none !important; padding-left: var(--gut); padding-right: var(--gut); } }
 
   /* ---- 방울 에이전트 ---- */
   --drop: var(--yel); .chat-head, .head-ext { border-color: var(--yel); }

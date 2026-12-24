@@ -123,17 +123,20 @@ export function flyIn(cv, view, i, { mapAt, aim, hold, dur, fade, ease, w, h, on
   }, start + fade, end);
 }
 
-// a번 역 → b번 역. 이웃이면 선을 따라, 멀리 있는 역(틀려서 다시 온 단어)이면 물러났다가 다가감. y0 → y1 = 선이 놓인 높이
-export const travelTime = (M, a, b, base) => base * (a === b ? 1 : Math.abs(a - b) !== 1 ? 1.5 : Math.floor(a / M.cols) === Math.floor(b / M.cols) ? 1 : 1.4);
-export function travel(cv, view, a, b, { x, y0, y1, dur, ease, w, h, end }) {
-  const clean = board(cv, w, h), { M } = view, near = Math.abs(a - b) === 1, lo = Math.min(a, b);
-  const turn = near && Math.floor(a / M.cols) !== Math.floor(b / M.cols), low = Math.max(Math.min(M.k, .9), a === b ? .8 : near ? (turn ? .62 : .84) : .42);
-  return film(t => {
-    const u = t / dur, e = ease(u), s = 1 - (1 - low) * Math.sin(Math.PI * e) ** 2, g = railGeo(M, s);
-    const at = near ? railAlong(M, g, lo, a < b ? e : 1 - e) : mix2(railPos(M, g, a), railPos(M, g, b), e);
-    const plain = { [a]: 1 - span(e, 0, .3) };
-    plain[b] = Math.max(plain[b] || 0, span(e, .7, 1));
-    paint(clean(true), view, s, at, [x, mix(y0, y1, e)], w, h, plain);
+// a번 역 → b번 역. 크기는 그대로 두고 지도의 선만 따라감 (물러났다 다가가지 않음, 2026-12-24 사용자). x0,y0 → x1,y1 = 떠날 때와 닿을 때 그 역의 화면 자리
+// 이웃 역이면 지도 그대로(줄 끝이면 굽은 선을 돌아서), 멀리 있는 역(틀려서 다시 온 단어)이면 사이 역 몇 개만 지나치는 급행
+const isNext = (a, b) => Math.abs(a - b) === 1;
+export const travelTime = (M, a, b, base) => base * (!isNext(a, b) ? (a === b ? 1 : 1.6) : Math.floor(a / M.cols) === Math.floor(b / M.cols) ? 1 : 1.5);
+function express({ M, st, C }, a, b) {
+  const d = b < a ? -1 : 1, seq = a === b ? [a, b] : [...new Set([a, a + d, b - d, b])], left = (Math.floor(a / M.cols) % 2 ? -d : d) < 0;
+  if (left) seq.reverse();
+  return { view: { M: { ...M, pills: seq.map(i => M.pills[i]), cols: seq.length, rows: 1 }, st: seq.map(i => st[i]), C }, from: left ? seq.length - 1 : 0, to: left ? 0 : seq.length - 1 };
+}
+export function travel(cv, view, a, b, { x0, x1, y0, y1, dur, ease, w, h, end }) {
+  const clean = board(cv, w, h), t = isNext(a, b) ? { view, from: a, to: b } : express(view, a, b), { M } = t.view, g = railGeo(M, 1), p0 = railPos(M, g, t.from), p1 = railPos(M, g, t.to);
+  return film(ms => {
+    const e = ease(ms / dur), at = isNext(a, b) ? railAlong(M, g, Math.min(a, b), a < b ? e : 1 - e) : mix2(p0, p1, e);
+    paint(clean(true), t.view, 1, at, [mix(x0, x1, e), mix(y0, y1, e)], w, h, { [t.from]: 1 - span(e, 0, .3), [t.to]: span(e, .7, 1) });
   }, dur, end);
 }
 

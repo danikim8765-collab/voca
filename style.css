@@ -3809,6 +3809,17 @@ body[data-screen="list"] .list { margin-bottom: 70px; }
 .rail-more { padding: 0 4px 16px; font-size: 16px; }
 .rail-more .rail-mean { white-space: pre-line; color: var(--text2); }
 .rail-more p { margin: 0; } .rail-more .en { margin-top: 10px; } .rail-more .ko { margin-top: 2px; color: var(--muted); font-size: var(--fs-15); }
+@media (min-width: 1000px) and (orientation: landscape) { /* 가로: 왼쪽 노선도 | 오른쪽 숫자 · 단어 */
+  #result.active:has(> .res-rail:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto auto 1fr auto; column-gap: 24px; max-width: 1240px; }
+  #result.active:has(> .res-rail:not([hidden])) > * { grid-column: 2; min-width: 0; }
+  #result.active:has(> .res-rail:not([hidden])) > :is(.top, .sticky-bottom) { grid-column: 1 / -1; }
+  #result.active > .res-rail:not([hidden]) ~ .sticky-bottom { --bar-w: 1216px; }
+  #result.active > .res-rail:not([hidden]) { grid-column: 1; grid-row: 2 / span 3; align-self: start; }
+  #railbox .dialog-card { width: 100%; max-width: 1040px; }
+  #railbox-body { display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 32px; }
+  #railbox .rail-map { width: 100%; max-width: none; }
+  #railbox .rail-list { grid-column: 2; grid-row: 1 / -1; max-height: calc(100dvh - 150px); overflow-y: auto; }
+}
 /* 시작 · 끝의 카메라 (app.js railIntro · railOutro, js/rail-cam.js) */
 .rail-zoom { position: fixed; inset: 0; z-index: 20; overflow: hidden; touch-action: none; }
 .rail-zoom canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
