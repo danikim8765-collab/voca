@@ -13,7 +13,7 @@
     font: ['sans', 'serif'],               // 영어 예문 글꼴
     react: ['calm', 'mid', 'fun'],         // 정답 반응
     kb: ['s', 'm', 'l'],                   // 앱 키보드 키 높이
-    days: ['grid', 'lines', 'heat'],       // 홈 DAY별 진도: 격자 · 줄 막대 · 잔디
+    days: ['grid', 'lines', 'heat', 'card'], // 진도 탭 보기: 격자 · 줄 막대 · 잔디 · 노선 카드
     quiz: ['card', 'read'],                // 문제 화면: 기본(예문 카드) · 읽기 중심(카드 없이 큰 예문, 보기는 아래)
   };
   var HIDE = ['coach', 'plan', 'practice', 'book', 'days']; // 홈에서 숨길 수 있는 덩어리 ('오늘' 카드는 늘 보임)

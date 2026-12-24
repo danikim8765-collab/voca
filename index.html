@@ -204,15 +204,18 @@
   <!-- 진도 탭: DAY별 진도 (박스를 누르면 그 DAY 단어장, 밀면 유반의어 테스트·학습) -->
   <section id="days" class="screen">
     <header class="top">
-      <h1>DAY별 진도</h1>
+      <h1 id="days-title">DAY별 진도</h1>
       <div class="seg mini" id="seg-days" role="group" aria-label="진도 보기 방식">
         <button data-v="grid" data-icon="grid" aria-label="격자" title="격자"></button>
         <button data-v="lines" data-icon="lines" aria-label="줄 막대" title="줄 막대"></button>
         <button data-v="heat" data-icon="heat" aria-label="잔디" title="잔디"></button>
+        <button data-v="card" data-icon="card" aria-label="노선 카드" title="노선 카드" hidden></button>
       </div>
     </header>
     <div class="home-side">
       <div class="days" id="day-grid"></div>
+      <!-- 노선 카드: 디자인 '노선도'로 끝낸 학습이 한 장씩 모임 (app.js renderRailCards) -->
+      <div class="rail-cards" id="rail-cards" hidden></div>
       <div class="heat-legend" id="heat-legend" hidden><span>적게</span><i style="opacity:.15"></i><i style="opacity:.45"></i><i style="opacity:.96"></i><span>많이 외움</span></div>
     </div>
   </section>
@@ -440,6 +443,7 @@
   <!-- 결과 -->
   <section id="result" class="screen">
     <header class="top"><h1 id="res-title">학습 끝</h1></header>
+    <div class="res-rail" id="res-rail" hidden></div>
     <div class="card center res-cheer">
       <div class="res-buddy" id="res-buddy" hidden></div>
       <div class="res-say" id="res-say" role="status" hidden></div>
@@ -924,6 +928,14 @@ give up — she refused to give up her dream</pre>
         <div class="tour-dots" id="tour-dots" aria-hidden="true"></div>
         <button class="btn primary small tour-next" id="tour-next" type="button">다음</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 노선 카드 한 장: 카드를 누르면 그 학습 기록 (역 = 단어, app.js openRailCard) -->
+  <div class="dialog" id="railbox" role="dialog" aria-modal="true" aria-labelledby="railbox-title" hidden>
+    <div class="dialog-card sched-card">
+      <div class="sched-head"><b class="dlg-title" id="railbox-title"></b><button class="icon-btn" id="railbox-close" type="button" aria-label="닫기" data-icon="close"></button></div>
+      <div id="railbox-body"></div>
     </div>
   </div>
 

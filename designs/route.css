@@ -140,6 +140,12 @@
   .q-ride *, .q-ride .blank.filled, .q-ride .sent { animation: none !important; }
   #quiz .q-ride .word-card { background: none; } #quiz .q-ride .word-card::before { content: none; } #quiz .q-ride .word-card .speak { visibility: hidden; }
   .ride-stop { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--bg); }
+  /* 처음 맞힌 단어의 역에서 내린 사람 (app.js railOff). 옷 색은 다섯 가지를 돌아가며 */
+  --man-1: #4a5b57; --man-2: #2f6fb0; --man-3: #a5672c; --man-4: #4f8a4a; --man-5: #8a5aa8;
+  &[data-theme="dark"] { --man-1: #a9b8b3; --man-2: #7fb4ea; --man-3: #dba46c; --man-4: #92c98c; --man-5: #c6a0e0; }
+  .rail-man { position: absolute; left: 50%; width: 20px; height: 44px; margin-left: -10px; pointer-events: none; }
+  .rail-man svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+  .rail-man.small { left: calc(var(--q, 0) * 100%); top: calc(100% + 10px); width: 9px; height: 20px; margin-left: 0; } /* 고리 가운데(막대 끝에서 4px)에 맞춤 */
 
   /* ---- 정답 시트 ---- */
   .sheet-inner { border-top: 12px solid var(--route); border-radius: 0; padding-top: 6px; }

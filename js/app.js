@@ -8,6 +8,7 @@ import {
   rankWrong, wrongCSV, restoreStats, reviveStats } from './core.js';
 import { MY_KEY, CLAUDE_PROMPT, aiAddPrompt, aiNote, queueOrder, perLimit, emptyMy, myCfg, mainOn, mainPeriod, mainSpans, unitRange, packRange, unitIn, parseUnitRange, unitRangeFromText, unitRangeLabel, waitsForRange, myId, keyOfId, parseMyText, matchRows, applyImport, myWordObjects, overlayHit, mergeMy, sameMy, exportMyCSV, myBooks, bookDates, createBook, renameBook, deleteBook, removeFromBook, cleanBookName, DEFAULT_BOOK, DEFAULT_BOOK_NAME, BOOK_NAME_MAX, cleanRestX, REST_XS, myUsage, deleteMy, editMy, MY_PRUNE, myKey, bookUnits, unitCode, unitParts, unitCmp, dayPairLabel } from './mywords.js';
 import { createSync } from './sync.js';
+import { RAIL_W, railLayout, railSvg, railStops, railCard, cleanCards, mergeCards, sameCards } from './rail.js';
 import { hangulInput, DUBEOL_ROWS, DUBEOL_SHIFT, jamoOfCode } from './hangul.js';
 import { accountApi, accountReady, adminUsers as acctAdminUsers, adminReset as acctAdminReset, signup as acctSignup, login as acctLogin, recover as acctRecover, changePassword as acctChangePw, deleteAccount as acctDelete, logout as acctLogout, passwordProblem, cleanId as acctId, ID_RE as ACCT_ID_RE } from './account.js';
 import { KEYS_KEY, KEY_ACTIONS, WHILE_ANSWERING, cleanKeys, assignKey, actionFor, keyOf, isModKey, modBase, kbTypes, isTypingKey, keyLabel, keyFromText } from './keys.js';
@@ -60,6 +61,7 @@ const ICON = {
   edit: svgIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
   grid: svgIcon('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
   lines: svgIcon('<path d="M4 6h4M11 6h9M4 12h4M11 12h6M4 18h4M11 18h8"/>'),
+  card: svgIcon('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 14.5h3.2a2 2 0 0 0 2-2v-1a2 2 0 0 1 2-2h1.8"/><circle cx="7.5" cy="14.5" r="1" fill="currentColor"/><circle cx="16.5" cy="9.5" r="1" fill="currentColor"/>'),
   heat: svgIcon('<rect x="3.5" y="3.5" width="4" height="4" rx="1"/><rect x="10" y="3.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="16.5" y="3.5" width="4" height="4" rx="1"/><rect x="3.5" y="10" width="4" height="4" rx="1" fill="currentColor"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="16.5" y="10" width="4" height="4" rx="1" fill="currentColor"/><rect x="3.5" y="16.5" width="4" height="4" rx="1"/><rect x="10" y="16.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="16.5" y="16.5" width="4" height="4" rx="1"/>'),
   down: svgIcon('<path d="m6 9 6 6 6-6"/>'),
   flag: svgIcon('<path d="M6.5 21V4.5"/><path d="M6.5 4.5c4-2 7 2 11 0v9c-4 2-7-2-11 0"/>'), // 신고 (깃대·천을 합쳐 가운데에)
@@ -396,6 +398,13 @@ const sync = createSync({
     },
     merge: (l, r) => mergeCoachData(l, r),
     same: sameCoachData,
+  }, {
+    // 노선 카드 (js/rail.js): 두 모드가 같이 씀. 한 장도 없는 기기도 받음
+    file: 'voca-cards.json',
+    get: () => ({ v: 1, cards: railCards() }),
+    set: m => { save(RAIL_KEY, m.cards); if (current === 'days') renderHome(); },
+    merge: mergeCards,
+    same: sameCards,
   }],
   // 내 단어 (voca-mywords.json): 단어마다 더 최근에 고친 쪽으로
   mine: {
@@ -430,7 +439,7 @@ function mv() {
     reduce: !!(reduceMq && reduceMq.matches),
     ease: v('--ease') || 'ease-out', exit: v('--ease-exit') || 'ease-in',
     tIn: ms('--t-in'), move: ms('--t-move'), out: ms('--t-out'), moveOut: ms('--t-move-out'), rise: ms('--rise'), shift: ms('--shift'),
-    ride: ms('--t-ride'), easeRide: v('--ease-ride') || 'ease-in-out',
+    ride: ms('--t-ride'), railHold: ms('--t-rail-hold'), easeRide: v('--ease-ride') || 'ease-in-out',
   });
 }
 const canAnimate = el => !!(el && el.animate && el.isConnected);
@@ -663,6 +672,7 @@ let current = 'home';
 function setTint(t) { if (t) document.body.dataset.tint = t; else delete document.body.dataset.tint; }
 function show(id, push = true) {
   if (id === 'home') setTint(null);
+  endRailZoom();
   if (current === 'coach' && id !== 'coach' && coachLeave) { const f = coachLeave; coachLeave = null; f(); }
   if (current === 'coach' && id !== 'coach' && dropMod) dropMod.close();
   if (id === 'quiz' && current !== 'quiz' && dropOn() && settings.coach) setTimeout(() => loadDrop().then(m => m && m.warm()), 700); // 첫 정답 시트에서 안 멈칫하게 미리
@@ -1566,10 +1576,15 @@ function renderHome() {
   const grid = $('#day-grid');
   grid.innerHTML = '';
   // 보기 방식: 격자 · 줄 막대 · 잔디 (설정은 js/look.js, 제목 옆 버튼으로 바꿈)
-  const view = LOOK.get().days;
+  const cards = railCards(), useCards = railOn() || cards.length > 0; // '노선 카드'는 노선도로 푼 학습이 모이는 곳이라, 쓸 일이 있을 때만 버튼이 보임
+  $('#seg-days [data-v="card"]').hidden = !useCards;
+  const view = LOOK.get().days === 'card' && !useCards ? 'grid' : LOOK.get().days;
   grid.className = 'days' + (view === 'grid' ? '' : ' ' + view);
   setSeg('#seg-days', view);
   $('#heat-legend').hidden = view !== 'heat';
+  $('#days-title').textContent = view === 'card' ? '노선 카드' : 'DAY별 진도';
+  grid.hidden = view === 'card';
+  renderRailCards(view === 'card' ? cards : null);
   const from = Math.min(settings.from, settings.to), to = Math.max(settings.from, settings.to);
   for (const d of days) {
     const dw = dayWords(d);
@@ -2844,7 +2859,7 @@ function quizWords(q) {
 // ---------- 에이전트가 바꿀 수 있는 설정 (설정·학습 계획 화면에 가지 않고 말로) ----------
 // 화면의 그 버튼·스위치를 대신 눌러서 바꿈 → 화면에서 바꿀 때와 똑같이 저장·동기화·다시 그리기. 고를 값의 이름도 화면 글자 그대로.
 // 새 설정이 생기면 여기에 한 줄 더하면 에이전트도 바로 다룸 (docs/기능기록서.md '에이전트가 바꾸는 설정·바로 가기')
-const segVals = sel => [...document.querySelectorAll(`${sel} button[data-v]`)].map(b => [b.dataset.v, b.textContent.trim() || b.getAttribute('aria-label') || b.dataset.v]);
+const segVals = sel => [...document.querySelectorAll(`${sel} button[data-v]`)].filter(b => !b.hidden).map(b => [b.dataset.v, b.textContent.trim() || b.getAttribute('aria-label') || b.dataset.v]);
 const pressSeg = (sel, v) => { const b = [...document.querySelectorAll(`${sel} button[data-v]`)].find(x => x.dataset.v === v); if (b) b.click(); };
 const flipSwitch = (sel, on) => { const e = $(sel); if (!e) return; e.checked = on; e.dispatchEvent(new Event('change', { bubbles: true })); };
 const ON_OFF = [['on', '켜기'], ['off', '끄기']];
@@ -5138,6 +5153,7 @@ async function startSession(mode, list, { mixed = false, label: givenLabel = '',
   saveSession();
   show('quiz');
   renderQuestion();
+  railIntro();
 }
 
 // 범위 순서대로 연습: 몇 개 할지 고름. 지난번에 한 데 다음부터 이어서 (범위를 바꾸면 처음부터)
@@ -5172,6 +5188,7 @@ function resumeSession() {
   if (session.pos >= session.queue.length) { finishSession(); return; }
   show('quiz');
   renderQuestion();
+  railIntro(true);
 }
 
 // ---------- 유반의어 테스트 (DAY 박스를 왼쪽으로 밀면) ----------
@@ -5285,6 +5302,7 @@ function renderSynQuestion(w) {
 // 다시 나올 문제가 잡혀 있으면 '· 다시 n'을 붙임. 틀려서 다시 잡히는 그 순간부터 (예전엔 단어를 다 끝낸 뒤에야 보여서,
 // 20/20인 줄 알았는데 문제가 더 나왔음, 2026-12-01 사용자 요청). 막대는 마지막 문제를 풀어야 다 참
 function quizProgress() {
+  railManGone();
   const total = Math.max(1, session.total), done = Math.min(total, session.done.length);
   const left = Math.max(0, session.queue.length - session.pos); // pos = 지금까지 답한 문제 수 (답하면 바로 늘어남)
   const fill = left ? Math.min(done, total - 0.5) / total : 1;
@@ -5332,6 +5350,7 @@ function comingAgain(id) {
 function synAnswer(correct, given, kind) {
   q.answered = true;
   const id = q.w.id;
+  const got = session.done.length;
   let label;
   if (!correct && kind !== 'hint') {
     if (!session.wrong.includes(id)) session.wrong.push(id);
@@ -5348,6 +5367,7 @@ function synAnswer(correct, given, kind) {
   session.pos++;
   logAct({ sid: sessId(session), id, o: correct ? 'ok' : kind === 'hint' ? 'hint' : 'wrong', ...(kind ? { k: kind } : {}), ...(!correct && typeof given === 'string' && given ? { g: given.slice(0, 30) } : {}) });
   showProgress();
+  q.off = session.done.length > got;
   showSynFeedback(correct, given, kind, label);
 }
 
@@ -5368,6 +5388,7 @@ function showSynFeedback(correct, given, kind, label) {
   box.innerHTML = '';
   box.className = 'answered ' + state;
   box.appendChild(synCard(sq, w, true)); fitQw();
+  railOff();
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
   $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
@@ -6467,6 +6488,7 @@ function answer(correct, given, kind) {
   let label;
   // 총정리: 맞힌 단어의 다음 복습일(외운 단어는 간격이 두 배씩이라 '31일 뒤'처럼 나옴)은 시험 앞에선 쓸모없어서,
   // 대신 주황 불꽃 표시로 기운을 북돋움 (일정에는 그대로 반영). 연속으로 맞힌 수를 셈
+  const got = session.done.length;
   session.streak = outcome === 'ok' ? (session.streak || 0) + 1 : 0;
   q.fire = !!session.both && outcome === 'ok' && !graduated;
   if (outcome === 'wrong') {
@@ -6491,6 +6513,7 @@ function answer(correct, given, kind) {
   showProgress();
   sync.soon();
   saveSession();
+  q.off = session.done.length > got; // 이번에 처음 맞힘 = 이 역에서 한 명 내림 (노선도, railOff)
   showFeedback(correct, given, kind, label);
 }
 
@@ -6539,6 +6562,7 @@ function showFeedback(correct, given, kind, label) {
       if (b && b.segs.length) box.appendChild(sentenceCard(b, ko, i + 1, true, state === 'bad', w, i ? w.ex2src : w.ex1src));
     });
   }
+  railOff();
   $('#btn-hint').hidden = true;
   $('#btn-idk').hidden = true;
   $('#btn-qreport').hidden = true; // 정답 시트엔 깃발이 따로 있음
@@ -7122,6 +7146,207 @@ function ride({ ghost, line, half }, dir) {
   anims.forEach(playNext);
 }
 
+// ---------- 디자인 '노선도'의 정차 (2026-12-24 사용자와 정함, docs/기능기록서.md '정차 · 노선 카드') ----------
+// 시작하면 이번에 풀 노선도를 보여 주고 첫 역으로 들어감 → 단어를 처음 맞힐 때마다 그 역에서 한 명 내림(틀리면 못 내리고 지나감)
+// → 다 풀면 물러나며 노선도가 카드 한 장이 되고, 진도 탭 '노선 카드'에 모임. 계산은 js/rail.js, 여기는 움직임과 창
+const RAIL_KEY = 'voca.railcards.v1'; // 두 모드가 같이 씀. 학습 기록(LOG_KEY)은 14일치라 따로 둠
+const railCards = () => cleanCards(load(RAIL_KEY, []));
+const railOn = () => document.documentElement.dataset.design === 'route';
+const railMode = () => (WORD ? 'w' : 'e');
+function keepRailCard(s) {
+  if (!railOn() || s.noSave || s.mode === 'syn') return null;
+  const c = railCard(s, railMode(), Date.now());
+  if (c) save(RAIL_KEY, cleanCards([c, ...railCards()]));
+  return c;
+}
+
+// 안내판의 사람 그림: 동그란 머리와 둥근 몸. 옷 색만 사람마다 조금씩 다름 (designs/route.css --man-*)
+const MAN = '<svg viewBox="0 0 20 44" aria-hidden="true"><circle cx="10" cy="6.2" r="6"/><rect x="1.2" y="14" width="17.6" height="17" rx="5.6"/><rect x="2" y="25.6" width="7.4" height="18.4" rx="3.2"/><rect x="10.6" y="25.6" width="7.4" height="18.4" rx="3.2"/></svg>';
+let railMan = null; // 예문 문제에서 진행 막대 아래에 서 있는 사람
+function railManGone() {
+  if (!railMan) return;
+  const x = railMan;
+  railMan = null;
+  if (!canAnimate(x)) { x.remove(); return; }
+  x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: mv().out, fill: 'forwards' }).onfinish = () => x.remove();
+}
+// 이번에 처음 맞힌 단어면 그 역에서 한 명 내려 섬. 다음 문제로 가면 역과 함께 지나감. 넘어가는 걸 기다리게 하지 않음
+function railOff() {
+  if (!railOn() || !q || !q.off || current !== 'quiz') return;
+  const man = el('i', 'rail-man'), card = $('#q-sentences .word-card'), qw = card && card.querySelector('.qw'), m = mv();
+  man.innerHTML = MAN;
+  man.style.color = `var(--man-${1 + (session ? session.done.indexOf(q.key || q.w.id) + 1 : 0) % 5})`;
+  let wait = 0;
+  if (qw) {
+    // 단어 문제: 가운데 역 바로 아래 (발음이 있으면 그 아래)
+    const low = card.querySelector('.pron') || qw;
+    man.style.top = `${low.offsetTop + low.offsetHeight + 6}px`;
+    card.append(man);
+  } else {
+    // 예문 문제: 맨 위 작은 노선(진행 막대)의 지금 역 아래. 막대가 그 역에 닿은 다음에
+    railManGone();
+    man.classList.add('small');
+    $('.quiz-top .bar').append(man);
+    railMan = man;
+    wait = m.move * .6;
+  }
+  if (quietFb || !canAnimate(man)) return;
+  const calm = m.reduce || LOOK.get().react === 'calm';
+  man.animate(calm ? [{ opacity: 0 }, { opacity: 1 }]
+    : [{ opacity: 0, transform: 'translateY(-60%)' }, { opacity: 1, transform: 'translateY(-34%)', offset: .4 }, { opacity: 1, transform: 'none' }],
+  { duration: m.move, delay: wait, easing: m.ease, fill: 'backwards' });
+}
+
+// 노선도 ↔ 지금 화면의 역: 노선도를 크게 키워 역 하나를 화면의 역에 겹침
+function railSpot() {
+  if (!railOn() || current !== 'quiz' || !session) return null;
+  const card = $('#q-sentences .word-card'), qw = card && card.querySelector('.qw');
+  if (qw) { const r = qw.getBoundingClientRect(); return { x: r.left + r.width / 2, y: midY(card), line: parseFloat(getComputedStyle(card, '::before').height) || 26 }; }
+  const b = $('.quiz-top .bar').getBoundingClientRect(), f = parseFloat($('#quiz').style.getPropertyValue('--q')) || 0;
+  return { x: b.left + b.width * f + 4, y: b.top + b.height / 2, line: b.height };
+}
+let railZoom = null;
+function endRailZoom() {
+  if (!railZoom) return;
+  const z = railZoom;
+  railZoom = null;
+  z.anims.forEach(a => a.cancel());
+  z.box.remove();
+  document.removeEventListener('keydown', z.key, true);
+  $('#res-rail').classList.remove('landing');
+}
+const railAt = (svg, pt) => { const r = svg.getBoundingClientRect(), k = r.width / RAIL_W; return { x: r.left + pt[0] * k, y: r.top + pt[1] * k, k }; };
+// box를 화면에 얹고 움직임이 끝나면 치움. 화면을 누르거나 자판을 누르면 바로 건너뜀(그 누름은 문제로 안 감)
+function runRailZoom(box, make, skip) {
+  endRailZoom();
+  document.body.append(box);
+  const me = (railZoom = { box, anims: [], key: null });
+  const over = () => { if (railZoom === me) endRailZoom(); };
+  me.anims = make();
+  if (skip) {
+    me.key = e => { if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); over(); };
+    document.addEventListener('keydown', me.key, true);
+    box.addEventListener('click', over);
+  }
+  me.anims[0].onfinish = over;
+  me.anims.forEach(playNext);
+}
+// 시작: 이번에 풀 노선도 전체 → 첫 역(이어하기면 지금 역)으로. 예문 문제의 정답이 새지 않게 역 이름은 안 씀
+function railIntro(short = false) {
+  const to = railSpot(), m = mv();
+  if (!to || !document.body.animate) return;
+  const { keys, st } = railStops(session), at = Math.max(0, keys.indexOf(session.queue[session.pos])), pt = railLayout(keys.length, session.sid).pts[at];
+  const box = el('div', `rail-zoom ${railMode()}`), map = el('div', 'rz-map'), head = el('div', 'rz-head');
+  head.append(el('b', null, session.label), el('span', null, short ? `${session.done.length}/${session.total} 역` : `${session.total}개 역`));
+  map.innerHTML = railSvg(keys.length, st, session.sid);
+  box.append(el('div', 'rz-bg'), head, map);
+  runRailZoom(box, () => {
+    const hold = short ? m.move : m.railHold, o = { duration: m.ride, delay: hold, easing: m.easeRide, fill: 'both' };
+    const fade = (x, a, b, dur = m.ride) => x.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: a }, { opacity: 0, offset: b }, { opacity: 0, offset: 1 }], { ...o, duration: dur, easing: 'linear' });
+    if (m.reduce) return [fade(box, 0, 1, m.move)];
+    const svg = map.firstChild, r = map.getBoundingClientRect(), p = railAt(svg, pt), k = to.line / (railLayout(keys.length, session.sid).line * p.k);
+    const go = map.animate([{ transform: 'none' }, { transform: `translate(${to.x - r.left - (p.x - r.left) * k}px, ${to.y - r.top - (p.y - r.top) * k}px) scale(${k})` }], o);
+    return [go, fade(map, .5, .82), fade(box.firstChild, .68, 1), fade(head, 0, .3)]; // 노선도가 거의 사라진 다음 문제가 드러남 (글자와 겹쳐 보이지 않게)
+  }, true);
+}
+// 끝: 마지막 역에서 물러나면 노선도가 카드 안에 그려져 있고, 그 카드가 결과 화면 맨 위 제자리에 앉음
+function railOutro(from) {
+  const real = $('#res-rail .rail-card'), m = mv();
+  if (!canAnimate(real) || !real.getClientRects().length) return;
+  if (m.reduce) { enterAnim(real, { dur: m.move }); return; }
+  const r = real.getBoundingClientRect(), svg = real.querySelector('.rail-svg'), n = real._n, L = railLayout(n, real._seed), p = railAt(svg, L.pts[n - 1]);
+  const s = from || { x: innerWidth / 2, y: innerHeight / 2, line: L.line * p.k * 3 }, k = s.line / (L.line * p.k);
+  const box = el('div', 'rail-zoom out'), card = real.cloneNode(true);
+  Object.assign(card.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  card.inert = true;
+  box.setAttribute('aria-hidden', 'true');
+  box.append(el('div', 'rz-bg'), card);
+  runRailZoom(box, () => {
+    $('#res-rail').classList.add('landing');
+    const o = { duration: m.ride, easing: m.easeRide, fill: 'both' };
+    return [
+      card.animate([{ transform: `translate(${s.x - r.left - (p.x - r.left) * k}px, ${s.y - r.top - (p.y - r.top) * k}px) scale(${k})` }, { transform: 'none' }], o),
+      box.firstChild.animate([{ opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0 }], { ...o, easing: 'linear' }),
+    ];
+  });
+}
+
+// 카드 한 장 (결과 화면 · 진도 탭 '노선 카드'가 같이 씀)
+function railCardEl(c) {
+  const n = c.r.length, again = c.r.split('2').length - 1;
+  const b = el('button', `rail-card ${c.m}`), foot = el('span', 'rail-foot'), d = dateStr(new Date(c.t));
+  b.type = 'button';
+  b.innerHTML = railSvg(n, c.r, c.id);
+  foot.append(el('b', null, c.l || '학습'), el('span', null, `${shortDay(d)} · ${n}역`));
+  b.append(foot);
+  Object.assign(b, { _n: n, _seed: c.id });
+  b.setAttribute('aria-label', `${fmtDay(d)} ${c.l} 노선 카드. 역 ${n}개, 바로 ${n - again}, 다시 ${again}. 눌러서 기록 보기`);
+  b.addEventListener('click', () => openRailCard(c, b));
+  return b;
+}
+function renderRailCards(cards) {
+  const box = $('#rail-cards');
+  box.hidden = !cards;
+  if (!cards) { box.replaceChildren(); box._sig = ''; return; }
+  const sig = cards.map(c => `${c.id}.${c.t}`).join();
+  if (box._sig === sig && box.childNodes.length) return; // 그대로면 다시 안 그림 (300장까지 있음)
+  box._sig = sig;
+  box.replaceChildren(...(cards.length ? cards.map(railCardEl) : [el('div', 'rail-empty', '노선도 디자인으로 학습을 끝내면 그날의 노선도가 카드로 모여요')]));
+}
+// 카드를 누르면 그 학습 기록: 노선도와, 역마다 단어. 역을 누르면 뜻과 예문
+function openRailCard(c, from) {
+  const d = $('#railbox'), body = $('#railbox-body'), prev = document.activeElement, day = dateStr(new Date(c.t));
+  const keys = c.k.split(' '), again = c.r.split('2').length - 1;
+  $('#railbox-title').textContent = c.l || '학습';
+  const map = el('div', `rail-map ${c.m}`), line = el('p', 'sched-line'), list = el('div', `rail-list ${c.m}`);
+  map.innerHTML = railSvg(keys.length, c.r, c.id);
+  line.textContent = `${fmtDay(day)} · ${/^[we]:/.test(c.k) ? '단어 · 예문 문제' : c.m === 'w' ? '단어 모드' : '예문 모드'}`;
+  const sum = el('div', 'rail-sum');
+  sum.append(el('span', 'k1', `바로 ${keys.length - again}`), el('span', 'k2', `다시 ${again}`));
+  keys.forEach((k, i) => {
+    const p = parseSweepKey(k), w = byId.get(p.id), row = el('div', 'rail-row' + (c.r[i] === '2' ? ' again' : '')), b = el('button', 'rail-stop');
+    b.type = 'button';
+    b.append(el('b', null, w ? w.word : '지운 단어'));
+    if (p.m) b.append(el('span', null, p.m === 'w' ? '단어 문제' : '예문 문제'));
+    if (c.r[i] === '2') b.append(el('span', 'tag2', '다시'));
+    row.append(b);
+    if (w) {
+      b.setAttribute('aria-expanded', 'false');
+      b.addEventListener('click', () => {
+        let more = row.querySelector('.rail-more');
+        if (!more) {
+          more = el('div', 'rail-more');
+          more.hidden = true;
+          more.append(el('div', 'rail-mean', formatMeaning(w.meaning)));
+          for (const [en, ko] of [[w.ex1, w.ex1ko], [w.ex2, w.ex2ko]]) if (en) { more.append(el('p', 'en', en)); if (ko) more.append(el('p', 'ko', ko)); }
+          row.append(more);
+        }
+        more.hidden = !more.hidden;
+        b.setAttribute('aria-expanded', String(!more.hidden));
+        if (!more.hidden) enterAnim(more, { y: -mv().rise });
+      });
+    } else b.disabled = true;
+    list.append(row);
+  });
+  body.replaceChildren(map, line, sum, list);
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
+  const close = () => { d.hidden = true; d.onclick = $('#railbox-close').onclick = null; document.removeEventListener('keydown', key, true); if (prev && prev.focus) prev.focus({ preventScroll: true }); };
+  const done = () => { close(); modalDone(() => {}); };
+  d.hidden = false;
+  modalOpen(close);
+  $('#railbox-close').onclick = done;
+  d.onclick = e => { if (e.target === d) done(); };
+  document.addEventListener('keydown', key, true);
+  $('#railbox-close').focus({ preventScroll: true });
+  // 누른 카드가 그대로 커지는 것처럼: 창을 그 카드 자리·크기에서 시작
+  const card = d.firstElementChild, m = mv();
+  card.scrollTop = 0;
+  if (from && !m.reduce && canAnimate(card)) {
+    const a = from.getBoundingClientRect(), z = card.getBoundingClientRect(), k = a.width / z.width;
+    card.animate([{ transform: `translate(${a.left - z.left}px, ${a.top - z.top}px) scale(${k})`, transformOrigin: '0 0', opacity: .4 }, { opacity: 1, offset: .4 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: m.move, easing: m.ease });
+  }
+}
+
 // ---------- 앞 문제 다시 보기 (← 키, 설정 > 단축키) ----------
 // 습관처럼 Enter를 눌러 넘어갔을 때 바로 앞 문제의 정답 시트를 다시 봄 (2026-11-30 사용자 요청).
 // 한 문제 앞까지만, 보기만: 다시 풀거나 채점·기록이 바뀌지 않음. Enter·→·계속하기를 누르면 보던 문제로 돌아감
@@ -7250,6 +7475,7 @@ function resultComment(s, wrong) {
 
 function finishSession() {
   const s = session;
+  const from = railSpot(), card = keepRailCard(s);
   logAct({ ev: 'end', sid: sessId(s), label: s.label, total: s.total });
   sync.now();
   session = null;
@@ -7261,6 +7487,9 @@ function finishSession() {
   // 에이전트가 먼저 제안: 다음에 에이전트 화면을 열면 '틀린 N개 형광펜 칠해 둘까요?' (유반의어·형광펜 테스트는 빼고, 두 개부터)
   if (settings.coach && !['syn', 'unknown'].includes(s.mode) && wrong.filter(id => !isUnknown(id)).length >= 2) save(OFFER_KEY, { t: Date.now(), ids: wrong.slice(0, 30), label: s.label });
   $('#res-title').textContent = `${s.label} 끝`;
+  const railBox = $('#res-rail');
+  railBox.hidden = !card;
+  railBox.replaceChildren(...(card ? [railCardEl(card)] : []));
   $('#res-detail').textContent = '';
   if (s.both && s.mode === 'review') {
     const wn = wrongKeys.filter(k => itemOf(k).m === 'w').length;
@@ -7307,6 +7536,7 @@ function finishSession() {
   }
   $('#btn-res-home').hidden = again.textContent === '홈으로'; // 같은 버튼이 두 개 나오지 않게
   show('result', false);
+  if (card) railOutro(from);
 }
 
 // ---------- 단어장 ----------
@@ -8554,7 +8784,7 @@ function exportProgress() {
   const other = { stats: load(OTHER_P + 'stats.v1', {}), settings: load(OTHER_P + 'settings.v1', {}) };
   const lk = LOOK.get().share ? { look: LOOK.shared(LOOK.get()) } : {}; // 화면 꾸미기 ('꾸미기도 동기화·백업하기'를 껐으면 뺌)
   mine.bookResetAt = bookResetAt; other.bookResetAt = load(OTHER_P + 'bookResetAt.v1', 0);
-  const data = JSON.stringify({ app: 'voca-all', v: 2, at: new Date().toISOString(), ex: WORD ? other : mine, word: WORD ? mine : other, marks, mywords: myStore, ...lk }, null, 0);
+  const data = JSON.stringify({ app: 'voca-all', v: 2, at: new Date().toISOString(), ex: WORD ? other : mine, word: WORD ? mine : other, marks, mywords: myStore, cards: railCards(), ...lk }, null, 0);
   const blob = new Blob([data], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -8617,6 +8847,7 @@ async function importProgress(file) {
         localStorage.removeItem(OTHER_P + 'session.v1');
       }
     }
+    if (Array.isArray(data.cards)) save(RAIL_KEY, mergeCards({ cards: railCards() }, data).cards); // 노선 카드는 지금 있는 것에 더함
     if (data.marks && typeof data.marks === 'object') { marks = mergeMarks(marks, data.marks); save(KEY.marks, marks); }
     // 내 단어: 백업의 것으로 (동기화 중이면 고친 시각을 지금으로 해서 다른 기기에도 백업이 남게)
     if (data.mywords && typeof data.mywords === 'object' && data.mywords.my) {
